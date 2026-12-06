@@ -75,6 +75,7 @@ pnpm dev          # editor at http://localhost:5173
 | `pnpm lint` | ESLint |
 | `pnpm build:runtime` | Rebuild the standalone player that exports embed |
 | `pnpm mcp` | Start the Savig MCP server on stdio |
+| `pnpm desktop` | Build and launch the Electron desktop app (`apps/desktop`) |
 | `pnpm --filter @savig/app-react build` | Production build of the editor (`apps/react/dist`) |
 
 ## Driving Savig from an AI agent
@@ -113,6 +114,7 @@ A pnpm workspace. Packages are consumed as TypeScript source (no build step); pa
 | `packages/mcp` | The MCP server. |
 | `packages/theme` | Shared CSS tokens. |
 | `apps/react` | The editor UI. |
+| `apps/desktop` | The Electron desktop app: the React editor served from `app://`, with native features behind a preload bridge. |
 | `apps/svelte` | A small Svelte proof of concept that renders and plays a project through the same neutral packages. |
 | `e2e` | Playwright specs (React suite; `portable-*.spec.ts` also runs against Svelte). |
 | `docs/superpowers` | Design specs and implementation plans for every feature; start at `INDEX.md`. |

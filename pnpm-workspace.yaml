@@ -5,3 +5,5 @@ packages:
 # without this, EVERY `pnpm <script>` fails with ERR_PNPM_IGNORED_BUILDS before running.
 allowBuilds:
   esbuild: true
+  # Electron's postinstall downloads its prebuilt binary (apps/desktop).
+  electron: true

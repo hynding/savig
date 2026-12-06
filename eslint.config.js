@@ -22,7 +22,7 @@ export default tseslint.config(
   },
   {
     // Node build scripts run outside the browser/TS-checked source tree.
-    files: ['scripts/**/*.mjs', 'packages/*/scripts/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
+    files: ['scripts/**/*.mjs', 'packages/*/scripts/**/*.mjs', 'apps/*/scripts/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
   },
 );

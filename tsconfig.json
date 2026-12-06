@@ -38,5 +38,8 @@
       "@savig/mcp": ["packages/mcp/src/server.ts"]
     }
   },
-  "include": ["packages", "apps", "vitest.config.ts"]
+  "include": ["packages", "apps", "vitest.config.ts"],
+  // The Electron app has its own project (apps/desktop/tsconfig.json): Electron's typings add
+  // globals (e.g. the <webview> tag) that would leak into the browser packages.
+  "exclude": ["apps/desktop"]
 }

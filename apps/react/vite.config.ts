@@ -24,10 +24,11 @@ const alias = {
   '@savig/runtime': r('../../packages/runtime/src/index.ts'),
 };
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   // Project site lives at https://hynding.github.io/savig/ — built assets need
-  // the subpath. Only apply for `vite build`; dev/preview stay at '/'.
-  base: command === 'build' ? '/savig/' : '/',
+  // the subpath. Only apply for `vite build`; dev/preview stay at '/'. The desktop build
+  // (`--mode desktop`, apps/desktop) is served from app://savig/, so it keeps '/'.
+  base: command === 'build' && mode !== 'desktop' ? '/savig/' : '/',
   plugins: [react()],
   resolve: { alias },
   optimizeDeps: { exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'] },
