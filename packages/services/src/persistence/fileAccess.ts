@@ -7,11 +7,13 @@ interface OpenFilePicker {
   (): Promise<Array<{ getFile(): Promise<File> }>>;
 }
 
+/** Resolves false when the user cancelled the picker, true once the bytes were written or handed
+ *  to the browser as a download. */
 export async function saveBytesToDisk(
   bytes: Uint8Array,
   suggestedName: string,
   mimeType = 'application/octet-stream',
-): Promise<void> {
+): Promise<boolean> {
   const picker = (window as unknown as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
   if (picker) {
     try {
@@ -19,13 +21,14 @@ export async function saveBytesToDisk(
       const writable = await handle.createWritable();
       await writable.write(bytes);
       await writable.close();
-      return;
+      return true;
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
+      if ((err as Error).name === 'AbortError') return false;
       // Fall through to the download fallback on any non-cancel failure.
     }
   }
   downloadBytes(bytes, suggestedName, mimeType);
+  return true;
 }
 
 export async function openBytesFromDisk(

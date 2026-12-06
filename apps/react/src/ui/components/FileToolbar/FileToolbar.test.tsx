@@ -38,29 +38,31 @@ it('New does not ask on a pristine (empty) project', async () => {
 });
 
 it('Save serializes the project and writes it to disk', async () => {
-  const save = vi.spyOn(services, 'saveBytesToDisk').mockResolvedValue();
+  const save = vi.spyOn(services.webPlatformHost, 'saveFile').mockResolvedValue({ name: 'x' });
   const serialize = vi.spyOn(services, 'saveSavig');
   render(<FileToolbar />);
   await userEvent.click(screen.getByRole('button', { name: /save/i }));
   expect(serialize).toHaveBeenCalledOnce();
   expect(save).toHaveBeenCalledOnce();
-  expect(save.mock.calls[0][0]).toBe(serialize.mock.results[0].value); // exact bytes written
-  expect(save.mock.calls[0][1] as string).toMatch(/\.savig$/);
+  expect(save.mock.calls[0][0].bytes).toBe(serialize.mock.results[0].value); // exact bytes written
+  expect(save.mock.calls[0][0].suggestedName).toMatch(/\.savig$/);
+  expect(save.mock.calls[0][0].purpose).toBe('document');
 });
 
 it('Export builds the bundle and writes the zip', async () => {
-  const save = vi.spyOn(services, 'saveBytesToDisk').mockResolvedValue();
+  const save = vi.spyOn(services.webPlatformHost, 'saveFile').mockResolvedValue({ name: 'x' });
   const build = vi.spyOn(services, 'exportProject');
   render(<FileToolbar />);
   await userEvent.click(screen.getByRole('button', { name: /export/i }));
   expect(build).toHaveBeenCalledOnce();
   expect(save).toHaveBeenCalledOnce();
-  expect(save.mock.calls[0][0]).toBe(build.mock.results[0].value);
-  expect(save.mock.calls[0][1] as string).toMatch(/\.zip$/);
+  expect(save.mock.calls[0][0].bytes).toBe(build.mock.results[0].value);
+  expect(save.mock.calls[0][0].suggestedName).toMatch(/\.zip$/);
+  expect(save.mock.calls[0][0].purpose).toBe('export');
 });
 
 it('Open shows a toast when the file is corrupt', async () => {
-  vi.spyOn(services, 'openBytesFromDisk').mockResolvedValue({ name: 'broken.savig', bytes: new Uint8Array([0, 1, 2]) });
+  vi.spyOn(services.webPlatformHost, 'openFile').mockResolvedValue({ name: 'broken.savig', bytes: new Uint8Array([0, 1, 2]) });
   render(
     <>
       <FileToolbar />

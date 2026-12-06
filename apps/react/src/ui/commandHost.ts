@@ -19,7 +19,7 @@ export interface OverlayApi {
  *  file ops for Open/Save/Export, and overlay toggles for the palette/shortcuts sheet. */
 export function makeCommandHost(overlay: OverlayApi): CommandHost {
   return {
-    newProject: requestNewProject,
+    newProject: () => void requestNewProject(),
     openProject: () => void fileOps.openProject(),
     saveProject: () => void fileOps.saveProject(),
     exportProject: () => void fileOps.exportProject(),

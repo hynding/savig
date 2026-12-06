@@ -10,11 +10,11 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
     dialogRef.current?.focus();
   }, []);
 
-  const load = (t: (typeof templates)[number]) => {
+  const load = async (t: (typeof templates)[number]) => {
     // Loading a template permanently replaces the current project (and, one debounce later,
     // its autosave) — ask first when there is real content to lose. A pristine project loads
     // silently. Cancel keeps the gallery open so the user can pick again or close.
-    if (!confirmReplaceProject('Loading a template replaces your current project. Continue?')) return;
+    if (!(await confirmReplaceProject('Loading a template replaces your current project. Continue?'))) return;
     useEditor.getState().setProject(t.build());
     // Announce and demo: the template plays itself once so the user immediately sees the beat.
     useEditor.getState().pushToast('info', `Template "${t.title}" loaded`);
@@ -46,7 +46,7 @@ export function TemplateGallery({ onClose }: { onClose: () => void }) {
         <ul className={styles.list}>
           {templates.map((t) => (
             <li key={t.id}>
-              <button className={styles.card} onClick={() => load(t)}>
+              <button className={styles.card} onClick={() => void load(t)}>
                 <span className={styles.title}>{t.title}</span>
                 <span className={styles.desc}>{t.description}</span>
               </button>

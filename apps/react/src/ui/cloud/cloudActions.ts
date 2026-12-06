@@ -101,7 +101,7 @@ export async function saveToCloudFlow(
  *  as every other confirm-gated entry point (New, template load). Only once confirmed do we load
  *  and, on success, apply it. */
 export async function openCloudProjectFlow(id: string, deps?: CloudActionDeps): Promise<void> {
-  if (!confirmReplaceProject('Opening a cloud project replaces your current one. Continue?')) return;
+  if (!(await confirmReplaceProject('Opening a cloud project replaces your current one. Continue?'))) return;
   try {
     const store = await (deps?.getStore ?? getCloudStore)();
     const result = await loadCloudProject(store, id);
