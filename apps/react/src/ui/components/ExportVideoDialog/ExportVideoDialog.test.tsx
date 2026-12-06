@@ -28,10 +28,15 @@ describe('ExportVideoDialog', () => {
     await Promise.resolve();
     expect(screen.queryByTestId('video-encoder-note')).toBeNull();
     unmount();
-    setPlatformHost({ ...webPlatformHost, describeVideoEncoder: async () => 'Native encoder: H.264 (VideoToolbox)' });
+    setPlatformHost({ ...webPlatformHost, nativeVideoEncoder: async () => ({ h264Label: 'H.264 (VideoToolbox)', webm: true }) });
     try {
       render(<ExportVideoDialog onClose={() => {}} />);
-      expect(await screen.findByTestId('video-encoder-note')).toHaveTextContent('VideoToolbox');
+      expect(await screen.findByTestId('video-encoder-note')).toHaveTextContent('Native encoder: H.264 (VideoToolbox)');
+      // WebM comes back with a native encoder, without the in-browser note or frame cap.
+      expect(screen.getByRole('option', { name: 'WebM (VP9)' })).not.toBeDisabled();
+      expect(screen.queryByTestId('webm-disabled-note')).toBeNull();
+      fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'webm' } });
+      expect(screen.getByTestId('video-encoder-note')).toHaveTextContent('VP9 (libvpx)');
     } finally {
       setPlatformHost();
     }

@@ -47,6 +47,16 @@ export interface FfmpegSession {
   terminate(): void;
   /** The H.264 encoder this ffmpeg drives for MP4. Absent = libx264. */
   readonly h264Encoder?: H264Encoder;
+  /** A native ffmpeg (desktop): multithreaded, no wasm limits, WebM segments safely. */
+  readonly native?: boolean;
+}
+
+/** What the platform's native video encoder offers, for the export dialog. */
+export interface NativeVideoEncoder {
+  /** Shown in the dialog, e.g. "H.264 (VideoToolbox)". */
+  h264Label: string;
+  /** Whether it can write WebM (VP9 + Opus). */
+  webm: boolean;
 }
 
 export interface PlatformHost {
@@ -66,8 +76,8 @@ export interface PlatformHost {
   /** A native video encoder (desktop), or null when none is available and video export should
    *  use the in-browser one. Absent on the web. */
   createFfmpeg?(): Promise<FfmpegSession | null>;
-  /** A short description of the native video encoder for the export dialog, or null. */
-  describeVideoEncoder?(): Promise<string | null>;
+  /** The native video encoder, or null when export uses the in-browser one. */
+  nativeVideoEncoder?(): Promise<NativeVideoEncoder | null>;
 }
 
 export const webPlatformHost: PlatformHost = {

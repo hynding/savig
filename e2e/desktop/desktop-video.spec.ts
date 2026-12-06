@@ -1,4 +1,4 @@
-// Roadmap 14 slice 8: video export through the app's native ffmpeg. The container's system
+// Roadmap 14 slices 8-9: video export through the app's native ffmpeg. The container's system
 // ffmpeg stands in for the bundled LGPL build (it is found on PATH).
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -60,6 +60,24 @@ test('MP4 export runs on the native ffmpeg and cleans up its work folder', async
   }
 });
 
+test('WebM is available on the native ffmpeg and writes a real WebM file', async () => {
+  const out = path.join(mkdtempSync(path.join(tmpdir(), 'savig-webm-')), 'Native.webm');
+  const { app, page } = await launchDesktop();
+  try {
+    await stubSaveDialog(app, out);
+    const dialog = await openVideoDialog(app, page);
+    await expect(dialog.getByTestId('webm-disabled-note')).toHaveCount(0);
+    await dialog.getByLabel('Format').selectOption('webm');
+    await expect(dialog.getByTestId('video-encoder-note')).toHaveText('Native encoder: VP9 (libvpx)');
+    await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+    await expect.poll(() => existsSync(out), { timeout: 60_000 }).toBe(true);
+    // EBML magic: every WebM (Matroska) file starts 1A 45 DF A3.
+    expect(readFileSync(out).subarray(0, 4).toString('hex')).toBe('1a45dfa3');
+  } finally {
+    await closeDesktop(app);
+  }
+});
+
 test('without a native ffmpeg, MP4 export falls back to the in-browser encoder', async () => {
   const out = path.join(mkdtempSync(path.join(tmpdir(), 'savig-mp4-')), 'Wasm.mp4');
   const { app, page } = await launchDesktop({ SAVIG_FFMPEG_PATH: path.join(tmpdir(), 'no-such-ffmpeg') });
@@ -67,6 +85,7 @@ test('without a native ffmpeg, MP4 export falls back to the in-browser encoder',
     await stubSaveDialog(app, out);
     const dialog = await openVideoDialog(app, page);
     await expect(dialog.getByTestId('video-encoder-note')).toHaveCount(0);
+    await expect(dialog.locator('option[value="webm"]')).toHaveAttribute('disabled', '');
     await dialog.getByRole('button', { name: 'Export', exact: true }).click();
     await expect.poll(() => existsSync(out), { timeout: 120_000 }).toBe(true);
     expect(readFileSync(out).subarray(4, 8).toString('ascii')).toBe('ftyp');

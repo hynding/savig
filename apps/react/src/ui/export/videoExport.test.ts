@@ -186,6 +186,36 @@ describe('exportVideo', () => {
     expect(calls.makeFfmpeg).toBe(0); // the wasm core is never even loaded
   });
 
+  it('a native encoder writes long WebM through the segmented pipeline, uncapped', async () => {
+    const { calls, deps, ffmpeg } = fakeDeps();
+    const obj = createSceneObject('a', { id: 'o1', tracks: { x: [createKeyframe(0, 0), createKeyframe(31, 10)] } });
+    const longProject = { ...createProject(), assets: [svgAsset], objects: [obj] };
+    const native = { ...ffmpeg, native: true, h264Encoder: 'h264_mf' as const };
+    const result = await exportVideo(longProject, {}, { format: 'webm', fps: 60, width: 100 }, () => {}, new AbortController().signal, {
+      ...deps,
+      makeFfmpeg: async () => native,
+      nativeEncoder: async () => ({ h264Label: 'H.264 (Media Foundation)', webm: true }),
+    });
+    expect(result?.mime).toBe('video/webm');
+    const segments = calls.execs.filter((a) => a.includes('-frames:v'));
+    expect(segments.length).toBe(16); // 1860 frames in 2 s segments of 120
+    expect(segments[0]).toContain('libvpx-vp9');
+    expect(segments[0]).not.toContain('-threads'); // native VP9 keeps its multithreading
+    expect(calls.execs.at(-1)).toContain('list.txt');
+  });
+
+  it('if the native encoder cannot start, the WebM cap applies to the in-browser one', async () => {
+    const { deps } = fakeDeps();
+    const obj = createSceneObject('a', { id: 'o1', tracks: { x: [createKeyframe(0, 0), createKeyframe(31, 10)] } });
+    const longProject = { ...createProject(), assets: [svgAsset], objects: [obj] };
+    await expect(
+      exportVideo(longProject, {}, { format: 'webm', fps: 60, width: 100 }, () => {}, new AbortController().signal, {
+        ...deps,
+        nativeEncoder: async () => ({ h264Label: 'x', webm: true }),
+      }),
+    ).rejects.toThrow(/capped at 1800 frames/i);
+  });
+
   it('progress is monotonically non-decreasing across the whole run', async () => {
     const { deps } = fakeDeps();
     const fractions: number[] = [];

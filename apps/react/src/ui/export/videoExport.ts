@@ -7,7 +7,7 @@ import { computeProjectDuration } from '@savig/engine';
 import type { Project } from '@savig/engine';
 import {
   WEBM_MAX_FRAMES, concatListText, concatMuxArgs, encodeWav, evenDim, segmentEncodeArgs,
-  platformHost, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime, type VideoArgsSpec, type VideoFormat,
+  platformHost, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime, type NativeVideoEncoder, type VideoArgsSpec, type VideoFormat,
 } from '@savig/services';
 import { createFfmpegClient, type FfmpegClient } from './ffmpegClient';
 import { createFrameSource, rasterizeSvgFrame, type FrameSource } from './frameSource';
@@ -29,6 +29,8 @@ export interface VideoExportDeps {
   makeFrameSource: (project: Project) => FrameSource;
   rasterize: (svg: string, width: number, height: number, background: string) => Promise<Blob>;
   renderMix: (project: Project, binaries: Record<string, Uint8Array>) => Promise<RenderedMix | null>;
+  /** The platform's native encoder, if any (decides the WebM cap before any ffmpeg work). */
+  nativeEncoder: () => Promise<NativeVideoEncoder | null>;
 }
 
 /** The platform's native encoder when it has one (desktop), else ffmpeg.wasm. */
@@ -41,6 +43,7 @@ const DEFAULT_DEPS: VideoExportDeps = {
   makeFrameSource: createFrameSource,
   rasterize: rasterizeSvgFrame,
   renderMix: renderMasterMix,
+  nativeEncoder: async () => (await platformHost().nativeVideoEncoder?.()) ?? null,
 };
 
 // jsdom (test env) does not implement Blob#arrayBuffer (see readFile.ts's established
@@ -77,8 +80,9 @@ export async function exportVideo(
   const height = evenDim(Math.round((width * project.meta.height) / project.meta.width));
   const frameCount = Math.max(1, Math.round(duration * fps));
   // RULING (spec §6 amendment): the webm cap fails BEFORE any ffmpeg work — no core load, no
-  // audio render — the moment frameCount is known.
-  if (opts.format === 'webm' && frameCount > WEBM_MAX_FRAMES) {
+  // audio render — the moment frameCount is known. A native encoder (desktop) has no cap.
+  const native = await d.nativeEncoder();
+  if (opts.format === 'webm' && !native?.webm && frameCount > WEBM_MAX_FRAMES) {
     throw new Error(
       `WebM export is capped at ${WEBM_MAX_FRAMES} frames (${frameCount} requested): lower the fps, shorten the project, or export MP4.`,
     );
@@ -98,6 +102,11 @@ export async function exportVideo(
   // @ffmpeg/ffmpeg's terminate() rejects the in-flight exec (ERROR_TERMINATED) rather than
   // resolving it; the catch below routes that rejection to the same cancelled/null path as
   // AbortedError by checking `signal.aborted` rather than matching the rejection's shape.
+  if (opts.format === 'webm' && !ffmpeg.native && frameCount > WEBM_MAX_FRAMES) {
+    // The native encoder was offered but could not start: the in-browser cap applies again.
+    ffmpeg.terminate();
+    throw new Error(`WebM export is capped at ${WEBM_MAX_FRAMES} frames (${frameCount} requested): lower the fps, shorten the project, or export MP4.`);
+  }
   const onAbort = () => ffmpeg.terminate();
   signal.addEventListener('abort', onAbort);
   try {
@@ -107,6 +116,7 @@ export async function exportVideo(
       format: opts.format, fps, frameCount, hasAudio: false,
       // A native ffmpeg may drive an OS H.264 encoder; absent keeps the wasm argv unchanged.
       ...(ffmpeg.h264Encoder ? { h264Encoder: ffmpeg.h264Encoder, width, height } : {}),
+      ...(ffmpeg.native ? { native: true } : {}),
     };
 
     // Audio first (one quick offline pass) so `hasAudio` is settled before the mux argv.
@@ -117,7 +127,7 @@ export async function exportVideo(
     report('audio', 1);
     spec.hasAudio = mix !== null;
 
-    if (opts.format === 'webm') {
+    if (opts.format === 'webm' && !ffmpeg.native) {
       // RULING (spec §6 amendment): vp9 on this wasm core traps on a 2nd exec per instance —
       // webm encodes SINGLE-PASS (cap already checked above, before any ffmpeg work).
       for (let i = 0; i < frameCount; i++) {
@@ -139,7 +149,7 @@ export async function exportVideo(
       }
       report('encode', 1);
     } else {
-      // MP4: segmented pipeline — frames + encode interleave per segment (numbering restarts
+      // MP4 (and WebM on a native ffmpeg): segmented pipeline — frames + encode interleave per segment (numbering restarts
       // at 0; JPEGs deleted after each encode, spec §6 memory bound), then concat + mux.
       let framesDone = 0;
       let globalFrame = 0;

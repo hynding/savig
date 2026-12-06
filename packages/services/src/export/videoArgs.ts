@@ -16,6 +16,8 @@ export interface VideoArgsSpec {
   hasAudio: boolean;
   /** MP4 encoder. Absent = libx264 (parity with the in-browser encoder). */
   h264Encoder?: H264Encoder;
+  /** A native ffmpeg (desktop): VP9 drops the single-thread pins the wasm core needs. */
+  native?: boolean;
   /** Output size, used to pick a bitrate for encoders without a quality (CRF) mode. */
   width?: number;
   height?: number;
@@ -47,6 +49,9 @@ const VIDEO_CODEC: Record<VideoFormat, string[]> = {
   webm: ['-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-deadline', 'good', '-cpu-used', '5', '-pix_fmt', 'yuv420p', '-row-mt', '0', '-tile-columns', '0', '-threads', '1'],
 };
 
+/** VP9 on a native ffmpeg: same quality settings, with libvpx's row multithreading on. */
+const NATIVE_VP9 = ['-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-deadline', 'good', '-cpu-used', '5', '-pix_fmt', 'yuv420p', '-row-mt', '1'];
+
 /** Target bitrate in kbit/s for bitrate-driven encoders: about 0.12 bits per pixel per frame
  *  (≈ 7.5 Mbit/s at 1080p30), clamped to 1–50 Mbit/s. */
 export function h264Kbps(width: number, height: number, fps: number): number {
@@ -55,7 +60,8 @@ export function h264Kbps(width: number, height: number, fps: number): number {
 
 /** Codec flags for the spec's format and encoder. */
 export function videoCodecArgs(spec: VideoArgsSpec): string[] {
-  if (spec.format === 'webm' || !spec.h264Encoder || spec.h264Encoder === 'libx264') return VIDEO_CODEC[spec.format];
+  if (spec.format === 'webm') return spec.native ? NATIVE_VP9 : VIDEO_CODEC.webm;
+  if (!spec.h264Encoder || spec.h264Encoder === 'libx264') return VIDEO_CODEC.mp4;
   const bitrate = `${h264Kbps(spec.width ?? 1280, spec.height ?? 720, spec.fps)}k`;
   switch (spec.h264Encoder) {
     case 'h264_videotoolbox':
