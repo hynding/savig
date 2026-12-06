@@ -9,8 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 export const DESKTOP_DIR = fileURLToPath(new URL('../../apps/desktop', import.meta.url));
 
-export async function launchDesktop(env: Record<string, string> = {}): Promise<{ app: ElectronApplication; page: Page }> {
-  const args = [DESKTOP_DIR];
+export async function launchDesktop(
+  env: Record<string, string> = {},
+  extraArgs: string[] = [],
+): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = [DESKTOP_DIR, ...extraArgs];
   // Containers run as root, where Chromium's setuid sandbox can't start, and often have no
   // display server: use the headless Ozone backend there. A desktop session needs neither.
   if (process.platform === 'linux') {
@@ -21,5 +24,14 @@ export async function launchDesktop(env: Record<string, string> = {}): Promise<{
   const userData = mkdtempSync(path.join(tmpdir(), 'savig-profile-'));
   const app = await electron.launch({ args, env: { ...process.env, SAVIG_USER_DATA_DIR: userData, ...env } as Record<string, string> });
   const page = await app.firstWindow();
+  // firstWindow() resolves before app:// finishes loading; wait for the editor so evaluate() and
+  // synthetic events don't land in a context that is about to be replaced.
+  await page.locator('section[aria-label="Stage"] svg').first().waitFor();
   return { app, page };
+}
+
+/** Quit without the unsaved-changes prompt (a dirty document would otherwise hold the close). */
+export async function closeDesktop(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {});
+  await app.close().catch(() => {});
 }

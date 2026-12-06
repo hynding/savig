@@ -5,7 +5,7 @@ import { useEditor } from '../../store/store';
 import type { CommandHost } from '@savig/ui-core';
 
 const noopHost: CommandHost = {
-  newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {}, exportSvg: () => {},
+  newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {}, exportSvg: () => {},
   exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {},
   openPalette: () => {}, openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
   saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},

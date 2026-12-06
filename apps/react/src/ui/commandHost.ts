@@ -22,6 +22,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     newProject: () => void requestNewProject(),
     openProject: () => void fileOps.openProject(),
     saveProject: () => void fileOps.saveProject(),
+    saveProjectAs: () => void fileOps.saveProject({ saveAs: true }),
     exportProject: () => void fileOps.exportProject(),
     exportSvg: () => void fileOps.exportSvg(),
     exportAnimatedSvg: () => void fileOps.exportAnimatedSvg(),

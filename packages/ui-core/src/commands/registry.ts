@@ -238,6 +238,7 @@ export const COMMANDS: Command[] = [
   { id: 'file.templates', title: 'New from template…', category: 'File', keywords: ['gallery', 'example'], run: (c) => c.host.openTemplates() },
   { id: 'file.open', title: 'Open project…', category: 'File', run: (c) => c.host.openProject() },
   { id: 'file.save', title: 'Save project', category: 'File', chord: { mod: true, key: 's' }, preventDefault: true, run: (c) => c.host.saveProject() },
+  { id: 'file.saveAs', title: 'Save project as…', category: 'File', keywords: ['copy', 'rename', 'duplicate'], chord: { mod: true, alt: true, key: 's' }, preventDefault: true, run: (c) => c.host.saveProjectAs() },
   { id: 'file.export', title: 'Export bundle (.zip)…', category: 'File', keywords: ['export', 'zip', 'bundle'], run: (c) => c.host.exportProject() },
   { id: 'file.exportSvg', title: 'Export SVG snapshot', category: 'File', keywords: ['export', 'svg', 'vector', 'still'], run: (c) => c.host.exportSvg() },
   { id: 'file.exportAnimatedSvg', title: 'Export animated SVG', category: 'File', keywords: ['export', 'svg', 'animated', 'smil', 'animation'], run: (c) => c.host.exportAnimatedSvg() },

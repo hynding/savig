@@ -1,16 +1,31 @@
 // The only bridge between the page and Electron. The page sees `window.savigDesktop`; it never
 // gets ipcRenderer or any Node API. The contract lives in
-// packages/services/src/platform/desktopBridge.ts; apps/react/src/ui/desktopHost.ts consumes it.
+// packages/services/src/platform/desktopBridge.ts; apps/react/src/ui/desktopHost.ts and
+// desktopIntegration.ts consume it.
 import { contextBridge, ipcRenderer } from 'electron';
-import type { SavigDesktopBridge } from '../../../packages/services/src/platform/desktopBridge';
+import type { IpcRendererEvent } from 'electron';
+import type { DesktopOpenedFile, SavigDesktopBridge } from '../../../packages/services/src/platform/desktopBridge';
 import { IPC } from './ipcChannels';
+
+function subscribe<T extends unknown[]>(channel: string, listener: (...args: T) => void): () => void {
+  const wrapped = (_event: IpcRendererEvent, ...args: unknown[]) => listener(...(args as T));
+  ipcRenderer.on(channel, wrapped);
+  return () => ipcRenderer.removeListener(channel, wrapped);
+}
 
 const bridge: SavigDesktopBridge = {
   platform: process.platform,
   versions: { electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '' },
   saveFileAs: (options) => ipcRenderer.invoke(IPC.saveFileAs, options),
+  saveFileTo: (options) => ipcRenderer.invoke(IPC.saveFileTo, options),
   openFile: (options) => ipcRenderer.invoke(IPC.openFile, options),
   confirm: (options) => ipcRenderer.invoke(IPC.confirm, options),
+  askToSaveChanges: (options) => ipcRenderer.invoke(IPC.askToSaveChanges, options),
+  setDocumentState: (state) => ipcRenderer.send(IPC.setDocumentState, state),
+  takePendingOpen: () => ipcRenderer.invoke(IPC.takePendingOpen),
+  onOpenFile: (listener) => subscribe<[DesktopOpenedFile]>(IPC.fileOpened, listener),
+  onCloseRequested: (listener) => subscribe<[]>(IPC.closeRequested, listener),
+  closeConfirmed: () => ipcRenderer.send(IPC.closeConfirmed),
 };
 
 contextBridge.exposeInMainWorld('savigDesktop', bridge);

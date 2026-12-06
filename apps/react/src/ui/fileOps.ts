@@ -9,59 +9,93 @@ import {
   platformHost,
   saveSavig,
 } from '@savig/services';
+import type { PickedFile } from '@savig/services';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { renderAnimatedSvgDocument } from '@savig/services/export/animatedSvg';
 import { renderCssSvgDocument } from '@savig/services/export/cssSvg';
 import { createProject, createSceneObject } from '@savig/engine';
 import { useEditor } from './store/store';
+import { confirmDiscardChanges, confirmReplaceProject } from './confirmReplace';
 
 /** Every non-project file the editor writes goes through here. */
 export async function saveExport(bytes: Uint8Array, suggestedName: string, mimeType: string): Promise<void> {
   await platformHost().saveFile({ bytes, suggestedName, mimeType, purpose: 'export' });
 }
 
-export async function saveProject(): Promise<void> {
+/** Save the document. Where the platform can write in place (desktop) and the document already
+ *  has a file, Save writes straight to it; `saveAs` (or no file yet) always asks. Resolves true
+ *  once the bytes are written, false when cancelled or failed. */
+export async function saveProject(opts: { saveAs?: boolean } = {}): Promise<boolean> {
   const s = useEditor.getState();
   try {
     const project = s.history.present;
     const bytes = saveSavig({ project, binaries: s.binaries });
     const suggestedName = s.documentFile?.name ?? `${project.meta.name}.savig`;
-    const saved = await platformHost().saveFile({ bytes, suggestedName, mimeType: 'application/zip', purpose: 'document' });
-    if (saved) useEditor.getState().markDocumentSaved({ name: saved.name, ...(saved.path ? { path: saved.path } : {}) }, project);
+    const path = opts.saveAs ? undefined : s.documentFile?.path;
+    const saved = await platformHost().saveFile({ bytes, suggestedName, mimeType: 'application/zip', purpose: 'document', ...(path ? { path } : {}) });
+    if (!saved) return false;
+    useEditor.getState().markDocumentSaved({ name: saved.name, ...(saved.path ? { path: saved.path } : {}) }, project);
+    return true;
   } catch (err) {
     useEditor.getState().pushToast('error', `Save failed: ${(err as Error).message}`);
+    return false;
   }
 }
 
 /** Open a .savig archive, an exported animated SVG with an embedded project (round-trip),
  *  or a plain SVG — wrapped as a new single-asset project (spec goal 3). The wrapped asset
- *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately. */
+ *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately.
+ *  Where the platform has real documents (desktop), unsaved changes are offered a save first. */
 export async function openProject(): Promise<void> {
   try {
+    if (!(await confirmDiscardChanges())) return;
     const picked = await platformHost().openFile({ accept: ['.savig', '.svg'] });
     if (!picked) return;
-    const opened = loadProjectOrSvg(picked.bytes);
-    if (opened.kind === 'project') {
-      // An animated SVG with an embedded project opens as a new, unsaved document; a .savig is
-      // the document itself.
-      const file = /\.savig$/i.test(picked.name) ? { name: picked.name, ...(picked.path ? { path: picked.path } : {}) } : undefined;
-      useEditor.getState().setProject(opened.file.project, opened.file.binaries, file);
-      return;
-    }
-    const { asset, warnings } = importSvg(opened.source, picked.name);
-    const project = createProject({
-      name: picked.name.replace(/\.svg$/i, ''),
-      width: Math.round(asset.width),
-      height: Math.round(asset.height),
-    });
-    project.assets.push(asset);
-    project.objects.push(createSceneObject(asset.id, { name: asset.name }));
-    useEditor.getState().setProject(project, {});
-    const s = useEditor.getState();
-    warnings.forEach((w) => s.pushToast('info', w));
+    loadPickedFile(picked);
   } catch (err) {
     useEditor.getState().pushToast('error', (err as Error).message);
   }
+}
+
+/** Open a file handed to the app another way: dropped on the Stage, double-clicked in the OS,
+ *  or picked from Open Recent. `ask` offers to save unsaved changes first. */
+export async function openFileAsDocument(picked: PickedFile, opts: { ask: boolean }): Promise<boolean> {
+  try {
+    if (opts.ask && !(await confirmReplaceProject('Opening this file replaces your current project. Continue?'))) return false;
+    loadPickedFile(picked);
+    return true;
+  } catch (err) {
+    useEditor.getState().pushToast('error', (err as Error).message);
+    return false;
+  }
+}
+
+/** A .savig dropped on the Stage. The drop gives no path, so the next Save asks where. */
+export async function openDroppedProject(file: File): Promise<boolean> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return openFileAsDocument({ name: file.name, bytes }, { ask: true });
+}
+
+function loadPickedFile(picked: PickedFile): void {
+  const opened = loadProjectOrSvg(picked.bytes);
+  if (opened.kind === 'project') {
+    // An animated SVG with an embedded project opens as a new, unsaved document; a .savig is
+    // the document itself.
+    const file = /\.savig$/i.test(picked.name) ? { name: picked.name, ...(picked.path ? { path: picked.path } : {}) } : undefined;
+    useEditor.getState().setProject(opened.file.project, opened.file.binaries, file);
+    return;
+  }
+  const { asset, warnings } = importSvg(opened.source, picked.name);
+  const project = createProject({
+    name: picked.name.replace(/\.svg$/i, ''),
+    width: Math.round(asset.width),
+    height: Math.round(asset.height),
+  });
+  project.assets.push(asset);
+  project.objects.push(createSceneObject(asset.id, { name: asset.name }));
+  useEditor.getState().setProject(project, {});
+  const s = useEditor.getState();
+  warnings.forEach((w) => s.pushToast('info', w));
 }
 
 export async function exportProject(): Promise<void> {

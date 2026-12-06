@@ -14,6 +14,9 @@ export interface SaveFileRequest {
   suggestedName: string;
   mimeType: string;
   purpose: SavePurpose;
+  /** Write straight to this file without asking (Save in place). Hosts that can't (the web)
+   *  ignore it and ask as usual. */
+  path?: string;
 }
 
 export interface SavedFile {
@@ -38,6 +41,9 @@ export interface PlatformHost {
   /** null when the user cancelled. */
   openFile(request: OpenFileRequest): Promise<PickedFile | null>;
   confirm(message: string): Promise<boolean>;
+  /** Hosts with real documents (desktop) ask Save / Don't Save / Cancel before unsaved changes
+   *  are discarded. Absent on the web, which keeps its simple confirm. */
+  askToSaveChanges?(documentName: string): Promise<'save' | 'discard' | 'cancel'>;
   createAutosaveStore(): AutosaveStore;
 }
 

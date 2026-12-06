@@ -21,6 +21,7 @@ const makeStubHost = () => {
     newProject: () => calls.push('newProject'),
     openProject: () => calls.push('openProject'),
     saveProject: () => calls.push('saveProject'),
+    saveProjectAs: () => calls.push('saveProjectAs'),
     exportProject: () => calls.push('exportProject'),
     exportSvg: () => calls.push('exportSvg'),
     exportAnimatedSvg: () => calls.push('exportAnimatedSvg'), exportCssSvg: () => {}, exportLottie: () => {},

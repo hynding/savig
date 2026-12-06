@@ -38,16 +38,26 @@ export function openFiltersFor(accept: string[]): DesktopFileFilter[] {
 export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
   return {
     kind: 'desktop',
-    saveFile: ({ bytes, suggestedName }) => bridge.saveFileAs({ suggestedName, filters: saveFiltersFor(suggestedName), bytes }),
+    async saveFile({ bytes, suggestedName, path }) {
+      if (path) {
+        try {
+          return await bridge.saveFileTo({ path, bytes });
+        } catch {
+          // The file moved, became read-only, or isn't one this session may write: ask instead.
+        }
+      }
+      return bridge.saveFileAs({ suggestedName, filters: saveFiltersFor(suggestedName), bytes });
+    },
     openFile: ({ accept }) => bridge.openFile({ filters: openFiltersFor(accept) }),
     confirm: (message) => bridge.confirm({ message, confirmLabel: 'Continue', cancelLabel: 'Cancel' }),
+    askToSaveChanges: (name) => bridge.askToSaveChanges({ name }),
     // Disk-backed recovery arrives in a later slice; IndexedDB works in Electron meanwhile.
     createAutosaveStore: () => createAutosaveStore(),
   };
 }
 
 /** Install the desktop host when running inside the desktop app. Returns true when it did. */
-export function installDesktopHost(win: { savigDesktop?: SavigDesktopBridge } = window as never): boolean {
+export function installDesktopHost(win: { savigDesktop?: SavigDesktopBridge } = window): boolean {
   if (!win.savigDesktop) return false;
   setPlatformHost(createDesktopHost(win.savigDesktop));
   return true;

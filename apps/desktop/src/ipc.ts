@@ -1,31 +1,88 @@
-// IPC handlers behind window.savigDesktop. Each one shows a native dialog and does its file work
-// in the main process, so the page never names a path the user did not pick.
+// IPC handlers behind window.savigDesktop and the document lifecycle of the window: native
+// dialogs, Save in place, files the OS hands the app, recent files and the close prompt. File
+// work happens here, so the page never names a path the user did not pick or open.
 import { readFile, writeFile } from 'node:fs/promises';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { isBytes, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
 import { isAllowedNavigation } from './protocol';
 import { IPC } from './ipcChannels';
-
+import { addRecent, GrantedPaths, parseRecent, removeRecent } from './documents';
 
 /** Largest file the page may write or read in one call (exports with video can be big). */
 const MAX_BYTES = 2 * 1024 ** 3;
 
-function senderWindow(event: IpcMainInvokeEvent, devUrl: string | undefined): BrowserWindow {
-  // Only our own page may call in: reject anything served from elsewhere.
-  if (!isAllowedNavigation(event.senderFrame?.url ?? '', devUrl)) throw new Error('IPC from an untrusted frame');
-  const win = BrowserWindow.fromWebContents(event.sender);
-  if (!win) throw new Error('IPC without a window');
-  return win;
+interface OpenedFile {
+  name: string;
+  path: string;
+  bytes: Uint8Array;
 }
 
-let lastFolder: string | null = null;
-const startFolder = (): string => lastFolder ?? app.getPath('documents');
+export interface DocumentHost {
+  /** Open a file the OS or a menu handed the app (double-click, Open With, Open Recent). */
+  openPath(filePath: string): Promise<void>;
+  recentFiles(): string[];
+  clearRecentFiles(): void;
+  /** Called by main.ts for every window it creates. */
+  attachWindow(win: BrowserWindow): void;
+  /** Fires when the recent list changes (the menu rebuilds). */
+  onRecentChanged(listener: () => void): void;
+}
 
-export function registerIpc(devUrl: string | undefined): void {
+export function registerIpc(devUrl: string | undefined): DocumentHost {
+  const granted = new GrantedPaths();
+  const recentFile = path.join(app.getPath('userData'), 'recent-files.json');
+  let recent = loadRecent();
+  const recentListeners: Array<() => void> = [];
+  let lastFolder: string | null = null;
+  // Per-window document state, reported by the page.
+  const dirty = new WeakMap<BrowserWindow, boolean>();
+  const allowClose = new WeakSet<BrowserWindow>();
+  // A close that was part of a quit: once the page confirms, the quit carries on.
+  const quitAfterClose = new WeakSet<BrowserWindow>();
+  // Files handed over before the page was ready to take them.
+  let pending: OpenedFile | null = null;
+  let pageReady = false;
+  let quitting = false;
+
+  function loadRecent(): string[] {
+    try {
+      return parseRecent(readFileSync(recentFile, 'utf8'));
+    } catch {
+      return [];
+    }
+  }
+  function storeRecent(next: string[]): void {
+    recent = next;
+    try {
+      writeFileSync(recentFile, JSON.stringify(recent));
+    } catch {
+      /* best effort */
+    }
+    recentListeners.forEach((l) => l());
+  }
+  function remember(filePath: string): void {
+    granted.grant(filePath);
+    lastFolder = path.dirname(filePath);
+    if (/\.savig$/i.test(filePath)) {
+      storeRecent(addRecent(recent, filePath));
+      app.addRecentDocument(filePath);
+    }
+  }
+  const startFolder = (): string => lastFolder ?? app.getPath('documents');
+
+  function senderWindow(event: IpcMainInvokeEvent | IpcMainEvent): BrowserWindow {
+    // Only our own page may call in: reject anything served from elsewhere.
+    if (!isAllowedNavigation(event.senderFrame?.url ?? '', devUrl)) throw new Error('IPC from an untrusted frame');
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) throw new Error('IPC without a window');
+    return win;
+  }
+
   ipcMain.handle(IPC.saveFileAs, async (event, options: unknown) => {
-    const win = senderWindow(event, devUrl);
+    const win = senderWindow(event);
     const o = (options ?? {}) as { suggestedName?: unknown; filters?: unknown; bytes?: unknown };
     if (!isBytes(o.bytes) || o.bytes.byteLength > MAX_BYTES) throw new Error('saveFileAs: bytes must be a Uint8Array');
     const result = await dialog.showSaveDialog(win, {
@@ -35,12 +92,22 @@ export function registerIpc(devUrl: string | undefined): void {
     });
     if (result.canceled || !result.filePath) return null;
     await writeFile(result.filePath, o.bytes);
-    lastFolder = path.dirname(result.filePath);
+    remember(result.filePath);
     return { name: path.basename(result.filePath), path: result.filePath };
   });
 
+  ipcMain.handle(IPC.saveFileTo, async (event, options: unknown) => {
+    senderWindow(event);
+    const o = (options ?? {}) as { path?: unknown; bytes?: unknown };
+    if (typeof o.path !== 'string' || !granted.has(o.path)) throw new Error('saveFileTo: not a file this session opened or saved');
+    if (!isBytes(o.bytes) || o.bytes.byteLength > MAX_BYTES) throw new Error('saveFileTo: bytes must be a Uint8Array');
+    await writeFile(o.path, o.bytes);
+    remember(o.path);
+    return { name: path.basename(o.path), path: o.path };
+  });
+
   ipcMain.handle(IPC.openFile, async (event, options: unknown) => {
-    const win = senderWindow(event, devUrl);
+    const win = senderWindow(event);
     const o = (options ?? {}) as { filters?: unknown };
     const result = await dialog.showOpenDialog(win, {
       defaultPath: startFolder(),
@@ -49,14 +116,11 @@ export function registerIpc(devUrl: string | undefined): void {
     });
     const filePath = result.filePaths[0];
     if (result.canceled || !filePath) return null;
-    const bytes = await readFile(filePath);
-    if (bytes.byteLength > MAX_BYTES) throw new Error('File is too large to open');
-    lastFolder = path.dirname(filePath);
-    return { name: path.basename(filePath), path: filePath, bytes: new Uint8Array(bytes) };
+    return readOpened(filePath);
   });
 
   ipcMain.handle(IPC.confirm, async (event, options: unknown) => {
-    const win = senderWindow(event, devUrl);
+    const win = senderWindow(event);
     const o = sanitizeConfirm(options);
     const { response } = await dialog.showMessageBox(win, {
       type: 'question',
@@ -69,4 +133,113 @@ export function registerIpc(devUrl: string | undefined): void {
     });
     return response === 0;
   });
+
+  ipcMain.handle(IPC.askToSaveChanges, async (event, options: unknown) => {
+    const win = senderWindow(event);
+    const raw = (options as { name?: unknown } | null)?.name;
+    const name = typeof raw === 'string' && raw.trim() ? raw.slice(0, 200) : 'Untitled';
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message: `Do you want to save the changes you made to “${name}”?`,
+      detail: "Your changes will be lost if you don't save them.",
+      buttons: ['Save', "Don't Save", 'Cancel'],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    });
+    return response === 0 ? 'save' : response === 1 ? 'discard' : 'cancel';
+  });
+
+  ipcMain.handle(IPC.takePendingOpen, (event) => {
+    senderWindow(event);
+    pageReady = true;
+    const file = pending;
+    pending = null;
+    return file;
+  });
+
+  ipcMain.on(IPC.setDocumentState, (event, state: unknown) => {
+    let win: BrowserWindow;
+    try {
+      win = senderWindow(event);
+    } catch {
+      return;
+    }
+    const s = (state ?? {}) as { dirty?: unknown; path?: unknown };
+    const isDirty = s.dirty === true;
+    dirty.set(win, isDirty);
+    if (process.platform === 'darwin') {
+      win.setDocumentEdited(isDirty);
+      win.setRepresentedFilename(typeof s.path === 'string' && granted.has(s.path) ? s.path : '');
+    }
+  });
+
+  ipcMain.on(IPC.closeConfirmed, (event) => {
+    let win: BrowserWindow;
+    try {
+      win = senderWindow(event);
+    } catch {
+      return;
+    }
+    allowClose.add(win);
+    const resumeQuit = quitAfterClose.has(win);
+    quitAfterClose.delete(win);
+    win.close();
+    if (resumeQuit) app.quit();
+  });
+
+  app.on('before-quit', () => {
+    quitting = true;
+  });
+
+  async function readOpened(filePath: string): Promise<OpenedFile> {
+    const bytes = await readFile(filePath);
+    if (bytes.byteLength > MAX_BYTES) throw new Error('File is too large to open');
+    remember(filePath);
+    return { name: path.basename(filePath), path: filePath, bytes: new Uint8Array(bytes) };
+  }
+
+  return {
+    async openPath(filePath) {
+      let file: OpenedFile;
+      try {
+        file = await readOpened(filePath);
+      } catch (err) {
+        storeRecent(removeRecent(recent, filePath));
+        dialog.showErrorBox('Could not open the file', `${filePath}\n\n${(err as Error).message}`);
+        return;
+      }
+      const win = BrowserWindow.getAllWindows()[0];
+      if (!win || !pageReady) {
+        pending = file;
+        return;
+      }
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      win.webContents.send(IPC.fileOpened, file);
+    },
+    recentFiles: () => [...recent],
+    clearRecentFiles() {
+      storeRecent([]);
+      app.clearRecentDocuments();
+    },
+    attachWindow(win) {
+      win.on('close', (event) => {
+        if (allowClose.has(win) || !dirty.get(win)) return;
+        // Unsaved changes: the page asks Save / Don't Save / Cancel, then calls closeConfirmed.
+        // Electron cancels a quit whose window close is prevented, so remember to resume it.
+        event.preventDefault();
+        if (quitting) quitAfterClose.add(win);
+        quitting = false;
+        win.webContents.send(IPC.closeRequested);
+      });
+      win.webContents.on('did-start-loading', () => {
+        pageReady = false;
+        dirty.set(win, false);
+      });
+    },
+    onRecentChanged(listener) {
+      recentListeners.push(listener);
+    },
+  };
 }

@@ -14,6 +14,8 @@ import {
   resolveAppPath,
 } from './protocol';
 import { registerIpc } from './ipc';
+import type { DocumentHost } from './ipc';
+import { findDocumentArg } from './documents';
 
 const devUrl = process.env.SAVIG_DESKTOP_DEV_URL || undefined;
 const rendererDir = path.join(__dirname, 'renderer');
@@ -25,17 +27,31 @@ protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
 ]);
 
-// One running copy: a second launch focuses the existing window (and, later, hands it the file
-// the user double-clicked).
+let documents: DocumentHost | null = null;
+// Files the OS asked us to open before the app was ready (macOS sends open-file early).
+const earlyOpens: string[] = [];
+const openPath = (filePath: string): void => {
+  if (documents) void documents.openPath(filePath);
+  else earlyOpens.push(filePath);
+};
+
+// One running copy: a second launch focuses the existing window and hands it the file the user
+// double-clicked (Windows/Linux pass it on the command line; macOS uses open-file).
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     const win = BrowserWindow.getAllWindows()[0];
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
     }
+    const file = findDocumentArg(argv);
+    if (file) openPath(file);
+  });
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    openPath(filePath);
   });
   app.whenReady().then(onReady);
 }
@@ -83,16 +99,19 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' };
   });
 
+  documents?.attachWindow(win);
   void win.loadURL(devUrl ?? APP_INDEX_URL);
   return win;
 }
 
 function onReady(): void {
   registerAppProtocol();
-  registerIpc(devUrl);
+  documents = registerIpc(devUrl);
   // The editor needs no camera, microphone, location or notifications: refuse every request.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   createWindow();
+  const launchFile = findDocumentArg(process.argv);
+  for (const file of [...earlyOpens.splice(0), ...(launchFile ? [launchFile] : [])]) void documents.openPath(file);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

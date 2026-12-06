@@ -8,7 +8,7 @@ import { createProject, createSceneObject, createSymbolAsset, createVectorAsset 
 const svgText = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"></svg>';
 
 const noopHost: CommandHost = {
-  newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {}, exportSvg: () => {},
+  newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {}, exportSvg: () => {},
   exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {},
   openPalette: () => {}, openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
   saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},

@@ -49,6 +49,9 @@ export interface CommandHost {
   newProject(): void;
   openProject(): void;
   saveProject(): void;
+  /** Save to a new file, always asking where (Roadmap 14 slice 4). Mod+Alt+S: Mod+Shift+S is
+   *  Boolean Subtract. */
+  saveProjectAs(): void;
   exportProject(): void;
   exportSvg(): void;
   exportAnimatedSvg(): void;

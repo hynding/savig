@@ -11,6 +11,13 @@ const fakeBridge = (): SavigDesktopBridge => ({
   saveFileAs: vi.fn().mockResolvedValue({ name: 'a.savig', path: '/tmp/a.savig' }),
   openFile: vi.fn().mockResolvedValue({ name: 'b.savig', path: '/tmp/b.savig', bytes: new Uint8Array([1]) }),
   confirm: vi.fn().mockResolvedValue(true),
+  saveFileTo: vi.fn().mockResolvedValue({ name: 'a.savig', path: '/tmp/a.savig' }),
+  askToSaveChanges: vi.fn().mockResolvedValue('discard'),
+  setDocumentState: vi.fn(),
+  takePendingOpen: vi.fn().mockResolvedValue(null),
+  onOpenFile: vi.fn(() => () => {}),
+  onCloseRequested: vi.fn(() => () => {}),
+  closeConfirmed: vi.fn(),
 });
 
 describe('dialog filters', () => {
@@ -41,6 +48,24 @@ describe('desktop host', () => {
     expect((await host.openFile({ accept: ['.savig'] }))?.name).toBe('b.savig');
     expect(await host.confirm('Replace?')).toBe(true);
     expect(bridge.confirm).toHaveBeenCalledWith({ message: 'Replace?', confirmLabel: 'Continue', cancelLabel: 'Cancel' });
+  });
+
+  it('saves in place when given a path, and falls back to the dialog when that write is refused', async () => {
+    const bridge = fakeBridge();
+    const host = createDesktopHost(bridge);
+    const bytes = new Uint8Array([1]);
+    await host.saveFile({ bytes, suggestedName: 'a.savig', mimeType: 'application/zip', purpose: 'document', path: '/tmp/a.savig' });
+    expect(bridge.saveFileTo).toHaveBeenCalledWith({ path: '/tmp/a.savig', bytes });
+    expect(bridge.saveFileAs).not.toHaveBeenCalled();
+    vi.mocked(bridge.saveFileTo).mockRejectedValueOnce(new Error('denied'));
+    await host.saveFile({ bytes, suggestedName: 'a.savig', mimeType: 'application/zip', purpose: 'document', path: '/tmp/a.savig' });
+    expect(bridge.saveFileAs).toHaveBeenCalledOnce();
+  });
+
+  it('asks Save / Don\'t Save / Cancel through the bridge', async () => {
+    const bridge = fakeBridge();
+    expect(await createDesktopHost(bridge).askToSaveChanges!('Film')).toBe('discard');
+    expect(bridge.askToSaveChanges).toHaveBeenCalledWith({ name: 'Film' });
   });
 
   it('installs only when the bridge is present', () => {

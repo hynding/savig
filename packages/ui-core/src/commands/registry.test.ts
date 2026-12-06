@@ -102,7 +102,7 @@ describe('findMatchingCommand', () => {
   it('file.templates opens the template gallery via the host', () => {
     const calls: string[] = [];
     const host = {
-      newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {}, exportSvg: () => {},
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {}, exportSvg: () => {},
       exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {},
       openPalette: () => {}, openShortcuts: () => {}, openTemplates: () => calls.push('openTemplates'), openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
@@ -115,7 +115,7 @@ describe('findMatchingCommand', () => {
   it('file.exportGif opens the export dialog on Animated GIF; file.exportVideo opens it on the default', () => {
     const calls: unknown[] = [];
     const host = {
-      newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {}, exportSvg: () => {},
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {}, exportSvg: () => {},
       exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {},
       openPalette: () => {}, openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: (o?: unknown) => calls.push(o), openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
@@ -129,7 +129,7 @@ describe('findMatchingCommand', () => {
   it('file.exportSvg exports via the host', () => {
     const calls: string[] = [];
     const host = {
-      newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {},
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => calls.push('exportSvg'), exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {}, openPalette: () => {}, openShortcuts: () => {},
       openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
@@ -141,7 +141,7 @@ describe('findMatchingCommand', () => {
   it('file.exportAnimatedSvg exports via the host', () => {
     const calls: string[] = [];
     const host = {
-      newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {},
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => {}, exportAnimatedSvg: () => calls.push('exportAnimatedSvg'), exportCssSvg: () => {}, exportLottie: () => {}, openPalette: () => {},
       openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
@@ -153,7 +153,7 @@ describe('findMatchingCommand', () => {
   it('file.exportCssSvg exports via the host', () => {
     const calls: string[] = [];
     const host = {
-      newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {},
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => {}, exportAnimatedSvg: () => {}, exportCssSvg: () => calls.push('exportCssSvg'), exportLottie: () => {}, openPalette: () => {},
       openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
@@ -452,7 +452,7 @@ describe('arrange.toggleGuide (spec 2026-11-15-bitmap-import)', () => {
   it('file.exportLottie exports via the host', () => {
     const calls: string[] = [];
     const host = {
-      newProject: () => {}, openProject: () => {}, saveProject: () => {}, exportProject: () => {},
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => {}, exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => calls.push('exportLottie'), openPalette: () => {},
       openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
