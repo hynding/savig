@@ -13,6 +13,8 @@ type Binaries = Record<string, Uint8Array>;
 export interface AutosavePersistence {
   load: () => Promise<Uint8Array | null>;
   save: (bytes: Uint8Array) => void | Promise<void>;
+  /** Called right after a recovered project was applied (desktop: re-attach its file). */
+  recovered?: () => void;
 }
 
 export interface AutosaveDeps {
@@ -56,6 +58,7 @@ export function makeAutosaveController(store: AutosaveEditorStore, deps: Autosav
         const file = deps.loadSavig(bytes);
         recovering = true;
         store.getState().setProject(file.project, file.binaries);
+        deps.persistence.recovered?.();
         recovering = false;
       } catch {
         /* corrupt autosave: ignore, keep the fresh project */

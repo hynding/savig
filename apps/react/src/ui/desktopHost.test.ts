@@ -20,6 +20,9 @@ const fakeBridge = (): SavigDesktopBridge => ({
   closeConfirmed: vi.fn(),
   setMenu: vi.fn(),
   onMenuCommand: vi.fn(() => () => {}),
+  writeRecovery: vi.fn().mockResolvedValue(undefined),
+  readRecovery: vi.fn().mockResolvedValue(null),
+  revealFile: vi.fn(),
 });
 
 describe('dialog filters', () => {
@@ -46,7 +49,7 @@ describe('desktop host', () => {
     expect(host.kind).toBe('desktop');
     const bytes = new Uint8Array([9]);
     expect(await host.saveFile({ bytes, suggestedName: 'a.savig', mimeType: 'application/zip', purpose: 'document' })).toEqual({ name: 'a.savig', path: '/tmp/a.savig' });
-    expect(bridge.saveFileAs).toHaveBeenCalledWith({ suggestedName: 'a.savig', filters: saveFiltersFor('a.savig'), bytes });
+    expect(bridge.saveFileAs).toHaveBeenCalledWith({ suggestedName: 'a.savig', filters: saveFiltersFor('a.savig'), bytes, purpose: 'document' });
     expect((await host.openFile({ accept: ['.savig'] }))?.name).toBe('b.savig');
     expect(await host.confirm('Replace?')).toBe(true);
     expect(bridge.confirm).toHaveBeenCalledWith({ message: 'Replace?', confirmLabel: 'Continue', cancelLabel: 'Cancel' });

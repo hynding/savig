@@ -13,6 +13,17 @@ export function ToastHost() {
           role={t.kind === 'error' ? 'alert' : undefined}
         >
           <span>{t.message}</span>
+          {t.action && (
+            <button
+              className={styles.action}
+              onClick={() => {
+                t.action!.run();
+                dismiss(t.id);
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
           <button className={styles.dismiss} aria-label="Dismiss" onClick={() => dismiss(t.id)}>
             ✕
           </button>

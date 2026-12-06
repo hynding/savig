@@ -4,6 +4,16 @@ import type { AutosaveStore } from '@savig/services';
 import { makeAutosaveController } from '@savig/ui-core';
 import { useEditor } from '../store/store';
 
+// Resolves once the mount-time recovery has finished (or found nothing), so the desktop app can
+// open a launch file AFTER it and ask before replacing a recovered draft.
+let markRecovered: () => void = () => {};
+const recoveredOnce = new Promise<void>((resolve) => {
+  markRecovered = resolve;
+});
+export function whenAutosaveRecovered(): Promise<void> {
+  return recoveredOnce;
+}
+
 /** Recovers the last autosaved .savig on mount and debounce-saves on every document (history)
  *  change. Thin React adapter over the neutral `makeAutosaveController` (slice 5): it wires the
  *  controller's `recover()`/`watch()` into two effects and injects the persistence backend +
@@ -25,7 +35,9 @@ export function useAutosave(store?: AutosaveStore, delayMs = 1000): void {
   // Recover on mount (aborts if unmounted before the async load resolves).
   useEffect(() => {
     let cancelled = false;
-    void ctrl.recover(() => cancelled);
+    void ctrl.recover(() => cancelled).finally(() => {
+      if (!cancelled) markRecovered();
+    });
     return () => {
       cancelled = true;
     };

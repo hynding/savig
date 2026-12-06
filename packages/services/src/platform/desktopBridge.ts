@@ -45,11 +45,21 @@ export interface DesktopMenuSection {
   items: Array<DesktopMenuItem | null>;
 }
 
+/** The crash-recovery draft kept on disk by the desktop app. */
+export interface DesktopRecoveryDraft {
+  bytes: Uint8Array;
+  /** The file the draft belongs to, if it had one. */
+  file?: DesktopSavedFile;
+  /** Whether the draft had unsaved changes when it was written. */
+  dirty: boolean;
+}
+
 export interface SavigDesktopBridge {
   readonly platform: string;
   readonly versions: { readonly electron: string; readonly chrome: string };
-  /** Native Save dialog, then writes `bytes` to the chosen path. null when cancelled. */
-  saveFileAs(options: { suggestedName: string; filters: DesktopFileFilter[]; bytes: Uint8Array }): Promise<DesktopSavedFile | null>;
+  /** Native Save dialog, then writes `bytes` to the chosen path. null when cancelled. `purpose`
+   *  keeps separate remembered folders for projects and exports. */
+  saveFileAs(options: { suggestedName: string; filters: DesktopFileFilter[]; bytes: Uint8Array; purpose?: 'document' | 'export' }): Promise<DesktopSavedFile | null>;
   /** Native Open dialog, then reads the chosen file. null when cancelled. */
   openFile(options: { filters: DesktopFileFilter[] }): Promise<DesktopOpenedFile | null>;
   /** Native modal confirm on the app window. */
@@ -72,4 +82,10 @@ export interface SavigDesktopBridge {
   setMenu(sections: DesktopMenuSection[]): void;
   /** A menu item was chosen: run the command with this id. Returns an unsubscribe. */
   onMenuCommand(listener: (id: string) => void): () => void;
+  /** Writes the crash-recovery draft to the app's data folder (atomic). */
+  writeRecovery(draft: DesktopRecoveryDraft): Promise<void>;
+  /** The last recovery draft, or null. */
+  readRecovery(): Promise<DesktopRecoveryDraft | null>;
+  /** Shows a file this session wrote in Finder / Explorer. */
+  revealFile(path: string): void;
 }

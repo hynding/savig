@@ -4,13 +4,14 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import { isBytes, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
 import { isAllowedNavigation } from './protocol';
 import { IPC } from './ipcChannels';
 import { addRecent, GrantedPaths, parseRecent, removeRecent } from './documents';
 import { sanitizeSections } from './menu';
+import { recoveryStore } from './recovery';
 import type { DesktopMenuSection } from '../../../packages/services/src/platform/desktopBridge';
 
 /** Largest file the page may write or read in one call (exports with video can be big). */
@@ -41,7 +42,18 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
   let recent = loadRecent();
   const recentListeners: Array<() => void> = [];
   const menuListeners: Array<(sections: DesktopMenuSection[]) => void> = [];
-  let lastFolder: string | null = null;
+  // Remembered folders, kept apart for projects and exports, persisted between launches.
+  const foldersFile = path.join(app.getPath('userData'), 'folders.json');
+  const folders: { document?: string; export?: string } = (() => {
+    try {
+      const v = JSON.parse(readFileSync(foldersFile, 'utf8')) as Record<string, unknown>;
+      const ok = (x: unknown) => (typeof x === 'string' && path.isAbsolute(x) ? x : undefined);
+      return { document: ok(v.document), export: ok(v.export) };
+    } catch {
+      return {};
+    }
+  })();
+  const recovery = recoveryStore(path.join(app.getPath('userData'), 'recovery'));
   // Per-window document state, reported by the page.
   const dirty = new WeakMap<BrowserWindow, boolean>();
   const allowClose = new WeakSet<BrowserWindow>();
@@ -68,15 +80,21 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     }
     recentListeners.forEach((l) => l());
   }
-  function remember(filePath: string): void {
+  function remember(filePath: string, purpose: 'document' | 'export' = /\.savig$/i.test(filePath) ? 'document' : 'export'): void {
     granted.grant(filePath);
-    lastFolder = path.dirname(filePath);
-    if (/\.savig$/i.test(filePath)) {
+    folders[purpose] = path.dirname(filePath);
+    try {
+      writeFileSync(foldersFile, JSON.stringify(folders));
+    } catch {
+      /* best effort */
+    }
+    if (purpose === 'document') {
       storeRecent(addRecent(recent, filePath));
       app.addRecentDocument(filePath);
     }
   }
-  const startFolder = (): string => lastFolder ?? app.getPath('documents');
+  const startFolder = (purpose: 'document' | 'export' = 'document'): string =>
+    folders[purpose] ?? folders.document ?? app.getPath('documents');
 
   function senderWindow(event: IpcMainInvokeEvent | IpcMainEvent): BrowserWindow {
     // Only our own page may call in: reject anything served from elsewhere.
@@ -88,16 +106,17 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
 
   ipcMain.handle(IPC.saveFileAs, async (event, options: unknown) => {
     const win = senderWindow(event);
-    const o = (options ?? {}) as { suggestedName?: unknown; filters?: unknown; bytes?: unknown };
+    const o = (options ?? {}) as { suggestedName?: unknown; filters?: unknown; bytes?: unknown; purpose?: unknown };
     if (!isBytes(o.bytes) || o.bytes.byteLength > MAX_BYTES) throw new Error('saveFileAs: bytes must be a Uint8Array');
+    const purpose = o.purpose === 'export' ? 'export' : 'document';
     const result = await dialog.showSaveDialog(win, {
-      defaultPath: path.join(startFolder(), sanitizeSuggestedName(o.suggestedName)),
+      defaultPath: path.join(startFolder(purpose), sanitizeSuggestedName(o.suggestedName)),
       filters: sanitizeFilters(o.filters),
       properties: ['createDirectory', 'showOverwriteConfirmation'],
     });
     if (result.canceled || !result.filePath) return null;
     await writeFile(result.filePath, o.bytes);
-    remember(result.filePath);
+    remember(result.filePath, purpose);
     return { name: path.basename(result.filePath), path: result.filePath };
   });
 
@@ -191,6 +210,33 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     quitAfterClose.delete(win);
     win.close();
     if (resumeQuit) app.quit();
+  });
+
+  ipcMain.handle(IPC.writeRecovery, async (event, draft: unknown) => {
+    senderWindow(event);
+    const d = (draft ?? {}) as { bytes?: unknown; file?: { name?: unknown; path?: unknown }; dirty?: unknown };
+    if (!isBytes(d.bytes) || d.bytes.byteLength > MAX_BYTES) throw new Error('writeRecovery: bytes must be a Uint8Array');
+    // Only remember a file this session really opened or saved.
+    const file = d.file && typeof d.file.path === 'string' && granted.has(d.file.path) ? { name: path.basename(d.file.path), path: d.file.path } : undefined;
+    await recovery.write(d.bytes, { ...(file ? { file } : {}), dirty: d.dirty !== false });
+  });
+
+  ipcMain.handle(IPC.readRecovery, async (event) => {
+    senderWindow(event);
+    const draft = await recovery.read();
+    if (!draft) return null;
+    // The draft's file was granted in the session that wrote it; Save may write back to it.
+    if (draft.meta.file) granted.grant(draft.meta.file.path);
+    return { bytes: draft.bytes, ...(draft.meta.file ? { file: draft.meta.file } : {}), dirty: draft.meta.dirty };
+  });
+
+  ipcMain.on(IPC.revealFile, (event, filePath: unknown) => {
+    try {
+      senderWindow(event);
+    } catch {
+      return;
+    }
+    if (typeof filePath === 'string' && granted.has(filePath)) shell.showItemInFolder(filePath);
   });
 
   ipcMain.on(IPC.setMenu, (event, sections: unknown) => {

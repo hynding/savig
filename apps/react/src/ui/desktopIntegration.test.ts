@@ -3,7 +3,8 @@ import { createProject } from '@savig/engine';
 import { saveSavig, setPlatformHost } from '@savig/services';
 import type { DesktopOpenedFile, SavigDesktopBridge } from '@savig/services';
 import { useEditor } from './store/store';
-import { createDesktopHost } from './desktopHost';
+import { createDesktopHost, createDiskAutosave } from './desktopHost';
+import { selectDocumentDirty } from '@savig/editor-state';
 import { startDesktopIntegration } from './desktopIntegration';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -26,6 +27,9 @@ function makeBridge() {
     closeConfirmed: vi.fn(),
     setMenu: vi.fn(),
     onMenuCommand: vi.fn(() => () => {}),
+    writeRecovery: vi.fn().mockResolvedValue(undefined),
+    readRecovery: vi.fn().mockResolvedValue(null),
+    revealFile: vi.fn(),
   };
   return { bridge, open: (f: DesktopOpenedFile) => openListener?.(f), requestClose: () => closeListener?.() };
 }
@@ -48,7 +52,7 @@ describe('desktop integration', () => {
   it('reports unsaved changes and the document path to the window', () => {
     const { bridge } = makeBridge();
     setPlatformHost(createDesktopHost(bridge));
-    stop = startDesktopIntegration(bridge);
+    stop = startDesktopIntegration(bridge, () => Promise.resolve());
     expect(bridge.setDocumentState).toHaveBeenLastCalledWith({ dirty: false });
     useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
     expect(bridge.setDocumentState).toHaveBeenLastCalledWith({ dirty: true });
@@ -60,7 +64,7 @@ describe('desktop integration', () => {
     const { bridge } = makeBridge();
     vi.mocked(bridge.takePendingOpen).mockResolvedValue(savigFile('Launched'));
     setPlatformHost(createDesktopHost(bridge));
-    stop = startDesktopIntegration(bridge);
+    stop = startDesktopIntegration(bridge, () => Promise.resolve());
     await flush();
     expect(useEditor.getState().history.present.meta.name).toBe('Launched');
     expect(useEditor.getState().documentFile).toEqual({ name: 'Launched.savig', path: '/d/Launched.savig' });
@@ -70,7 +74,7 @@ describe('desktop integration', () => {
   it('offers to save before a later open replaces unsaved work; Cancel keeps it', async () => {
     const { bridge, open } = makeBridge();
     setPlatformHost(createDesktopHost(bridge));
-    stop = startDesktopIntegration(bridge);
+    stop = startDesktopIntegration(bridge, () => Promise.resolve());
     useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
     const before = useEditor.getState().history.present;
     open(savigFile('Other'));
@@ -87,7 +91,7 @@ describe('desktop integration', () => {
   it('close: Save writes the file then confirms the close; Cancel does not', async () => {
     const { bridge, requestClose } = makeBridge();
     setPlatformHost(createDesktopHost(bridge));
-    stop = startDesktopIntegration(bridge);
+    stop = startDesktopIntegration(bridge, () => Promise.resolve());
     useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
     requestClose();
     await flush();
@@ -104,10 +108,58 @@ describe('desktop integration', () => {
   it('close with no unsaved changes confirms straight away', async () => {
     const { bridge, requestClose } = makeBridge();
     setPlatformHost(createDesktopHost(bridge));
-    stop = startDesktopIntegration(bridge);
+    stop = startDesktopIntegration(bridge, () => Promise.resolve());
     requestClose();
     await flush();
     expect(bridge.askToSaveChanges).not.toHaveBeenCalled();
     expect(bridge.closeConfirmed).toHaveBeenCalledOnce();
+  });
+});
+
+describe('disk recovery', () => {
+  it('a recovered draft of a file comes back attached to it, unsaved if it was', async () => {
+    const { bridge } = makeBridge();
+    const store = createDiskAutosave(bridge);
+    vi.mocked(bridge.readRecovery).mockResolvedValue({ bytes: new Uint8Array([1]), file: { name: 'Film.savig', path: '/d/Film.savig' }, dirty: true });
+    expect(await store.load()).toEqual(new Uint8Array([1]));
+    useEditor.getState().setProject(createProject({ name: 'Film' }));
+    store.recovered!();
+    expect(useEditor.getState().documentFile).toEqual({ name: 'Film.savig', path: '/d/Film.savig' });
+    expect(selectDocumentDirty(useEditor.getState())).toBe(true);
+  });
+
+  it('a clean draft reopens its file with no unsaved changes', async () => {
+    const { bridge } = makeBridge();
+    const store = createDiskAutosave(bridge);
+    vi.mocked(bridge.readRecovery).mockResolvedValue({ bytes: new Uint8Array([1]), file: { name: 'Film.savig', path: '/d/Film.savig' }, dirty: false });
+    await store.load();
+    useEditor.getState().setProject(createProject({ name: 'Film' }));
+    store.recovered!();
+    expect(selectDocumentDirty(useEditor.getState())).toBe(false);
+  });
+
+  it('writes the draft with the document file and unsaved state', async () => {
+    const { bridge } = makeBridge();
+    useEditor.getState().markDocumentSaved({ name: 'Film.savig', path: '/d/Film.savig' });
+    useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
+    await createDiskAutosave(bridge).save(new Uint8Array([7]));
+    expect(bridge.writeRecovery).toHaveBeenCalledWith({ bytes: new Uint8Array([7]), file: { name: 'Film.savig', path: '/d/Film.savig' }, dirty: true });
+  });
+
+  it('a launch file waits for recovery and asks when the recovered draft is unsaved', async () => {
+    const { bridge } = makeBridge();
+    let finishRecovery: () => void = () => {};
+    const recovered = new Promise<void>((r) => { finishRecovery = r; });
+    vi.mocked(bridge.takePendingOpen).mockResolvedValue(savigFile('Launched'));
+    setPlatformHost(createDesktopHost(bridge));
+    stop = startDesktopIntegration(bridge, () => recovered);
+    await flush();
+    expect(bridge.takePendingOpen).not.toHaveBeenCalled();
+    useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 }); // the recovered, unsaved draft
+    finishRecovery();
+    await flush();
+    await flush();
+    expect(bridge.askToSaveChanges).toHaveBeenCalledOnce(); // answered Cancel: draft kept
+    expect(useEditor.getState().history.present.meta.name).not.toBe('Launched');
   });
 });

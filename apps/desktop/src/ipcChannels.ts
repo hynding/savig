@@ -8,10 +8,13 @@ export const IPC = {
   confirm: 'savig:confirm',
   askToSaveChanges: 'savig:ask-to-save-changes',
   takePendingOpen: 'savig:take-pending-open',
+  writeRecovery: 'savig:write-recovery',
+  readRecovery: 'savig:read-recovery',
   // page -> main (send)
   setDocumentState: 'savig:set-document-state',
   closeConfirmed: 'savig:close-confirmed',
   setMenu: 'savig:set-menu',
+  revealFile: 'savig:reveal-file',
   // main -> page
   fileOpened: 'savig:file-opened',
   closeRequested: 'savig:close-requested',

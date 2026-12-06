@@ -6,6 +6,8 @@ export interface AutosaveStore {
   save(bytes: Uint8Array): Promise<void>;
   load(): Promise<Uint8Array | null>;
   clear(): Promise<void>;
+  /** Optional: called after a recovered project was applied (see makeAutosaveController). */
+  recovered?(): void;
 }
 
 // Autosave must never break the editor: every operation catches and degrades

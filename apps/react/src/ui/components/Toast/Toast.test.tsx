@@ -12,3 +12,12 @@ it('renders toasts and dismisses on click', async () => {
   await userEvent.click(screen.getByRole('button', { name: /dismiss/i }));
   expect(screen.queryByText('Import failed')).not.toBeInTheDocument();
 });
+
+it('renders a toast action that runs and dismisses', async () => {
+  const run = vi.fn();
+  useEditor.getState().pushToast('info', 'Exported a.svg', { label: 'Show in Finder', run });
+  render(<ToastHost />);
+  await userEvent.click(screen.getByRole('button', { name: 'Show in Finder' }));
+  expect(run).toHaveBeenCalledOnce();
+  expect(useEditor.getState().toasts).toHaveLength(0);
+});

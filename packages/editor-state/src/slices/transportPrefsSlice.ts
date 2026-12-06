@@ -126,8 +126,8 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
   requestCancelPen() {
     set({ cancelPenRequested: get().cancelPenRequested + 1 });
   },
-  pushToast(kind, message) {
-    set({ toasts: [{ id: newId(), kind, message }, ...get().toasts] });
+  pushToast(kind, message, action) {
+    set({ toasts: [{ id: newId(), kind, message, ...(action ? { action } : {}) }, ...get().toasts] });
   },
   dismissToast(id) {
     set({ toasts: get().toasts.filter((t) => t.id !== id) });
