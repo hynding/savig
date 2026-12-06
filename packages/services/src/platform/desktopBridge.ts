@@ -33,6 +33,18 @@ export interface DesktopDocumentState {
   path?: string;
 }
 
+/** The native menu bar as plain data (built by ui-core's nativeMenuVM). */
+export interface DesktopMenuItem {
+  id: string;
+  label: string;
+  accelerator?: string;
+  enabled: boolean;
+}
+export interface DesktopMenuSection {
+  title: string;
+  items: Array<DesktopMenuItem | null>;
+}
+
 export interface SavigDesktopBridge {
   readonly platform: string;
   readonly versions: { readonly electron: string; readonly chrome: string };
@@ -56,4 +68,8 @@ export interface SavigDesktopBridge {
    *  what to do and calls `closeConfirmed()` to let the close go ahead. Returns an unsubscribe. */
   onCloseRequested(listener: () => void): () => void;
   closeConfirmed(): void;
+  /** Replaces the app's menus (between the macOS app menu and Window / Help). */
+  setMenu(sections: DesktopMenuSection[]): void;
+  /** A menu item was chosen: run the command with this id. Returns an unsubscribe. */
+  onMenuCommand(listener: (id: string) => void): () => void;
 }

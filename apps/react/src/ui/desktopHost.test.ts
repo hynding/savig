@@ -18,6 +18,8 @@ const fakeBridge = (): SavigDesktopBridge => ({
   onOpenFile: vi.fn(() => () => {}),
   onCloseRequested: vi.fn(() => () => {}),
   closeConfirmed: vi.fn(),
+  setMenu: vi.fn(),
+  onMenuCommand: vi.fn(() => () => {}),
 });
 
 describe('dialog filters', () => {

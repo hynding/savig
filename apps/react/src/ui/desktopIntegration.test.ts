@@ -24,6 +24,8 @@ function makeBridge() {
     onOpenFile: vi.fn((l) => { openListener = l; return () => { openListener = null; }; }),
     onCloseRequested: vi.fn((l) => { closeListener = l; return () => { closeListener = null; }; }),
     closeConfirmed: vi.fn(),
+    setMenu: vi.fn(),
+    onMenuCommand: vi.fn(() => () => {}),
   };
   return { bridge, open: (f: DesktopOpenedFile) => openListener?.(f), requestClose: () => closeListener?.() };
 }

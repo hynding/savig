@@ -10,6 +10,8 @@ import { isBytes, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from
 import { isAllowedNavigation } from './protocol';
 import { IPC } from './ipcChannels';
 import { addRecent, GrantedPaths, parseRecent, removeRecent } from './documents';
+import { sanitizeSections } from './menu';
+import type { DesktopMenuSection } from '../../../packages/services/src/platform/desktopBridge';
 
 /** Largest file the page may write or read in one call (exports with video can be big). */
 const MAX_BYTES = 2 * 1024 ** 3;
@@ -29,6 +31,8 @@ export interface DocumentHost {
   attachWindow(win: BrowserWindow): void;
   /** Fires when the recent list changes (the menu rebuilds). */
   onRecentChanged(listener: () => void): void;
+  /** Fires when the page publishes its menus (already sanitized). */
+  onMenu(listener: (sections: DesktopMenuSection[]) => void): void;
 }
 
 export function registerIpc(devUrl: string | undefined): DocumentHost {
@@ -36,6 +40,7 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
   const recentFile = path.join(app.getPath('userData'), 'recent-files.json');
   let recent = loadRecent();
   const recentListeners: Array<() => void> = [];
+  const menuListeners: Array<(sections: DesktopMenuSection[]) => void> = [];
   let lastFolder: string | null = null;
   // Per-window document state, reported by the page.
   const dirty = new WeakMap<BrowserWindow, boolean>();
@@ -188,6 +193,16 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     if (resumeQuit) app.quit();
   });
 
+  ipcMain.on(IPC.setMenu, (event, sections: unknown) => {
+    try {
+      senderWindow(event);
+    } catch {
+      return;
+    }
+    const clean = sanitizeSections(sections);
+    menuListeners.forEach((l) => l(clean));
+  });
+
   app.on('before-quit', () => {
     quitting = true;
   });
@@ -240,6 +255,9 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     },
     onRecentChanged(listener) {
       recentListeners.push(listener);
+    },
+    onMenu(listener) {
+      menuListeners.push(listener);
     },
   };
 }

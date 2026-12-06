@@ -8,6 +8,7 @@ import { selectEditProject } from './store/selectors';
 import { applyFrame } from './playback/applyFrame';
 import { usePlayback } from './playback/usePlayback';
 import { useKeyboard } from './hooks/useKeyboard';
+import { useDesktopMenu } from './hooks/useDesktopMenu';
 import { useAutosave } from './hooks/useAutosave';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { usePresetLibrary } from './hooks/usePresetLibrary';
@@ -93,7 +94,8 @@ export function App() {
   );
 
   usePlayback(getNodes);
-  useKeyboard(host, overlay !== null || previewMode); // suppress global shortcuts while an overlay OR interactive preview owns the keyboard
+  useKeyboard(host, overlay !== null || previewMode);
+  useDesktopMenu(host, overlay !== null || previewMode); // suppress global shortcuts while an overlay OR interactive preview owns the keyboard
   useAutosave();
   useDocumentTitle();
   usePresetLibrary();
