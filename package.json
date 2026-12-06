@@ -4,14 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/desktop",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "lint": "eslint .",
     "build:runtime": "pnpm --filter @savig/runtime build:runtime",
     "dev": "pnpm --filter @savig/app-react dev",
-    "mcp": "pnpm --filter @savig/mcp start"
+    "mcp": "pnpm --filter @savig/mcp start",
+    "desktop": "pnpm --filter @savig/desktop build && pnpm --filter @savig/desktop start"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",

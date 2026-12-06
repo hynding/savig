@@ -22,6 +22,8 @@ pnpm typecheck               # tsc --noEmit
 pnpm lint                    # eslint .
 pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.generated.ts
 pnpm mcp                     # MCP server on stdio
+pnpm desktop                 # build + launch the Electron app (apps/desktop)
+pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first
 pnpm --filter @savig/app-react build   # production build -> apps/react/dist
 ```
 
@@ -31,7 +33,7 @@ A change is ready when `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm e2e`
 
 Dependencies point down this list; nothing lower imports anything higher.
 
-- `apps/react` (editor UI), `apps/svelte` (PoC), `packages/mcp` (MCP server)
+- `apps/desktop` (Electron shell around the React build), `apps/react` (editor UI), `apps/svelte` (PoC), `packages/mcp` (MCP server)
 - `packages/ui-core`: framework-neutral commands, controllers and view-models
 - `packages/editor-state`: the vanilla Zustand store (`store.ts` + `slices/`)
 - `packages/core`: headless builders, DSL, describe, validate; `core/node` renders in Node
@@ -89,6 +91,10 @@ Key places:
 - Unused parameters must start with `_` (lint rule).
 
 ## E2E gotchas
+
+- Desktop specs (`e2e/desktop/`) launch the built Electron app; the launcher adds `--no-sandbox` and
+  `--ozone-platform=headless` in Linux containers. `apps/desktop` has its own tsconfig because
+  Electron's typings add DOM globals; keep `electron` imports out of shared packages.
 
 - Playwright's `webServer` reuses a running dev server locally. A stale or plain `pnpm dev` server
   serves an old bundle and lacks the dummy Supabase env vars, so cloud specs fail and the toolbar
