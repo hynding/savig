@@ -12,6 +12,7 @@ import { IPC } from './ipcChannels';
 import { addRecent, GrantedPaths, parseRecent, removeRecent } from './documents';
 import { sanitizeSections } from './menu';
 import { recoveryStore } from './recovery';
+import { FfmpegJobs, probeFfmpeg, resolveFfmpegPath } from './ffmpeg';
 import type { DesktopMenuSection } from '../../../packages/services/src/platform/desktopBridge';
 
 /** Largest file the page may write or read in one call (exports with video can be big). */
@@ -249,6 +250,47 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     menuListeners.forEach((l) => l(clean));
   });
 
+  // Native video encoding (slice 8): the ffmpeg is found once and probed on first use.
+  const ffmpegPath = resolveFfmpegPath(process.resourcesPath ?? '');
+  let ffmpegInfo: ReturnType<typeof probeFfmpeg> | null = null;
+  const jobs = new FfmpegJobs(() => ffmpegPath);
+  ipcMain.handle(IPC.ffmpegInfo, (event) => {
+    senderWindow(event);
+    ffmpegInfo ??= probeFfmpeg(ffmpegPath);
+    return ffmpegInfo;
+  });
+  ipcMain.handle(IPC.ffmpegOpen, (event) => {
+    senderWindow(event);
+    return jobs.open(event.sender.id);
+  });
+  ipcMain.handle(IPC.ffmpegWrite, (event, job: unknown, name: unknown, bytes: unknown) => {
+    senderWindow(event);
+    if (!isBytes(bytes)) throw new Error('ffmpeg: bytes must be a Uint8Array');
+    return jobs.write(event.sender.id, job, name, bytes);
+  });
+  ipcMain.handle(IPC.ffmpegExec, (event, job: unknown, args: unknown) => {
+    senderWindow(event);
+    const sender = event.sender;
+    return jobs.exec(sender.id, job, args, (frame) => {
+      if (!sender.isDestroyed()) sender.send(IPC.ffmpegProgress, job, frame);
+    });
+  });
+  ipcMain.handle(IPC.ffmpegRead, (event, job: unknown, name: unknown) => {
+    senderWindow(event);
+    return jobs.read(event.sender.id, job, name);
+  });
+  ipcMain.handle(IPC.ffmpegRemove, (event, job: unknown, name: unknown) => {
+    senderWindow(event);
+    return jobs.remove(event.sender.id, job, name);
+  });
+  ipcMain.handle(IPC.ffmpegClose, (event, job: unknown) => {
+    senderWindow(event);
+    return jobs.close(event.sender.id, job);
+  });
+  app.on('will-quit', () => {
+    void jobs.closeAll();
+  });
+
   app.on('before-quit', () => {
     quitting = true;
   });
@@ -294,9 +336,14 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
         quitting = false;
         win.webContents.send(IPC.closeRequested);
       });
+      const contentsId = win.webContents.id;
       win.webContents.on('did-start-loading', () => {
         pageReady = false;
         dirty.set(win, false);
+        void jobs.closeOwner(contentsId);
+      });
+      win.on('closed', () => {
+        void jobs.closeOwner(contentsId);
       });
     },
     onRecentChanged(listener) {

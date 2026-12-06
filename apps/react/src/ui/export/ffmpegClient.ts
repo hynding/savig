@@ -5,14 +5,10 @@
 import coreJsUrl from '@ffmpeg/core?url';
 import coreWasmUrl from '@ffmpeg/core/wasm?url';
 
-export interface FfmpegClient {
-  writeFile(name: string, data: Uint8Array): Promise<void>;
-  /** onProgress receives ffmpeg's 0..1 ratio for THIS exec. */
-  exec(args: string[], onProgress?: (p: number) => void): Promise<void>;
-  readFile(name: string): Promise<Uint8Array>;
-  deleteFile(name: string): Promise<void>;
-  terminate(): void;
-}
+import type { FfmpegSession } from '@savig/services';
+
+/** The session contract lives in services so the desktop host can provide a native one. */
+export type FfmpegClient = FfmpegSession;
 
 export async function createFfmpegClient(): Promise<FfmpegClient> {
   const { FFmpeg } = await import('@ffmpeg/ffmpeg'); // lazy: main bundle unaffected

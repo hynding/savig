@@ -50,6 +50,23 @@ jobs:
         shell: bash
         working-directory: apps/desktop
         run: npm pkg set version="${GITHUB_REF_NAME#desktop-v}"
+      # LGPL ffmpeg for native video export, shipped inside the app (slice 8).
+      - name: Cache ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: apps/desktop/vendor/ffmpeg
+          key: ffmpeg-macos-${{ hashFiles('apps/desktop/scripts/ffmpeg/build-macos.sh') }}
+      - name: Build ffmpeg (macOS, universal, LGPL)
+        if: runner.os == 'macOS' && steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        run: |
+          brew install nasm
+          apps/desktop/scripts/ffmpeg/build-macos.sh
+      - name: Fetch ffmpeg (Windows, LGPL)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: apps/desktop/scripts/ffmpeg/fetch-windows.sh
       - run: pnpm --filter @savig/desktop build
       - name: Package (unsigned)
         working-directory: apps/desktop
@@ -85,6 +102,8 @@ jobs:
           **macOS** (Apple Silicon and Intel): open the `.dmg` and drag Savig to Applications. On first launch macOS says it cannot verify the app. Open **System Settings > Privacy & Security**, scroll to Security, click **Open Anyway** next to Savig, then confirm.
 
           **Windows**: run the `.exe` installer. If SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**.
+
+          Video export uses a bundled LGPL ffmpeg with your system's H.264 encoder (VideoToolbox on macOS, Media Foundation on Windows). Its license and source details are in the app's resources folder (`ffmpeg/SOURCE.txt`).
 
           The app does not update itself yet. Download a newer release to update; your recent files and settings carry over.
           EOF

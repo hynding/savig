@@ -2,7 +2,7 @@
 // by native dialogs through the Electron preload bridge `window.savigDesktop`. Installed once at
 // startup by `installDesktopHost`; on the web the bridge is absent and nothing changes.
 import { setPlatformHost } from '@savig/services';
-import type { AutosaveStore, DesktopFileFilter, PlatformHost, SavigDesktopBridge } from '@savig/services';
+import type { AutosaveStore, DesktopFfmpegInfo, DesktopFileFilter, FfmpegSession, PlatformHost, SavigDesktopBridge } from '@savig/services';
 import { selectDocumentDirty } from '@savig/editor-state';
 import { useEditor } from './store/store';
 
@@ -37,7 +37,17 @@ export function openFiltersFor(accept: string[]): DesktopFileFilter[] {
   return [combined, ...(exts.length > 1 ? exts.map((e) => FILTERS[e] ?? { name: e.toUpperCase(), extensions: [e] }) : [])];
 }
 
+const ENCODER_LABEL: Record<NonNullable<DesktopFfmpegInfo['h264']>, string> = {
+  libx264: 'x264',
+  h264_videotoolbox: 'VideoToolbox',
+  h264_mf: 'Media Foundation',
+  libopenh264: 'OpenH264',
+};
+
 export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
+  let info: Promise<DesktopFfmpegInfo> | null = null;
+  const ffmpegInfo = () =>
+    (info ??= bridge.ffmpeg.info().catch(() => ({ available: false, h264: null, vp9: false, aac: false, opus: false })));
   return {
     kind: 'desktop',
     async saveFile({ bytes, suggestedName, path, purpose }) {
@@ -58,6 +68,49 @@ export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
       reveal: (path) => bridge.revealFile(path),
     },
     createAutosaveStore: () => createDiskAutosave(bridge),
+    async createFfmpeg() {
+      const i = await ffmpegInfo();
+      // MP4 needs an H.264 encoder and AAC; without them the in-browser encoder takes over.
+      if (!i.available || !i.h264 || !i.aac) return null;
+      return createNativeFfmpeg(bridge, i.h264);
+    },
+    async describeVideoEncoder() {
+      const i = await ffmpegInfo();
+      if (!i.available || !i.h264 || !i.aac) return null;
+      return `Native encoder: H.264 (${ENCODER_LABEL[i.h264]})`;
+    },
+  };
+}
+
+/** A video-export session on the app's native ffmpeg (Roadmap 14 slice 8). */
+export async function createNativeFfmpeg(bridge: SavigDesktopBridge, h264Encoder: NonNullable<DesktopFfmpegInfo['h264']>): Promise<FfmpegSession> {
+  const job = await bridge.ffmpeg.open();
+  let closed = false;
+  return {
+    h264Encoder,
+    writeFile: (name, data) => bridge.ffmpeg.write(job, name, data),
+    async exec(args, onProgress) {
+      // ffmpeg reports frames; the argv says how many this exec encodes (absent for a concat).
+      const at = args.indexOf('-frames:v');
+      const total = at >= 0 ? Number(args[at + 1]) : 0;
+      const off = onProgress && total > 0
+        ? bridge.ffmpeg.onProgress((id, frame) => {
+            if (id === job) onProgress(Math.min(1, frame / total));
+          })
+        : null;
+      try {
+        await bridge.ffmpeg.exec(job, args);
+      } finally {
+        off?.();
+      }
+    },
+    readFile: (name) => bridge.ffmpeg.read(job, name),
+    deleteFile: (name) => bridge.ffmpeg.remove(job, name),
+    terminate() {
+      if (closed) return;
+      closed = true;
+      void bridge.ffmpeg.close(job).catch(() => undefined);
+    },
   };
 }
 

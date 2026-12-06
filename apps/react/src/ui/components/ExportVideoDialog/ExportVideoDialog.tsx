@@ -4,7 +4,7 @@
 // are captured ONCE at Export-click and handed to the orchestrator.
 import { useEffect, useRef, useState } from 'react';
 import { computeProjectDuration } from '@savig/engine';
-import { SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planSpriteSheet } from '@savig/services';
+import { SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planSpriteSheet, platformHost } from '@savig/services';
 import { saveExport } from '../../fileOps';
 import { useEditor } from '../../store/store';
 import { exportVideo, type VideoPhase } from '../../export/videoExport';
@@ -48,6 +48,18 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
 
   useEffect(() => {
     dialogRef.current?.focus();
+  }, []);
+
+  // Desktop: name the native encoder that MP4 will use (null on the web or without one).
+  const [nativeEncoder, setNativeEncoder] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void platformHost().describeVideoEncoder?.().then((label) => {
+      if (live) setNativeEncoder(label);
+    });
+    return () => {
+      live = false;
+    };
   }, []);
 
   // Display-only fallback (mirrors the start()-time NaN fallback below): an emptied fps field
@@ -203,7 +215,8 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         {!running && isGif && Number.isFinite(width) && width > GIF_MAX_WIDTH && (
           <p className={styles.warning}>GIF width is capped at {GIF_MAX_WIDTH}px.</p>
         )}
-        {!running && !isGif && !isSprites && duration > 60 && (
+        {nativeEncoder && format === 'mp4' && <p data-testid="video-encoder-note">{nativeEncoder}</p>}
+        {!running && !isGif && !isSprites && !nativeEncoder && duration > 60 && (
           <p className={styles.warning}>Long project (&gt;60s): single-threaded encoding may take several minutes.</p>
         )}
         {!running && format === 'webm' && frameCount > WEBM_MAX_FRAMES && (

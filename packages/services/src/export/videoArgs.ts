@@ -3,11 +3,22 @@
  *  are spec-verbatim — change the spec first, then this file. */
 export const SEGMENT_SECONDS = 2;
 export type VideoFormat = 'mp4' | 'webm';
+/** H.264 encoders the exporter knows how to drive. `libx264` is ffmpeg.wasm's (and any GPL
+ *  ffmpeg's); the desktop app ships an LGPL ffmpeg without it and uses the OS encoder instead:
+ *  VideoToolbox on macOS, Media Foundation on Windows, or Cisco's openh264 where present. */
+export type H264Encoder = 'libx264' | 'h264_videotoolbox' | 'h264_mf' | 'libopenh264';
+export const H264_ENCODER_PREFERENCE: readonly H264Encoder[] = ['libx264', 'h264_videotoolbox', 'h264_mf', 'libopenh264'];
+
 export interface VideoArgsSpec {
   format: VideoFormat;
   fps: number;
   frameCount: number;
   hasAudio: boolean;
+  /** MP4 encoder. Absent = libx264 (parity with the in-browser encoder). */
+  h264Encoder?: H264Encoder;
+  /** Output size, used to pick a bitrate for encoders without a quality (CRF) mode. */
+  width?: number;
+  height?: number;
 }
 
 export function evenDim(n: number): number {
@@ -36,12 +47,48 @@ const VIDEO_CODEC: Record<VideoFormat, string[]> = {
   webm: ['-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-deadline', 'good', '-cpu-used', '5', '-pix_fmt', 'yuv420p', '-row-mt', '0', '-tile-columns', '0', '-threads', '1'],
 };
 
+/** Target bitrate in kbit/s for bitrate-driven encoders: about 0.12 bits per pixel per frame
+ *  (≈ 7.5 Mbit/s at 1080p30), clamped to 1–50 Mbit/s. */
+export function h264Kbps(width: number, height: number, fps: number): number {
+  return Math.max(1000, Math.min(50000, Math.round((width * height * fps * 0.12) / 1000)));
+}
+
+/** Codec flags for the spec's format and encoder. */
+export function videoCodecArgs(spec: VideoArgsSpec): string[] {
+  if (spec.format === 'webm' || !spec.h264Encoder || spec.h264Encoder === 'libx264') return VIDEO_CODEC[spec.format];
+  const bitrate = `${h264Kbps(spec.width ?? 1280, spec.height ?? 720, spec.fps)}k`;
+  switch (spec.h264Encoder) {
+    case 'h264_videotoolbox':
+      // allow_sw: fall back to Apple's software encoder on Macs (or VMs) without the hardware one.
+      return ['-c:v', 'h264_videotoolbox', '-b:v', bitrate, '-allow_sw', '1', '-pix_fmt', 'yuv420p'];
+    case 'h264_mf':
+      return ['-c:v', 'h264_mf', '-b:v', bitrate, '-pix_fmt', 'nv12'];
+    case 'libopenh264':
+      return ['-c:v', 'libopenh264', '-b:v', bitrate, '-pix_fmt', 'yuv420p'];
+  }
+}
+
+/** Encoder names from `ffmpeg -hide_banner -encoders` output (lines like " V....D libx264 ..."). */
+export function parseFfmpegEncoders(text: string): string[] {
+  const names: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^\s*([VAS][.A-Z]{5})\s+(\S+)/.exec(line);
+    if (m && m[2] !== '=') names.push(m[2]);
+  }
+  return names;
+}
+
+/** The best H.264 encoder an ffmpeg offers, or null when it has none we can drive. */
+export function pickH264Encoder(encoders: readonly string[]): H264Encoder | null {
+  return H264_ENCODER_PREFERENCE.find((e) => encoders.includes(e)) ?? null;
+}
+
 export function segmentEncodeArgs(spec: VideoArgsSpec, seg: { index: number; frames: number }): string[] {
   // Per-segment numbering restarts at 0 (frames are deleted after each segment), so there is
   // no global frame%05d ceiling and no -start_number bookkeeping (spec §6).
   return [
     '-framerate', String(spec.fps), '-i', 'frame%05d.jpg', '-frames:v', String(seg.frames),
-    ...VIDEO_CODEC[spec.format],
+    ...videoCodecArgs(spec),
     segmentName(spec.format, seg.index),
   ];
 }
@@ -87,7 +134,7 @@ export const WEBM_MAX_FRAMES = 1800;
 export function singlePassArgs(spec: VideoArgsSpec): string[] {
   return [
     '-framerate', String(spec.fps), '-i', 'frame%05d.jpg', '-frames:v', String(spec.frameCount),
-    ...VIDEO_CODEC[spec.format],
+    ...videoCodecArgs(spec),
     spec.hasAudio ? `mid.${spec.format}` : `out.${spec.format}`,
   ];
 }
