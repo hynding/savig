@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a3d"/>
+      <stop offset="1" stop-color="#e2435c"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <!-- a motion path swooping through three keyframe diamonds -->
+  <path d="M250 700 C 380 300, 560 820, 774 330" fill="none" stroke="#fff" stroke-width="56" stroke-linecap="round" opacity="0.95"/>
+  <g fill="#1e1e2a">
+    <rect x="215" y="665" width="70" height="70" transform="rotate(45 250 700)" rx="8"/>
+    <rect x="477" y="512" width="70" height="70" transform="rotate(45 512 547)" rx="8"/>
+    <rect x="739" y="295" width="70" height="70" transform="rotate(45 774 330)" rx="8"/>
+  </g>
+</svg>

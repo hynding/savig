@@ -1,0 +1,51 @@
+# Unsigned release builds (Roadmap 14 slice 7). Code signing, notarization and auto-update are on
+# hold until signing accounts exist; see docs/superpowers/specs/2026-12-06-desktop-app-design.md.
+appId: io.github.hynding.savig
+productName: Savig
+copyright: Copyright © 2026 Savig contributors
+directories:
+  output: release
+  buildResources: build
+# Everything the app runs is bundled into dist/ (esbuild main/preload + the Vite renderer), so no
+# node_modules ship and nothing native needs rebuilding.
+files:
+  - dist/**/*
+  - '!dist/**/*.map'
+  - package.json
+npmRebuild: false
+asar: true
+fileAssociations:
+  - ext: savig
+    name: Savig Project
+    description: Savig animation project
+    role: Editor
+    mimeType: application/x-savig
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+mac:
+  target:
+    - target: dmg
+      arch: universal
+  category: public.app-category.graphics-design
+  # Ad-hoc signature: required for the app to launch on Apple Silicon at all. No Apple Developer
+  # identity, so Gatekeeper still asks on first open (Privacy & Security > Open Anyway).
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+dmg:
+  title: ${productName} ${version}
+win:
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Savig
+linux:
+  # Not a release target; `--linux dir` is used locally and in CI to check the packaging config.
+  target: dir
+  executableName: savig
+  category: Graphics
+publish: null

@@ -9,10 +9,15 @@
     "build:renderer": "pnpm --filter @savig/app-react exec vite build --mode desktop --outDir ../desktop/dist/renderer --emptyOutDir",
     "build": "pnpm build:renderer && pnpm build:main",
     "start": "electron .",
-    "dev": "pnpm build:main && SAVIG_DESKTOP_DEV_URL=http://localhost:5173 electron ."
+    "dev": "pnpm build:main && SAVIG_DESKTOP_DEV_URL=http://localhost:5173 electron .",
+    "dist": "pnpm build && electron-builder --publish never",
+    "dist:dir": "pnpm build && electron-builder --dir --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "electron": "^45.6.1"
-  }
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Savig contributors",
+  "homepage": "https://github.com/hynding/savig"
 }

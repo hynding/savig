@@ -24,6 +24,7 @@ pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.gen
 pnpm mcp                     # MCP server on stdio
 pnpm desktop                 # build + launch the Electron app (apps/desktop)
 pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first
+pnpm --filter @savig/desktop dist:dir    # package the desktop app unpacked (release/<os>-unpacked)
 pnpm --filter @savig/app-react build   # production build -> apps/react/dist
 ```
 
@@ -118,4 +119,6 @@ Key places:
 - `docs/CLOUD-SETUP.md` covers the optional Supabase cloud save.
 - `main` deploys to GitHub Pages (`.github/workflows/deploy-pages.yml`); there is no CI test
   workflow, so run the checks locally.
+- A `desktop-v*` tag builds unsigned Mac/Windows desktop installers onto a GitHub Release
+  (`.github/workflows/desktop-release.yml`). Signing and auto-update are on hold.
 - Work ships as small, reviewable PRs titled like `Roadmap 13 (5/6): 9-slice scaling for symbols`.
