@@ -187,6 +187,14 @@ export interface Toast {
   message: string;
 }
 
+/** Where the open document lives (Roadmap 14 slice 3). */
+export interface DocumentFile {
+  /** File name with extension, e.g. 'Film.savig'. */
+  name: string;
+  /** Absolute path, where the platform knows it (desktop). */
+  path?: string;
+}
+
 export interface EditorState {
   // --- undoable document ---
   history: History<Project>;
@@ -321,8 +329,21 @@ export interface EditorState {
    *  Paired with cloudProjectId, cleared together. */
   cloudUpdatedAt: string | null;
 
+  // --- document identity (Roadmap 14 slice 3). Transient, per-project, never in history. ---
+  /** The file the open document was opened from or last saved to. null = never saved. */
+  documentFile: DocumentFile | null;
+  /** `history.present` as of the last open/save. The document has unsaved changes whenever the
+   *  present differs (by reference: projects are immutable, so undoing back to it is clean
+   *  again). null = never saved, so any project counts as unsaved. */
+  savedProject: Project | null;
+
   // --- document actions ---
-  setProject(project: Project, binaries?: Record<string, Uint8Array>): void;
+  /** Replace the document. Pass `file` when it was opened from a file the user picked: the
+   *  document then starts with no unsaved changes. Without it (template, recovered draft) it
+   *  starts unsaved. */
+  setProject(project: Project, binaries?: Record<string, Uint8Array>, file?: DocumentFile): void;
+  /** `project` (default: the present) was just written to `file` (a Save). */
+  markDocumentSaved(file: DocumentFile, project?: Project): void;
   newProject(): void;
   /** Descend into a symbol instance's scene to edit its internals (edit-in-place). */
   enterSymbol(assetId: string): void;
@@ -1061,6 +1082,8 @@ export const TRANSIENT_DEFAULTS = {
   // after setProject via setCloudLink).
   cloudProjectId: null as string | null,
   cloudUpdatedAt: null as string | null,
+  documentFile: null as DocumentFile | null,
+  savedProject: null as Project | null,
 };
 
 // ---------------------------------------------------------------------------

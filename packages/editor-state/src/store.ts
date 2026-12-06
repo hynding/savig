@@ -202,8 +202,10 @@ function syncedLabels(s: EditorState): History<string> {
 
 // Every action is wrapped (labelActions) so each commit knows the name of the edit that made it,
 // for the History panel (roadmap 13; see ./historyLabels).
+const initialProject = createProject();
+
 export const store = createStore<EditorState>((set, get) => labelActions({
-  history: createHistory(createProject()),
+  history: createHistory(initialProject),
   historyLabels: createHistory(NEW_DOCUMENT_LABEL),
   theme: 'dark',
   // A persistent view preference (like theme) — survives newProject/setProject.
@@ -239,12 +241,22 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   // store-internals.ts. Only sign-out (setCloudUser(null)) or a page reload clears it.
   cloudUser: null as { id: string; email: string | null } | null,
   ...TRANSIENT_DEFAULTS,
+  // The project the store starts with has nothing to lose: no unsaved changes.
+  savedProject: initialProject,
 
-  setProject(project, binaries = {}) {
-    set({ history: createHistory(project), historyLabels: createHistory(OPEN_DOCUMENT_LABEL), ...TRANSIENT_DEFAULTS, binaries });
+  setProject(project, binaries = {}, file) {
+    set({
+      history: createHistory(project), historyLabels: createHistory(OPEN_DOCUMENT_LABEL), ...TRANSIENT_DEFAULTS, binaries,
+      documentFile: file ?? null, savedProject: file ? project : null,
+    });
+  },
+  markDocumentSaved(file, project) {
+    set({ documentFile: file, savedProject: project ?? get().history.present });
   },
   newProject() {
-    set({ history: createHistory(createProject()), historyLabels: createHistory(NEW_DOCUMENT_LABEL), ...TRANSIENT_DEFAULTS });
+    const project = createProject();
+    // A fresh project has nothing to lose, so it starts with no unsaved changes.
+    set({ history: createHistory(project), historyLabels: createHistory(NEW_DOCUMENT_LABEL), ...TRANSIENT_DEFAULTS, savedProject: project });
   },
   enterSymbol(assetId) {
     const a = get().history.present.assets.find((x) => x.id === assetId);
