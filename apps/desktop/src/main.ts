@@ -13,9 +13,13 @@ import {
   mimeFor,
   resolveAppPath,
 } from './protocol';
+import { registerIpc } from './ipc';
 
 const devUrl = process.env.SAVIG_DESKTOP_DEV_URL || undefined;
 const rendererDir = path.join(__dirname, 'renderer');
+
+// Tests (and anyone wanting a clean profile) can point the app at its own data folder.
+if (process.env.SAVIG_USER_DATA_DIR) app.setPath('userData', process.env.SAVIG_USER_DATA_DIR);
 
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
@@ -85,6 +89,7 @@ function createWindow(): BrowserWindow {
 
 function onReady(): void {
   registerAppProtocol();
+  registerIpc(devUrl);
   // The editor needs no camera, microphone, location or notifications: refuse every request.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   createWindow();

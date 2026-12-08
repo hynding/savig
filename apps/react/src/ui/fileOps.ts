@@ -1,12 +1,12 @@
-// Browser file operations (open/save/export) shared by the FileToolbar buttons and the CommandHost.
-// These live in the app (not neutral packages) because they touch browser file-picker APIs.
+// File operations (open/save/export) shared by the FileToolbar buttons and the CommandHost. Every
+// read and write goes through the PlatformHost, so the web picker and the desktop's native dialogs
+// share this code.
 import {
   exportLottie as buildLottie,
   exportProject as buildExportBundle,
   importSvg,
   loadProjectOrSvg,
-  openBytesFromDisk,
-  saveBytesToDisk,
+  platformHost,
   saveSavig,
 } from '@savig/services';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
@@ -15,11 +15,16 @@ import { renderCssSvgDocument } from '@savig/services/export/cssSvg';
 import { createProject, createSceneObject } from '@savig/engine';
 import { useEditor } from './store/store';
 
+/** Every non-project file the editor writes goes through here. */
+export async function saveExport(bytes: Uint8Array, suggestedName: string, mimeType: string): Promise<void> {
+  await platformHost().saveFile({ bytes, suggestedName, mimeType, purpose: 'export' });
+}
+
 export async function saveProject(): Promise<void> {
   const s = useEditor.getState();
   try {
     const bytes = saveSavig({ project: s.history.present, binaries: s.binaries });
-    await saveBytesToDisk(bytes, `${s.history.present.meta.name}.savig`, 'application/zip');
+    await platformHost().saveFile({ bytes, suggestedName: `${s.history.present.meta.name}.savig`, mimeType: 'application/zip', purpose: 'document' });
   } catch (err) {
     useEditor.getState().pushToast('error', `Save failed: ${(err as Error).message}`);
   }
@@ -30,7 +35,7 @@ export async function saveProject(): Promise<void> {
  *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately. */
 export async function openProject(): Promise<void> {
   try {
-    const picked = await openBytesFromDisk('.savig,.svg');
+    const picked = await platformHost().openFile({ accept: ['.savig', '.svg'] });
     if (!picked) return;
     const opened = loadProjectOrSvg(picked.bytes);
     if (opened.kind === 'project') {
@@ -57,7 +62,7 @@ export async function exportProject(): Promise<void> {
   const s = useEditor.getState();
   try {
     const bytes = buildExportBundle(s.history.present, s.binaries);
-    await saveBytesToDisk(bytes, `${s.history.present.meta.name}.zip`, 'application/zip');
+    await saveExport(bytes, `${s.history.present.meta.name}.zip`, 'application/zip');
   } catch (err) {
     useEditor.getState().pushToast('error', `Export failed: ${(err as Error).message}`);
   }
@@ -74,7 +79,7 @@ export async function exportSvg(): Promise<void> {
   try {
     const markup = renderProjectDocument(project);
     const bytes = new TextEncoder().encode(markup);
-    await saveBytesToDisk(bytes, `${project.meta.name}.svg`, 'image/svg+xml');
+    await saveExport(bytes, `${project.meta.name}.svg`, 'image/svg+xml');
   } catch (err) {
     useEditor.getState().pushToast('error', `SVG export failed: ${(err as Error).message}`);
   }
@@ -88,7 +93,7 @@ export async function exportAnimatedSvg(): Promise<void> {
   try {
     const markup = renderAnimatedSvgDocument(project, undefined, binaries);
     const bytes = new TextEncoder().encode(markup);
-    await saveBytesToDisk(bytes, `${project.meta.name}.svg`, 'image/svg+xml');
+    await saveExport(bytes, `${project.meta.name}.svg`, 'image/svg+xml');
   } catch (err) {
     useEditor.getState().pushToast('error', `Animated SVG export failed: ${(err as Error).message}`);
   }
@@ -101,7 +106,7 @@ export async function exportCssSvg(): Promise<void> {
   const project = history.present;
   try {
     const markup = renderCssSvgDocument(project, undefined, binaries);
-    await saveBytesToDisk(new TextEncoder().encode(markup), `${project.meta.name}.svg`, 'image/svg+xml');
+    await saveExport(new TextEncoder().encode(markup), `${project.meta.name}.svg`, 'image/svg+xml');
   } catch (err) {
     useEditor.getState().pushToast('error', `CSS SVG export failed: ${(err as Error).message}`);
   }
@@ -113,7 +118,7 @@ export async function exportLottie(): Promise<void> {
   const project = useEditor.getState().history.present;
   try {
     const { animation, warnings } = buildLottie(project);
-    await saveBytesToDisk(new TextEncoder().encode(JSON.stringify(animation)), `${project.meta.name}.json`, 'application/json');
+    await saveExport(new TextEncoder().encode(JSON.stringify(animation)), `${project.meta.name}.json`, 'application/json');
     if (warnings.length) {
       const more = warnings.length > 1 ? ` (+${warnings.length - 1} more)` : '';
       useEditor.getState().pushToast('info', `Lottie export: ${warnings[0]}${more}`);

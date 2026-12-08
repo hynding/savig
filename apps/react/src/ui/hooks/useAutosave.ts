@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { createAutosaveStore, loadSavig, saveSavig } from '@savig/services';
+import { loadSavig, platformHost, saveSavig } from '@savig/services';
 import type { AutosaveStore } from '@savig/services';
 import { makeAutosaveController } from '@savig/ui-core';
 import { useEditor } from '../store/store';
@@ -16,7 +16,7 @@ export function useAutosave(store?: AutosaveStore, delayMs = 1000): void {
   // undone, playback stopped via setProject's playing:false reset) and clearing the pending
   // debounced save on effect cleanup.
   const defaultStore = useRef<AutosaveStore | null>(null);
-  const backend = store ?? (defaultStore.current ??= createAutosaveStore());
+  const backend = store ?? (defaultStore.current ??= platformHost().createAutosaveStore());
   const ctrl = useMemo(
     () => makeAutosaveController(useEditor, { persistence: backend, loadSavig, saveSavig, delayMs }),
     [backend, delayMs],

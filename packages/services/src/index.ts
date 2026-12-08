@@ -24,6 +24,8 @@ export * from './persistence/migrate';
 export * from './persistence/autosave';
 export * from './persistence/presetLibrary';
 export * from './persistence/fileAccess';
+export * from './platform/host';
+export type * from './platform/desktopBridge';
 export * from './audio/audioEngine';
 export * from './audio/waveform';
 export * from './audio/encodeWav';

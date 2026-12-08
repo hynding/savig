@@ -4,7 +4,8 @@
 // are captured ONCE at Export-click and handed to the orchestrator.
 import { useEffect, useRef, useState } from 'react';
 import { computeProjectDuration } from '@savig/engine';
-import { SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planSpriteSheet, saveBytesToDisk } from '@savig/services';
+import { SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planSpriteSheet } from '@savig/services';
+import { saveExport } from '../../fileOps';
 import { useEditor } from '../../store/store';
 import { exportVideo, type VideoPhase } from '../../export/videoExport';
 import { GIF_MAX_FPS, GIF_MAX_WIDTH, exportGif, gifFps } from '../../export/gifExport';
@@ -100,7 +101,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         abort.signal,
       );
       if (result) {
-        await saveBytesToDisk(result.bytes, result.filename, result.mime);
+        await saveExport(result.bytes, result.filename, result.mime);
         onClose();
         return;
       }

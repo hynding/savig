@@ -11,31 +11,31 @@ const addContent = () =>
   useEditor.getState().addAsset({ id: 'a', kind: 'svg', name: 'x', normalizedContent: '<svg xmlns="http://www.w3.org/2000/svg"/>', viewBox: '0 0 1 1', width: 1, height: 1 });
 
 describe('confirmReplaceProject', () => {
-  it('passes silently on a pristine project', () => {
+  it('passes silently on a pristine project', async () => {
     const confirm = vi.spyOn(window, 'confirm');
-    expect(confirmReplaceProject('replace?')).toBe(true);
+    expect(await confirmReplaceProject('replace?')).toBe(true);
     expect(confirm).not.toHaveBeenCalled();
   });
 
-  it('asks when the project has content and returns the user answer', () => {
+  it('asks when the project has content and returns the user answer', async () => {
     addContent();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    expect(confirmReplaceProject('replace?')).toBe(false);
+    expect(await confirmReplaceProject('replace?')).toBe(false);
     confirm.mockReturnValue(true);
-    expect(confirmReplaceProject('replace?')).toBe(true);
+    expect(await confirmReplaceProject('replace?')).toBe(true);
     expect(confirm).toHaveBeenCalledWith('replace?');
   });
 });
 
 describe('requestNewProject', () => {
-  it('resets on confirm, keeps the project on cancel', () => {
+  it('resets on confirm, keeps the project on cancel', async () => {
     addContent();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const before = useEditor.getState().history.present;
-    requestNewProject();
+    await requestNewProject();
     expect(useEditor.getState().history.present).toBe(before);
     confirm.mockReturnValue(true);
-    requestNewProject();
+    await requestNewProject();
     expect(useEditor.getState().history.present.assets).toHaveLength(0);
   });
 });

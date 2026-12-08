@@ -16,7 +16,7 @@ function tooltip(commandId: string, label: string): string {
 export function FileToolbar({ onOpenCloud }: { onOpenCloud?: () => void } = {}) {
   return (
     <div className={styles.bar}>
-      <button className={styles.btn} aria-label="New" title={tooltip('file.new', 'New')} onClick={requestNewProject}>
+      <button className={styles.btn} aria-label="New" title={tooltip('file.new', 'New')} onClick={() => void requestNewProject()}>
         <Icon name="new" />
       </button>
       <button className={styles.btn} aria-label="Open" title={tooltip('file.open', 'Open')} onClick={() => void fileOps.openProject()}>

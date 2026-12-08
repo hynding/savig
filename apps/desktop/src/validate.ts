@@ -1,0 +1,45 @@
+// Input checks for IPC calls from the page. Pure (no Electron import) so they are unit-tested.
+// The page is our own code, but a main process trusts nothing it is sent.
+import path from 'node:path';
+import type { DesktopConfirmOptions, DesktopFileFilter } from '../../../packages/services/src/platform/desktopBridge';
+
+const MAX_FILTERS = 16;
+const MAX_TEXT = 2000;
+
+/** Keeps well-formed filters only: a short name and plain extensions (or '*'). Falls back to All Files. */
+export function sanitizeFilters(input: unknown): DesktopFileFilter[] {
+  const out: DesktopFileFilter[] = [];
+  if (Array.isArray(input)) {
+    for (const f of input.slice(0, MAX_FILTERS)) {
+      if (!f || typeof f !== 'object') continue;
+      const { name, extensions } = f as { name?: unknown; extensions?: unknown };
+      if (typeof name !== 'string' || !Array.isArray(extensions)) continue;
+      const exts = extensions.filter((e): e is string => typeof e === 'string' && /^(\*|[a-z0-9]{1,10})$/i.test(e));
+      if (exts.length) out.push({ name: name.slice(0, 80), extensions: exts });
+    }
+  }
+  return out.length ? out : [{ name: 'All Files', extensions: ['*'] }];
+}
+
+/** A bare file name for the Save dialog: no folders, no control characters, never empty. */
+export function sanitizeSuggestedName(input: unknown): string {
+  const raw = typeof input === 'string' ? input : '';
+  // eslint-disable-next-line no-control-regex
+  const base = path.basename(raw.replace(/\\/g, '/')).replace(/[\u0000-\u001f<>:"|?*]/g, '').trim().slice(0, 200);
+  return base && base !== '.' && base !== '..' ? base : 'Untitled';
+}
+
+export function isBytes(input: unknown): input is Uint8Array {
+  return input instanceof Uint8Array;
+}
+
+export function sanitizeConfirm(input: unknown): Required<DesktopConfirmOptions> {
+  const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const text = (v: unknown, fallback: string) => (typeof v === 'string' && v.trim() ? v.slice(0, MAX_TEXT) : fallback);
+  return {
+    message: text(o.message, 'Are you sure?'),
+    detail: text(o.detail, ''),
+    confirmLabel: text(o.confirmLabel, 'OK').slice(0, 40),
+    cancelLabel: text(o.cancelLabel, 'Cancel').slice(0, 40),
+  };
+}
