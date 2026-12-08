@@ -9,6 +9,7 @@ import { applyFrame } from './playback/applyFrame';
 import { usePlayback } from './playback/usePlayback';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useAutosave } from './hooks/useAutosave';
+import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { usePresetLibrary } from './hooks/usePresetLibrary';
 import { setTextMeasurer } from '@savig/interaction';
 import { domTextMeasurer } from './text/measureText';
@@ -94,6 +95,7 @@ export function App() {
   usePlayback(getNodes);
   useKeyboard(host, overlay !== null || previewMode); // suppress global shortcuts while an overlay OR interactive preview owns the keyboard
   useAutosave();
+  useDocumentTitle();
   usePresetLibrary();
   useCloudSession(); // mounts the live Supabase auth session -> store.cloudUser; no-op when unconfigured
   // Real glyph metrics for editor-chrome text bboxes (selection/marquee/snap/align): the

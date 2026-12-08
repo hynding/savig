@@ -179,3 +179,8 @@ export function selectTargetFrameLayer(s: EditorState): SceneObject | null {
   }
   return null;
 }
+
+/** True when the open document has changes that are not in its file (or cloud copy). */
+export function selectDocumentDirty(s: EditorState): boolean {
+  return s.history.present !== s.savedProject;
+}

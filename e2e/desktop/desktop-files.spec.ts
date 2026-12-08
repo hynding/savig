@@ -29,9 +29,13 @@ test('Save and Open go through native dialogs and real files', async () => {
     await page.mouse.down();
     await page.mouse.move(box.x + 200, box.y + 180, { steps: 4 });
     await page.mouse.up();
+    // Unsaved edits show in the window title; Electron mirrors document.title onto the window.
+    await expect(page).toHaveTitle(/ — Edited — Savig$/);
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => existsSync(file)).toBe(true);
+    await expect(page).toHaveTitle('Film — Savig');
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle())).toBe('Film — Savig');
     expect(readFileSync(file).subarray(0, 2).toString()).toBe('PK'); // a .savig is a zip
     const saveOpts = await app.evaluate(() => (globalThis as unknown as { saveOpts: { defaultPath: string; filters: { extensions: string[] }[] } }).saveOpts);
     expect(saveOpts.defaultPath.endsWith('.savig')).toBe(true);
@@ -42,6 +46,7 @@ test('Save and Open go through native dialogs and real files', async () => {
     await expect(page.locator('[data-savig-object]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Open', exact: true }).click();
     await expect(page.locator('[data-savig-object]')).toHaveCount(1);
+    await expect(page).toHaveTitle('Film — Savig'); // opened from a file: no unsaved changes
   } finally {
     await app.close();
   }

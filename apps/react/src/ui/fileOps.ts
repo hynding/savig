@@ -23,8 +23,11 @@ export async function saveExport(bytes: Uint8Array, suggestedName: string, mimeT
 export async function saveProject(): Promise<void> {
   const s = useEditor.getState();
   try {
-    const bytes = saveSavig({ project: s.history.present, binaries: s.binaries });
-    await platformHost().saveFile({ bytes, suggestedName: `${s.history.present.meta.name}.savig`, mimeType: 'application/zip', purpose: 'document' });
+    const project = s.history.present;
+    const bytes = saveSavig({ project, binaries: s.binaries });
+    const suggestedName = s.documentFile?.name ?? `${project.meta.name}.savig`;
+    const saved = await platformHost().saveFile({ bytes, suggestedName, mimeType: 'application/zip', purpose: 'document' });
+    if (saved) useEditor.getState().markDocumentSaved({ name: saved.name, ...(saved.path ? { path: saved.path } : {}) }, project);
   } catch (err) {
     useEditor.getState().pushToast('error', `Save failed: ${(err as Error).message}`);
   }
@@ -39,7 +42,10 @@ export async function openProject(): Promise<void> {
     if (!picked) return;
     const opened = loadProjectOrSvg(picked.bytes);
     if (opened.kind === 'project') {
-      useEditor.getState().setProject(opened.file.project, opened.file.binaries);
+      // An animated SVG with an embedded project opens as a new, unsaved document; a .savig is
+      // the document itself.
+      const file = /\.savig$/i.test(picked.name) ? { name: picked.name, ...(picked.path ? { path: picked.path } : {}) } : undefined;
+      useEditor.getState().setProject(opened.file.project, opened.file.binaries, file);
       return;
     }
     const { asset, warnings } = importSvg(opened.source, picked.name);

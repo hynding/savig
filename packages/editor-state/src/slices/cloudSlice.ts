@@ -11,7 +11,8 @@ export const createCloudSlice: SliceCreator<CloudKeys> = (set, get) => ({
     set(userChanged ? { cloudUser: user, cloudProjectId: null, cloudUpdatedAt: null } : { cloudUser: user });
   },
   setCloudLink(projectId, updatedAt) {
-    set({ cloudProjectId: projectId, cloudUpdatedAt: updatedAt });
+    // A link is set right after a cloud open or save, so the present is what the cloud holds.
+    set({ cloudProjectId: projectId, cloudUpdatedAt: updatedAt, savedProject: get().history.present });
   },
   clearCloudLink() {
     set({ cloudProjectId: null, cloudUpdatedAt: null });

@@ -8,7 +8,8 @@ import { useEditor } from './store/store';
 // Capture platform saves as [bytes, name, mime]; keep renderSvgDocument real (pure, browser-safe).
 const saveBytesToDisk = { mock: { calls: [] as [Uint8Array, string, string][] } };
 
-import { exportAnimatedSvg, exportCssSvg, exportLottie, exportSvg, openProject } from './fileOps';
+import { selectDocumentDirty } from '@savig/editor-state';
+import { exportAnimatedSvg, exportCssSvg, exportLottie, exportSvg, openProject, saveProject } from './fileOps';
 
 beforeEach(() => {
   saveBytesToDisk.mock.calls = [];
@@ -109,6 +110,8 @@ describe('openProject', () => {
     stubPicker('roundtrip.svg', strToU8(renderAnimatedSvgDocument(project)));
     await openProject();
     expect(useEditor.getState().history.present.meta.name).toBe('RoundTrip');
+    expect(useEditor.getState().documentFile).toBeNull(); // an SVG is not the document file
+    expect(selectDocumentDirty(useEditor.getState())).toBe(true);
   });
 
   it('still opens .savig zips', async () => {
@@ -116,6 +119,8 @@ describe('openProject', () => {
     stubPicker('p.savig', saveSavig({ project, binaries: {} }));
     await openProject();
     expect(useEditor.getState().history.present.meta.name).toBe('ZipOpen');
+    expect(useEditor.getState().documentFile).toEqual({ name: 'p.savig' });
+    expect(selectDocumentDirty(useEditor.getState())).toBe(false);
   });
 
   it('wraps a plain SVG as a new project with one svg-asset object', async () => {
@@ -139,5 +144,26 @@ describe('openProject', () => {
     expect(useEditor.getState().history.present).toBe(before);
     const toasts = useEditor.getState().toasts;
     expect(toasts.some((t) => t.kind === 'error')).toBe(true);
+  });
+});
+
+describe('saveProject', () => {
+  it('records the saved file and clears unsaved changes; a cancelled save changes nothing', async () => {
+    useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 20, height: 20 });
+    vi.spyOn(webPlatformHost, 'saveFile').mockResolvedValueOnce(null);
+    await saveProject();
+    expect(useEditor.getState().documentFile).toBeNull();
+    expect(selectDocumentDirty(useEditor.getState())).toBe(true);
+
+    vi.spyOn(webPlatformHost, 'saveFile').mockResolvedValueOnce({ name: 'Mine.savig', path: '/x/Mine.savig' });
+    await saveProject();
+    expect(useEditor.getState().documentFile).toEqual({ name: 'Mine.savig', path: '/x/Mine.savig' });
+    expect(selectDocumentDirty(useEditor.getState())).toBe(false);
+  });
+
+  it('suggests the current file name on the next save', async () => {
+    useEditor.getState().markDocumentSaved({ name: 'Keep.savig' });
+    await saveProject();
+    expect(saveBytesToDisk.mock.calls[0][1]).toBe('Keep.savig');
   });
 });
