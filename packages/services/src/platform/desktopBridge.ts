@@ -25,6 +25,14 @@ export interface DesktopConfirmOptions {
   cancelLabel?: string;
 }
 
+export type SaveChangesAnswer = 'save' | 'discard' | 'cancel';
+
+export interface DesktopDocumentState {
+  dirty: boolean;
+  /** Path of the open document, when it has one (macOS shows it in the title bar). */
+  path?: string;
+}
+
 export interface SavigDesktopBridge {
   readonly platform: string;
   readonly versions: { readonly electron: string; readonly chrome: string };
@@ -34,4 +42,18 @@ export interface SavigDesktopBridge {
   openFile(options: { filters: DesktopFileFilter[] }): Promise<DesktopOpenedFile | null>;
   /** Native modal confirm on the app window. */
   confirm(options: DesktopConfirmOptions): Promise<boolean>;
+  /** Writes to a path the user already chose this session (Save in place). Rejects any other path. */
+  saveFileTo(options: { path: string; bytes: Uint8Array }): Promise<DesktopSavedFile>;
+  /** Native "Do you want to save the changes to <name>?" with Save / Don't Save / Cancel. */
+  askToSaveChanges(options: { name: string }): Promise<SaveChangesAnswer>;
+  /** Tells the window whether the document has unsaved changes (close prompt, macOS dot). */
+  setDocumentState(state: DesktopDocumentState): void;
+  /** A file the app was launched with (double-click, Open With), once. */
+  takePendingOpen(): Promise<DesktopOpenedFile | null>;
+  /** Files opened while the app runs (double-click, recent files). Returns an unsubscribe. */
+  onOpenFile(listener: (file: DesktopOpenedFile) => void): () => void;
+  /** The user asked to close the window while the document has unsaved changes. The page asks
+   *  what to do and calls `closeConfirmed()` to let the close go ahead. Returns an unsubscribe. */
+  onCloseRequested(listener: () => void): () => void;
+  closeConfirmed(): void;
 }

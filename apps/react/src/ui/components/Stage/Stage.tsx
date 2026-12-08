@@ -36,6 +36,7 @@ import { applyFrame } from '../../playback/applyFrame';
 import { computeFrame, applyFrameToNodes } from '@savig/runtime/frame';
 import { buildDefs } from './buildDefs';
 import { dropImageFiles } from './dropImages';
+import { openDroppedProject } from '../../fileOps';
 import { handleLocalPositions, HANDLE_IDS, type HandleId } from '@savig/interaction';
 import {
   scaleHandleLocalPositions,
@@ -1521,6 +1522,13 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
           // Bitmap import (spec 2026-11-15-bitmap-import): image files dropped from the desktop
           // join the library and land centred on the drop point.
           const files = Array.from(e.dataTransfer.files ?? []);
+          // A dropped .savig opens as the document (offering to save unsaved changes first).
+          const project = files.find((f) => /\.savig$/i.test(f.name));
+          if (project) {
+            e.preventDefault();
+            void openDroppedProject(project);
+            return;
+          }
           if (files.length > 0) {
             e.preventDefault();
             const p = clientToLocal(e.clientX, e.clientY);

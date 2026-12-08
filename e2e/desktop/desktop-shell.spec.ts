@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { launchDesktop } from './launch';
+import { closeDesktop, launchDesktop } from './launch';
 
 test('desktop shell serves the editor from app:// with no Node in the page', async () => {
   const { app, page } = await launchDesktop();
@@ -37,7 +37,7 @@ test('desktop shell serves the editor from app:// with no Node in the page', asy
     expect(probe.csp).toContain("default-src 'self'");
     expect(probe.escapeStatus).toBe(404);
   } finally {
-    await app.close();
+    await closeDesktop(app);
   }
 });
 
@@ -55,6 +55,6 @@ test('external links open in the system browser, not a new app window', async ()
     await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(['https://example.com/docs']);
     expect(app.windows()).toHaveLength(1);
   } finally {
-    await app.close();
+    await closeDesktop(app);
   }
 });

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { launchDesktop } from './launch';
+import { closeDesktop, launchDesktop } from './launch';
 
 // Native dialogs can't be clicked by Playwright, so each test answers them from the main process
 // by replacing dialog.showSaveDialog / showOpenDialog / showMessageBox with canned answers.
@@ -48,15 +48,20 @@ test('Save and Open go through native dialogs and real files', async () => {
     await expect(page.locator('[data-savig-object]')).toHaveCount(1);
     await expect(page).toHaveTitle('Film — Savig'); // opened from a file: no unsaved changes
   } finally {
-    await app.close();
+    await closeDesktop(app);
   }
 });
 
-test('a cancelled native confirm keeps the project', async () => {
+test('New with unsaved changes asks Save / Don\'t Save / Cancel; Cancel keeps the project', async () => {
   const { app, page } = await launchDesktop();
   try {
     await app.evaluate(({ dialog }) => {
-      dialog.showMessageBox = (async () => ({ response: 1, checkboxChecked: false })) as typeof dialog.showMessageBox;
+      const g = globalThis as unknown as { asked?: string[] };
+      g.asked = [];
+      dialog.showMessageBox = (async (_w: unknown, opts: { message: string; buttons: string[] }) => {
+        g.asked!.push(`${opts.message} [${opts.buttons.join('|')}]`);
+        return { response: 2, checkboxChecked: false };
+      }) as unknown as typeof dialog.showMessageBox;
     });
     await page.getByRole('group', { name: 'Tools' }).getByRole('button', { name: 'Rectangle', exact: true }).click();
     const stage = page.locator('section[aria-label="Stage"] svg').first();
@@ -66,9 +71,11 @@ test('a cancelled native confirm keeps the project', async () => {
     await page.mouse.move(box.x + 160, box.y + 160, { steps: 4 });
     await page.mouse.up();
     await page.getByRole('button', { name: 'New', exact: true }).click();
-    await page.waitForTimeout(300);
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual([
+      expect.stringMatching(/^Do you want to save the changes you made to “.+”\? \[Save\|Don't Save\|Cancel\]$/),
+    ]);
     await expect(page.locator('[data-savig-object]')).toHaveCount(1);
   } finally {
-    await app.close();
+    await closeDesktop(app);
   }
 });
