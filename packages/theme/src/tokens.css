@@ -1,5 +1,8 @@
 :root,
 [data-theme='dark'] {
+  /* Native controls (unstyled buttons, selects, inputs, checkboxes, scrollbars) follow the
+     theme; without this they keep the light UA look under light text in dark mode. */
+  color-scheme: dark;
   --color-bg: #1e1e22;
   --color-panel: #26262c;
   --color-panel-2: #2e2e36;
@@ -33,6 +36,7 @@
 }
 
 [data-theme='light'] {
+  color-scheme: light;
   --color-bg: #f4f4f6;
   --color-panel: #ffffff;
   --color-panel-2: #ececf0;

@@ -129,8 +129,14 @@ export interface LayersPanelStore {
 export function layersPanelIntents(store: LayersPanelStore) {
   const s = () => store.getState();
   return {
-    selectObjectOrGroup: (id: string) => s().selectObjectOrGroup(id),
-    toggleObjectOrGroup: (id: string) => s().toggleObjectOrGroup(id),
+    /** Selects exactly the clicked row. Unlike a canvas click (which climbs to the outermost
+     *  group), a Layers row names one object, so a child row selects that child. */
+    selectRow: (id: string) => s().selectObject(id),
+    /** Shift/Cmd-click: adds or removes exactly the clicked row from the selection. */
+    toggleRow: (id: string) => {
+      const cur = s().selectedObjectIds;
+      s().selectObjects(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
+    },
     toggleObjectVisibility: (id: string) => s().toggleObjectVisibility(id),
     toggleObjectLock: (id: string) => s().toggleObjectLock(id),
     renameObject: (id: string, name: string) => s().renameObject(id, name),
