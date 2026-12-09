@@ -11,6 +11,7 @@ describe('validateFfmpegArgs', () => {
     { format: 'mp4', fps: 24, frameCount: 48, hasAudio: false, h264Encoder: 'h264_videotoolbox', width: 1920, height: 1080 },
     { format: 'mp4', fps: 24, frameCount: 48, hasAudio: true, h264Encoder: 'h264_mf', width: 640, height: 360 },
     { format: 'webm', fps: 60, frameCount: 600, hasAudio: true },
+    { format: 'webm', fps: 30, frameCount: 9000, hasAudio: true, native: true, h264Encoder: 'h264_videotoolbox', width: 1280, height: 720 },
   ];
   it('accepts every argv videoArgs builds', () => {
     for (const spec of specs) {

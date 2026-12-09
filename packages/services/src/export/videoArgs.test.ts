@@ -135,6 +135,10 @@ describe('native H.264 encoders (desktop)', () => {
     expect(h264Kbps(16, 16, 1)).toBe(1000);
     expect(h264Kbps(3840, 2160, 60)).toBe(50000);
   });
+  it('native VP9 drops the wasm single-thread pins; absent keeps them (parity)', () => {
+    expect(videoCodecArgs({ ...base, format: 'webm', native: true })).toEqual(['-c:v', 'libvpx-vp9', '-crf', '32', '-b:v', '0', '-deadline', 'good', '-cpu-used', '5', '-pix_fmt', 'yuv420p', '-row-mt', '1']);
+    expect(videoCodecArgs({ ...base, format: 'webm' })).toContain('-threads');
+  });
   it('webm ignores the H.264 encoder', () => {
     expect(videoCodecArgs({ ...base, format: 'webm', h264Encoder: 'h264_mf' })).toContain('libvpx-vp9');
   });

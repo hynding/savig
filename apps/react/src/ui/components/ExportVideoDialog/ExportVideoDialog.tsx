@@ -4,7 +4,7 @@
 // are captured ONCE at Export-click and handed to the orchestrator.
 import { useEffect, useRef, useState } from 'react';
 import { computeProjectDuration } from '@savig/engine';
-import { SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planSpriteSheet, platformHost } from '@savig/services';
+import { SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planSpriteSheet, platformHost, type NativeVideoEncoder } from '@savig/services';
 import { saveExport } from '../../fileOps';
 import { useEditor } from '../../store/store';
 import { exportVideo, type VideoPhase } from '../../export/videoExport';
@@ -50,12 +50,13 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
     dialogRef.current?.focus();
   }, []);
 
-  // Desktop: name the native encoder that MP4 will use (null on the web or without one).
-  const [nativeEncoder, setNativeEncoder] = useState<string | null>(null);
+  // Desktop: the native encoder (null on the web or without one) enables WebM, lifts the WebM
+  // frame cap and is named in the dialog.
+  const [nativeEncoder, setNativeEncoder] = useState<NativeVideoEncoder | null>(null);
   useEffect(() => {
     let live = true;
-    void platformHost().describeVideoEncoder?.().then((label) => {
-      if (live) setNativeEncoder(label);
+    void platformHost().nativeVideoEncoder?.().then((encoder) => {
+      if (live) setNativeEncoder(encoder);
     });
     return () => {
       live = false;
@@ -153,12 +154,12 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             setFormat(next);
           }}>
             <option value="mp4">MP4 (H.264)</option>
-            <option value="webm" disabled>WebM (VP9)</option>
+            <option value="webm" disabled={!nativeEncoder?.webm}>WebM (VP9)</option>
             <option value="gif">Animated GIF</option>
             <option value="sprites">Sprite sheet (PNG + JSON)</option>
           </select>
         </label>
-        {!isGif && !isSprites && (
+        {!isGif && !isSprites && !nativeEncoder?.webm && (
           <p className={styles.warning} data-testid="webm-disabled-note">
             WebM is temporarily unavailable: the bundled in-browser encoder (ffmpeg.wasm) crashes on real frame
             content. Export MP4 — WebM returns with the server-side encoder.
@@ -215,11 +216,13 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         {!running && isGif && Number.isFinite(width) && width > GIF_MAX_WIDTH && (
           <p className={styles.warning}>GIF width is capped at {GIF_MAX_WIDTH}px.</p>
         )}
-        {nativeEncoder && format === 'mp4' && <p data-testid="video-encoder-note">{nativeEncoder}</p>}
+        {nativeEncoder && (format === 'mp4' || format === 'webm') && (
+          <p data-testid="video-encoder-note">Native encoder: {format === 'mp4' ? nativeEncoder.h264Label : 'VP9 (libvpx)'}</p>
+        )}
         {!running && !isGif && !isSprites && !nativeEncoder && duration > 60 && (
           <p className={styles.warning}>Long project (&gt;60s): single-threaded encoding may take several minutes.</p>
         )}
-        {!running && format === 'webm' && frameCount > WEBM_MAX_FRAMES && (
+        {!running && format === 'webm' && !nativeEncoder?.webm && frameCount > WEBM_MAX_FRAMES && (
           <p className={styles.warning}>
             WebM is capped at {WEBM_MAX_FRAMES} frames on the in-browser encoder — lower the fps, shorten the project, or export MP4.
           </p>

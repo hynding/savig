@@ -74,10 +74,10 @@ export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
       if (!i.available || !i.h264 || !i.aac) return null;
       return createNativeFfmpeg(bridge, i.h264);
     },
-    async describeVideoEncoder() {
+    async nativeVideoEncoder() {
       const i = await ffmpegInfo();
       if (!i.available || !i.h264 || !i.aac) return null;
-      return `Native encoder: H.264 (${ENCODER_LABEL[i.h264]})`;
+      return { h264Label: `H.264 (${ENCODER_LABEL[i.h264]})`, webm: i.vp9 && i.opus };
     },
   };
 }
@@ -88,6 +88,7 @@ export async function createNativeFfmpeg(bridge: SavigDesktopBridge, h264Encoder
   let closed = false;
   return {
     h264Encoder,
+    native: true,
     writeFile: (name, data) => bridge.ffmpeg.write(job, name, data),
     async exec(args, onProgress) {
       // ffmpeg reports frames; the argv says how many this exec encodes (absent for a concat).

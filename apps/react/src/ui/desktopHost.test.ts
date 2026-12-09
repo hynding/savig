@@ -98,13 +98,20 @@ describe('native ffmpeg', () => {
     const bridge = fakeBridge();
     (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockResolvedValue(info({ h264: null }));
     expect(await createDesktopHost(bridge).createFfmpeg!()).toBeNull();
-    expect(await createDesktopHost(bridge).describeVideoEncoder!()).toBeNull();
+    expect(await createDesktopHost(bridge).nativeVideoEncoder!()).toBeNull();
     (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockResolvedValue(info({}));
     const host = createDesktopHost(bridge);
-    expect(await host.describeVideoEncoder!()).toBe('Native encoder: H.264 (VideoToolbox)');
+    expect(await host.nativeVideoEncoder!()).toEqual({ h264Label: 'H.264 (VideoToolbox)', webm: true });
     const session = await host.createFfmpeg!();
     expect(session?.h264Encoder).toBe('h264_videotoolbox');
+    expect(session?.native).toBe(true);
     expect(bridge.ffmpeg.info).toHaveBeenCalledTimes(3); // probed once per host
+  });
+
+  it('WebM needs VP9 and Opus', async () => {
+    const bridge = fakeBridge();
+    (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockResolvedValue(info({ opus: false }));
+    expect(await createDesktopHost(bridge).nativeVideoEncoder!()).toMatchObject({ webm: false });
   });
 
   it('a failing probe falls back to the in-browser encoder', async () => {
