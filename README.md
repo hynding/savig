@@ -76,7 +76,15 @@ pnpm dev          # editor at http://localhost:5173
 | `pnpm build:runtime` | Rebuild the standalone player that exports embed |
 | `pnpm mcp` | Start the Savig MCP server on stdio |
 | `pnpm desktop` | Build and launch the Electron desktop app (`apps/desktop`) |
+| `pnpm --filter @savig/desktop dist` | Package desktop installers for this OS into `apps/desktop/release` (unsigned) |
 | `pnpm --filter @savig/app-react build` | Production build of the editor (`apps/react/dist`) |
+
+## Desktop releases
+
+Pushing a tag like `desktop-v0.2.0` runs `.github/workflows/desktop-release.yml`, which builds an
+unsigned macOS universal `.dmg` and a Windows `.exe` installer and attaches them to a GitHub
+Release. The builds are not code signed yet, so macOS asks once (System Settings > Privacy &
+Security > Open Anyway) and Windows SmartScreen asks once (More info > Run anyway).
 
 ## Driving Savig from an AI agent
 

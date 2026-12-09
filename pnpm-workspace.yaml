@@ -7,3 +7,5 @@ allowBuilds:
   esbuild: true
   # Electron's postinstall downloads its prebuilt binary (apps/desktop).
   electron: true
+  # Squirrel.Windows installer helper pulled in by electron-builder; we ship NSIS, so skip it.
+  electron-winstaller: false

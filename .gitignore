@@ -149,3 +149,4 @@ vite.config.ts.timestamp-*
 
 # macOS
 .DS_Store
+apps/desktop/release/
