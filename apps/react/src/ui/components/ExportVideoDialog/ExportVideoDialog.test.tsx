@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { setPlatformHost, webPlatformHost } from '@savig/services';
 import { ExportVideoDialog } from './ExportVideoDialog';
 import { useEditor } from '../../store/store';
 import * as videoExportModule from '../../export/videoExport';
@@ -22,6 +23,20 @@ beforeEach(() => {
 });
 
 describe('ExportVideoDialog', () => {
+  it('names the native encoder on desktop, and nothing on the web', async () => {
+    const { unmount } = render(<ExportVideoDialog onClose={() => {}} />);
+    await Promise.resolve();
+    expect(screen.queryByTestId('video-encoder-note')).toBeNull();
+    unmount();
+    setPlatformHost({ ...webPlatformHost, describeVideoEncoder: async () => 'Native encoder: H.264 (VideoToolbox)' });
+    try {
+      render(<ExportVideoDialog onClose={() => {}} />);
+      expect(await screen.findByTestId('video-encoder-note')).toHaveTextContent('VideoToolbox');
+    } finally {
+      setPlatformHost();
+    }
+  });
+
   it('defaults: MP4, fps = meta.fps, width = artboard width', () => {
     render(<ExportVideoDialog onClose={() => {}} />);
     expect(screen.getByLabelText('Format')).toHaveValue('mp4');

@@ -56,15 +56,32 @@ apps/desktop
    for Apple Silicon) and Windows NSIS; a GitHub Actions workflow builds both on a `desktop-v*`
    tag and attaches them to a GitHub Release with first-open instructions.
 8. **Native video encoder** — LGPL ffmpeg in the main process, fed the existing `videoArgs` argv;
-   frames still rasterize in the page so output matches the editor.
-9. **Video export upgrades** — WebM re-enabled on desktop, the 1,800-frame cap lifted, hardware
-   H.264 (VideoToolbox / Media Foundation), progress and cancel over IPC.
+   frames still rasterize in the page so output matches the editor. An LGPL build has no x264,
+   so MP4 uses the OS H.264 encoder (VideoToolbox / Media Foundation) from the start, with
+   progress and cancel over IPC. Without a usable ffmpeg the in-browser encoder still runs.
+9. **Video export upgrades** — WebM re-enabled on desktop, the 1,800-frame cap lifted, and the
+   long-project warning dropped for the native encoder.
 
 ## ffmpeg licensing (slices 8–9)
 
 Bundle an LGPL ffmpeg build (no `--enable-gpl`): H.264 through the OS encoders
 (`h264_videotoolbox`, `h264_mf`) and VP9 through libvpx (BSD). The GPL x264 encoder would put GPL
 terms on the distributed app.
+
+- macOS: `apps/desktop/scripts/ffmpeg/build-macos.sh` builds FFmpeg, libvpx and libopus from
+  pinned tags, static and universal, with `--disable-autodetect --enable-videotoolbox`. It refuses
+  a GPL/nonfree build or one linking non-system libraries. CI caches the result by script hash.
+- Windows: `fetch-windows.sh` downloads BtbN's `win64-lgpl` build and checks its SHA-256.
+- Both land in `apps/desktop/vendor/ffmpeg` (git-ignored) and ship as `resources/ffmpeg` with the
+  LGPL text and a `SOURCE.txt` naming the exact sources.
+- Lookup order in main: `SAVIG_FFMPEG_PATH`, the bundled copy, then `ffmpeg` on PATH (dev, Linux).
+
+### Native encoding security
+
+The page drives ffmpeg but never names a path. Each export is a job with its own temp folder,
+owned by one window and deleted on close, reload or quit. File names must be bare names. Every
+argv is checked against the flags and values `videoArgs` can produce (no paths, protocols,
+filters or other formats), and a concat list may only name files in the job folder.
 
 ## Testing
 

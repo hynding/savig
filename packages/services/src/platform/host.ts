@@ -5,6 +5,7 @@
 import { createAutosaveStore } from '../persistence/autosave';
 import type { AutosaveStore } from '../persistence/autosave';
 import { openBytesFromDisk, saveBytesToDisk } from '../persistence/fileAccess';
+import type { H264Encoder } from '../export/videoArgs';
 
 /** `document` = a .savig project; `export` = any other file the user writes out. */
 export type SavePurpose = 'document' | 'export';
@@ -34,6 +35,20 @@ export interface PickedFile extends SavedFile {
   bytes: Uint8Array;
 }
 
+/** One video-export run's ffmpeg: a private working folder plus `exec` over the argv that
+ *  `export/videoArgs.ts` builds. ffmpeg.wasm in the browser; a native ffmpeg on desktop. */
+export interface FfmpegSession {
+  writeFile(name: string, data: Uint8Array): Promise<void>;
+  /** onProgress receives ffmpeg's 0..1 ratio for THIS exec. */
+  exec(args: string[], onProgress?: (p: number) => void): Promise<void>;
+  readFile(name: string): Promise<Uint8Array>;
+  deleteFile(name: string): Promise<void>;
+  /** Kills a running exec and frees the session. Safe to call more than once. */
+  terminate(): void;
+  /** The H.264 encoder this ffmpeg drives for MP4. Absent = libx264. */
+  readonly h264Encoder?: H264Encoder;
+}
+
 export interface PlatformHost {
   readonly kind: 'web' | 'desktop';
   /** null when the user cancelled. */
@@ -48,6 +63,11 @@ export interface PlatformHost {
    *  action ("Show in Finder"). */
   revealFile?: { label: string; reveal(path: string): void };
   createAutosaveStore(): AutosaveStore;
+  /** A native video encoder (desktop), or null when none is available and video export should
+   *  use the in-browser one. Absent on the web. */
+  createFfmpeg?(): Promise<FfmpegSession | null>;
+  /** A short description of the native video encoder for the export dialog, or null. */
+  describeVideoEncoder?(): Promise<string | null>;
 }
 
 export const webPlatformHost: PlatformHost = {

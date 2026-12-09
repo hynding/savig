@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEGMENT_SECONDS, WEBM_MAX_FRAMES, concatListText, concatMuxArgs, evenDim, segmentEncodeArgs, segmentName, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime } from './videoArgs';
+import { SEGMENT_SECONDS, h264Kbps, parseFfmpegEncoders, pickH264Encoder, videoCodecArgs, WEBM_MAX_FRAMES, concatListText, concatMuxArgs, evenDim, segmentEncodeArgs, segmentName, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime } from './videoArgs';
 
 describe('evenDim', () => {
   it('floors to even with a floor of 2', () => {
@@ -116,5 +116,41 @@ describe('videoMime + segmentName', () => {
     expect(videoMime('mp4')).toBe('video/mp4');
     expect(videoMime('webm')).toBe('video/webm');
     expect(segmentName('webm', 12)).toBe('seg_012.webm');
+  });
+});
+
+describe('native H.264 encoders (desktop)', () => {
+  const base = { format: 'mp4' as const, fps: 30, frameCount: 60, hasAudio: false, width: 1920, height: 1080 };
+  it('absent or libx264 keeps the in-browser flags byte-for-byte (parity)', () => {
+    const plain = segmentEncodeArgs({ format: 'mp4', fps: 30, frameCount: 60, hasAudio: false }, { index: 0, frames: 60 });
+    expect(segmentEncodeArgs({ ...base, h264Encoder: 'libx264' }, { index: 0, frames: 60 })).toEqual(plain);
+    expect(plain).toContain('libx264');
+  });
+  it('drives OS encoders by bitrate', () => {
+    expect(videoCodecArgs({ ...base, h264Encoder: 'h264_videotoolbox' })).toEqual(['-c:v', 'h264_videotoolbox', '-b:v', '7465k', '-allow_sw', '1', '-pix_fmt', 'yuv420p']);
+    expect(videoCodecArgs({ ...base, h264Encoder: 'h264_mf' })).toEqual(['-c:v', 'h264_mf', '-b:v', '7465k', '-pix_fmt', 'nv12']);
+    expect(segmentEncodeArgs({ ...base, h264Encoder: 'libopenh264' }, { index: 0, frames: 60 })).toContain('libopenh264');
+  });
+  it('clamps the bitrate', () => {
+    expect(h264Kbps(16, 16, 1)).toBe(1000);
+    expect(h264Kbps(3840, 2160, 60)).toBe(50000);
+  });
+  it('webm ignores the H.264 encoder', () => {
+    expect(videoCodecArgs({ ...base, format: 'webm', h264Encoder: 'h264_mf' })).toContain('libvpx-vp9');
+  });
+  it('parses -encoders output and picks the best H.264 encoder', () => {
+    const text = [
+      'Encoders:',
+      ' V..... = Video',
+      ' ------',
+      ' V....D h264_mf              H264 via MediaFoundation (codec h264)',
+      ' V....D libvpx-vp9           libvpx VP9 (codec vp9)',
+      ' A....D aac                  AAC (Advanced Audio Coding)',
+    ].join('\n');
+    const names = parseFfmpegEncoders(text);
+    expect(names).toEqual(['h264_mf', 'libvpx-vp9', 'aac']);
+    expect(pickH264Encoder(names)).toBe('h264_mf');
+    expect(pickH264Encoder([...names, 'libx264'])).toBe('libx264');
+    expect(pickH264Encoder(['aac'])).toBeNull();
   });
 });

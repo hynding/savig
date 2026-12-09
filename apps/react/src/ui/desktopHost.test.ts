@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { platformHost, setPlatformHost, webPlatformHost } from '@savig/services';
 import type { SavigDesktopBridge } from '@savig/services';
-import { createDesktopHost, installDesktopHost, openFiltersFor, saveFiltersFor } from './desktopHost';
+import { createDesktopHost, createNativeFfmpeg, installDesktopHost, openFiltersFor, saveFiltersFor } from './desktopHost';
 
 afterEach(() => setPlatformHost());
 
@@ -23,6 +23,16 @@ const fakeBridge = (): SavigDesktopBridge => ({
   writeRecovery: vi.fn().mockResolvedValue(undefined),
   readRecovery: vi.fn().mockResolvedValue(null),
   revealFile: vi.fn(),
+  ffmpeg: {
+    info: vi.fn().mockResolvedValue({ available: false, h264: null, vp9: false, aac: false, opus: false }),
+    open: vi.fn().mockResolvedValue('job1'),
+    write: vi.fn().mockResolvedValue(undefined),
+    exec: vi.fn().mockResolvedValue(undefined),
+    read: vi.fn().mockResolvedValue(new Uint8Array([7])),
+    remove: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    onProgress: vi.fn(() => () => {}),
+  },
 });
 
 describe('dialog filters', () => {
@@ -78,5 +88,56 @@ describe('desktop host', () => {
     expect(platformHost()).toBe(webPlatformHost);
     expect(installDesktopHost({ savigDesktop: fakeBridge() })).toBe(true);
     expect(platformHost().kind).toBe('desktop');
+  });
+});
+
+describe('native ffmpeg', () => {
+  const info = (over: object) => ({ available: true, h264: 'h264_videotoolbox', vp9: true, aac: true, opus: true, ...over });
+
+  it('offers a native session only when ffmpeg has H.264 and AAC', async () => {
+    const bridge = fakeBridge();
+    (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockResolvedValue(info({ h264: null }));
+    expect(await createDesktopHost(bridge).createFfmpeg!()).toBeNull();
+    expect(await createDesktopHost(bridge).describeVideoEncoder!()).toBeNull();
+    (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockResolvedValue(info({}));
+    const host = createDesktopHost(bridge);
+    expect(await host.describeVideoEncoder!()).toBe('Native encoder: H.264 (VideoToolbox)');
+    const session = await host.createFfmpeg!();
+    expect(session?.h264Encoder).toBe('h264_videotoolbox');
+    expect(bridge.ffmpeg.info).toHaveBeenCalledTimes(3); // probed once per host
+  });
+
+  it('a failing probe falls back to the in-browser encoder', async () => {
+    const bridge = fakeBridge();
+    (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('boom'));
+    expect(await createDesktopHost(bridge).createFfmpeg!()).toBeNull();
+  });
+
+  it('maps the session onto one job and reports frame progress', async () => {
+    const bridge = fakeBridge();
+    let progress: ((job: string, frame: number) => void) | null = null;
+    (bridge.ffmpeg.onProgress as ReturnType<typeof vi.fn>).mockImplementation((l) => {
+      progress = l;
+      return () => {
+        progress = null;
+      };
+    });
+    (bridge.ffmpeg.exec as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      progress?.('other', 99);
+      progress?.('job1', 5);
+    });
+    const session = await createNativeFfmpeg(bridge, 'h264_mf');
+    await session.writeFile('frame00000.jpg', new Uint8Array([1]));
+    const seen: number[] = [];
+    await session.exec(['-framerate', '10', '-i', 'frame%05d.jpg', '-frames:v', '10', 'seg_000.mp4'], (p) => seen.push(p));
+    expect(seen).toEqual([0.5]);
+    expect(progress).toBeNull(); // unsubscribed after the exec
+    expect(await session.readFile('out.mp4')).toEqual(new Uint8Array([7]));
+    await session.deleteFile('frame00000.jpg');
+    session.terminate();
+    session.terminate();
+    expect(bridge.ffmpeg.write).toHaveBeenCalledWith('job1', 'frame00000.jpg', new Uint8Array([1]));
+    expect(bridge.ffmpeg.remove).toHaveBeenCalledWith('job1', 'frame00000.jpg');
+    expect(bridge.ffmpeg.close).toHaveBeenCalledOnce();
   });
 });

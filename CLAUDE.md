@@ -53,7 +53,7 @@ Key places:
   that renders in one place renders everywhere.
 - **Exporters** live in `services/src/export/`: `buildBundle.ts` (zip with `index.html` +
   `savig-runtime.js`), `animatedSvg.ts` (SMIL), `cssSvg.ts`, `lottie.ts`, `spriteSheet.ts`,
-  `videoArgs.ts` (ffmpeg.wasm argv). Node renders are in `core/src/node/`.
+  `videoArgs.ts` (ffmpeg argv, shared by ffmpeg.wasm and the desktop native encoder). Node renders are in `core/src/node/`.
 - **Editor store.** `editor-state/src/store.ts`. Every edit goes through `commit(next)`, which
   pushes undo history and auto re-bakes shape tweens and bone springs (`autoRebake.ts`). Store
   actions are wrapped by `labelActions` (`historyLabels.ts`) so each undo step gets a name for the

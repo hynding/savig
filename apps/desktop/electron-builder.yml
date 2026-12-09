@@ -12,6 +12,13 @@ files:
   - dist/**/*
   - '!dist/**/*.map'
   - package.json
+# The LGPL ffmpeg for native video export (slice 8), placed in vendor/ffmpeg by
+# scripts/ffmpeg/build-macos.sh or fetch-windows.sh. Without it the app finds an ffmpeg on PATH,
+# or falls back to the in-browser encoder.
+extraResources:
+  - from: vendor/ffmpeg
+    to: ffmpeg
+    filter: ['**/*']
 npmRebuild: false
 asar: true
 fileAssociations:

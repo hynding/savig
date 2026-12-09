@@ -7,7 +7,7 @@ import { computeProjectDuration } from '@savig/engine';
 import type { Project } from '@savig/engine';
 import {
   WEBM_MAX_FRAMES, concatListText, concatMuxArgs, encodeWav, evenDim, segmentEncodeArgs,
-  segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime, type VideoFormat,
+  platformHost, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime, type VideoArgsSpec, type VideoFormat,
 } from '@savig/services';
 import { createFfmpegClient, type FfmpegClient } from './ffmpegClient';
 import { createFrameSource, rasterizeSvgFrame, type FrameSource } from './frameSource';
@@ -31,8 +31,13 @@ export interface VideoExportDeps {
   renderMix: (project: Project, binaries: Record<string, Uint8Array>) => Promise<RenderedMix | null>;
 }
 
+/** The platform's native encoder when it has one (desktop), else ffmpeg.wasm. */
+async function makeDefaultFfmpeg(): Promise<FfmpegClient> {
+  return (await platformHost().createFfmpeg?.()) ?? createFfmpegClient();
+}
+
 const DEFAULT_DEPS: VideoExportDeps = {
-  makeFfmpeg: createFfmpegClient,
+  makeFfmpeg: makeDefaultFfmpeg,
   makeFrameSource: createFrameSource,
   rasterize: rasterizeSvgFrame,
   renderMix: renderMasterMix,
@@ -98,7 +103,11 @@ export async function exportVideo(
   try {
     const src = d.makeFrameSource(project);
     const plan = segmentPlan(frameCount, fps);
-    const spec = { format: opts.format, fps, frameCount, hasAudio: false };
+    const spec: VideoArgsSpec = {
+      format: opts.format, fps, frameCount, hasAudio: false,
+      // A native ffmpeg may drive an OS H.264 encoder; absent keeps the wasm argv unchanged.
+      ...(ffmpeg.h264Encoder ? { h264Encoder: ffmpeg.h264Encoder, width, height } : {}),
+    };
 
     // Audio first (one quick offline pass) so `hasAudio` is settled before the mux argv.
     report('audio', 0);

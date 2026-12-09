@@ -54,6 +54,32 @@ export interface DesktopRecoveryDraft {
   dirty: boolean;
 }
 
+/** The native ffmpeg the desktop app found (bundled, SAVIG_FFMPEG_PATH, or on PATH). */
+export interface DesktopFfmpegInfo {
+  available: boolean;
+  /** Best H.264 encoder it offers (same names as videoArgs' H264Encoder), or null. */
+  h264: 'libx264' | 'h264_videotoolbox' | 'h264_mf' | 'libopenh264' | null;
+  vp9: boolean;
+  aac: boolean;
+  opus: boolean;
+  version?: string;
+}
+
+/** Native video encoding: one job = one private temp folder in main. File names are bare names
+ *  inside it; `exec` takes the argv videoArgs builds and main checks it. */
+export interface DesktopFfmpegBridge {
+  info(): Promise<DesktopFfmpegInfo>;
+  open(): Promise<string>;
+  write(job: string, name: string, bytes: Uint8Array): Promise<void>;
+  exec(job: string, args: string[]): Promise<void>;
+  read(job: string, name: string): Promise<Uint8Array>;
+  remove(job: string, name: string): Promise<void>;
+  /** Stops a running encode and deletes the job's folder. */
+  close(job: string): Promise<void>;
+  /** Frames encoded so far by a running exec. Returns an unsubscribe. */
+  onProgress(listener: (job: string, frame: number) => void): () => void;
+}
+
 export interface SavigDesktopBridge {
   readonly platform: string;
   readonly versions: { readonly electron: string; readonly chrome: string };
@@ -88,4 +114,6 @@ export interface SavigDesktopBridge {
   readRecovery(): Promise<DesktopRecoveryDraft | null>;
   /** Shows a file this session wrote in Finder / Explorer. */
   revealFile(path: string): void;
+  /** Native ffmpeg for video export. */
+  ffmpeg: DesktopFfmpegBridge;
 }

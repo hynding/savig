@@ -31,6 +31,16 @@ const bridge: SavigDesktopBridge = {
   writeRecovery: (draft) => ipcRenderer.invoke(IPC.writeRecovery, draft),
   readRecovery: () => ipcRenderer.invoke(IPC.readRecovery),
   revealFile: (path) => ipcRenderer.send(IPC.revealFile, path),
+  ffmpeg: {
+    info: () => ipcRenderer.invoke(IPC.ffmpegInfo),
+    open: () => ipcRenderer.invoke(IPC.ffmpegOpen),
+    write: (job, name, bytes) => ipcRenderer.invoke(IPC.ffmpegWrite, job, name, bytes),
+    exec: (job, args) => ipcRenderer.invoke(IPC.ffmpegExec, job, args),
+    read: (job, name) => ipcRenderer.invoke(IPC.ffmpegRead, job, name),
+    remove: (job, name) => ipcRenderer.invoke(IPC.ffmpegRemove, job, name),
+    close: (job) => ipcRenderer.invoke(IPC.ffmpegClose, job),
+    onProgress: (listener) => subscribe<[string, number]>(IPC.ffmpegProgress, listener),
+  },
 };
 
 contextBridge.exposeInMainWorld('savigDesktop', bridge);

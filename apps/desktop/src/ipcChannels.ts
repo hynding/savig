@@ -10,6 +10,13 @@ export const IPC = {
   takePendingOpen: 'savig:take-pending-open',
   writeRecovery: 'savig:write-recovery',
   readRecovery: 'savig:read-recovery',
+  ffmpegInfo: 'savig:ffmpeg-info',
+  ffmpegOpen: 'savig:ffmpeg-open',
+  ffmpegWrite: 'savig:ffmpeg-write',
+  ffmpegExec: 'savig:ffmpeg-exec',
+  ffmpegRead: 'savig:ffmpeg-read',
+  ffmpegRemove: 'savig:ffmpeg-remove',
+  ffmpegClose: 'savig:ffmpeg-close',
   // page -> main (send)
   setDocumentState: 'savig:set-document-state',
   closeConfirmed: 'savig:close-confirmed',
@@ -19,4 +26,5 @@ export const IPC = {
   fileOpened: 'savig:file-opened',
   closeRequested: 'savig:close-requested',
   menuCommand: 'savig:menu-command',
+  ffmpegProgress: 'savig:ffmpeg-progress',
 } as const;

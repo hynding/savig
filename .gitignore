@@ -150,3 +150,5 @@ vite.config.ts.timestamp-*
 # macOS
 .DS_Store
 apps/desktop/release/
+apps/desktop/vendor/
+apps/desktop/.ffmpeg-build/

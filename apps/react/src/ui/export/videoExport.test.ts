@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createProject, createSceneObject, createKeyframe } from '@savig/engine';
-import { segmentEncodeArgs, concatMuxArgs, concatListText, singlePassArgs, singlePassMuxArgs } from '@savig/services';
+import { segmentEncodeArgs, concatMuxArgs, concatListText, setPlatformHost, singlePassArgs, singlePassMuxArgs, webPlatformHost } from '@savig/services';
 import { exportVideo, type VideoExportDeps, type VideoPhase } from './videoExport';
 
 const svgAsset = {
@@ -45,6 +45,32 @@ function fakeDeps() {
 const opts = { format: 'mp4' as const, fps: 2, width: 100 };
 
 describe('exportVideo', () => {
+  it('a native session with an OS H.264 encoder gets that encoder, sized to the output', async () => {
+    const { calls, deps, ffmpeg } = fakeDeps();
+    const native = { ...ffmpeg, h264Encoder: 'h264_videotoolbox' as const };
+    await exportVideo(projectWith3s(), {}, opts, () => {}, new AbortController().signal, { ...deps, makeFfmpeg: async () => native });
+    const meta = createProject().meta;
+    const height = 2 * Math.floor(Math.round((100 * meta.height) / meta.width) / 2);
+    const spec = { format: 'mp4' as const, fps: 2, frameCount: 6, hasAudio: true, h264Encoder: 'h264_videotoolbox' as const, width: 100, height };
+    expect(calls.execs[0]).toEqual(segmentEncodeArgs(spec, { index: 0, frames: 4 }));
+    expect(calls.execs[0]).toContain('h264_videotoolbox');
+  });
+
+  it('uses the platform host\'s native encoder by default', async () => {
+    const { calls, deps, ffmpeg } = fakeDeps();
+    const createFfmpeg = vi.fn(async () => ffmpeg);
+    setPlatformHost({ ...webPlatformHost, createFfmpeg });
+    try {
+      const rest = { ...deps };
+      delete rest.makeFfmpeg;
+      await exportVideo(projectWith3s(), {}, opts, () => {}, new AbortController().signal, rest);
+      expect(createFfmpeg).toHaveBeenCalledOnce();
+      expect(calls.execs).toHaveLength(3);
+    } finally {
+      setPlatformHost();
+    }
+  });
+
   it('runs frames -> audio -> per-segment encode (deleting each segment) -> concat mux -> result', async () => {
     const { calls, deps } = fakeDeps();
     const phases: VideoPhase[] = [];

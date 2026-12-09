@@ -30,6 +30,16 @@ function makeBridge() {
     writeRecovery: vi.fn().mockResolvedValue(undefined),
     readRecovery: vi.fn().mockResolvedValue(null),
     revealFile: vi.fn(),
+    ffmpeg: {
+      info: vi.fn().mockResolvedValue({ available: false, h264: null, vp9: false, aac: false, opus: false }),
+      open: vi.fn().mockResolvedValue('job1'),
+      write: vi.fn().mockResolvedValue(undefined),
+      exec: vi.fn().mockResolvedValue(undefined),
+      read: vi.fn().mockResolvedValue(new Uint8Array([7])),
+      remove: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+      onProgress: vi.fn(() => () => {}),
+    },
   };
   return { bridge, open: (f: DesktopOpenedFile) => openListener?.(f), requestClose: () => closeListener?.() };
 }
