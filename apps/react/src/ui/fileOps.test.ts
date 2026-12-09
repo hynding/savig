@@ -9,7 +9,7 @@ import { useEditor } from './store/store';
 const saveBytesToDisk = { mock: { calls: [] as [Uint8Array, string, string][] } };
 
 import { selectDocumentDirty } from '@savig/editor-state';
-import { exportAnimatedSvg, exportCssSvg, exportLottie, exportSvg, openProject, saveProject } from './fileOps';
+import { exportAnimatedSvg, exportCssSvg, exportLottie, exportSvg, openProject, saveExport, saveProject } from './fileOps';
 
 beforeEach(() => {
   saveBytesToDisk.mock.calls = [];
@@ -165,5 +165,25 @@ describe('saveProject', () => {
     useEditor.getState().markDocumentSaved({ name: 'Keep.savig' });
     await saveProject();
     expect(saveBytesToDisk.mock.calls[0][1]).toBe('Keep.savig');
+  });
+});
+
+describe('saveExport', () => {
+  it('offers to reveal a desktop export, and stays quiet on the web', async () => {
+    const { setPlatformHost } = await import('@savig/services');
+    const reveal = vi.fn();
+    setPlatformHost({ ...webPlatformHost, kind: 'desktop', saveFile: async () => ({ name: 'a.svg', path: '/x/a.svg' }), revealFile: { label: 'Show in Finder', reveal } });
+    try {
+      await saveExport(new Uint8Array([1]), 'a.svg', 'image/svg+xml');
+      const toast = useEditor.getState().toasts[0];
+      expect(toast.message).toBe('Exported a.svg');
+      toast.action!.run();
+      expect(reveal).toHaveBeenCalledWith('/x/a.svg');
+    } finally {
+      setPlatformHost();
+    }
+    const before = useEditor.getState().toasts.length;
+    await saveExport(new Uint8Array([1]), 'b.svg', 'image/svg+xml');
+    expect(useEditor.getState().toasts.length).toBe(before);
   });
 });

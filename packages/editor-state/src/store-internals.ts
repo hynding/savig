@@ -185,6 +185,13 @@ export interface Toast {
   id: string;
   kind: 'error' | 'info';
   message: string;
+  /** One optional button on the toast, e.g. "Show in Finder" after a desktop export. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 /** Where the open document lives (Roadmap 14 slice 3). */
@@ -342,6 +349,9 @@ export interface EditorState {
    *  document then starts with no unsaved changes. Without it (template, recovered draft) it
    *  starts unsaved. */
   setProject(project: Project, binaries?: Record<string, Uint8Array>, file?: DocumentFile): void;
+  /** Attach a file to the document without marking it saved (a recovered draft of that file:
+   *  Save writes back to it, but its changes are still unsaved). */
+  setDocumentFile(file: DocumentFile | null): void;
   /** `project` (default: the present) was just written to `file` (a Save). */
   markDocumentSaved(file: DocumentFile, project?: Project): void;
   newProject(): void;
@@ -969,7 +979,7 @@ export interface EditorState {
   shapeBuilderPunch(regionRings: PathData[], contributorIds: string[]): void;
 
   // --- toasts ---
-  pushToast(kind: Toast['kind'], message: string): void;
+  pushToast(kind: Toast['kind'], message: string, action?: ToastAction): void;
   dismissToast(id: string): void;
 }
 

@@ -44,6 +44,9 @@ export interface PlatformHost {
   /** Hosts with real documents (desktop) ask Save / Don't Save / Cancel before unsaved changes
    *  are discarded. Absent on the web, which keeps its simple confirm. */
   askToSaveChanges?(documentName: string): Promise<'save' | 'discard' | 'cancel'>;
+  /** Hosts that write real files (desktop) can show one in the file manager; `label` names the
+   *  action ("Show in Finder"). */
+  revealFile?: { label: string; reveal(path: string): void };
   createAutosaveStore(): AutosaveStore;
 }
 

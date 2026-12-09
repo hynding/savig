@@ -19,7 +19,14 @@ import { confirmDiscardChanges, confirmReplaceProject } from './confirmReplace';
 
 /** Every non-project file the editor writes goes through here. */
 export async function saveExport(bytes: Uint8Array, suggestedName: string, mimeType: string): Promise<void> {
-  await platformHost().saveFile({ bytes, suggestedName, mimeType, purpose: 'export' });
+  const host = platformHost();
+  const saved = await host.saveFile({ bytes, suggestedName, mimeType, purpose: 'export' });
+  // Desktop: the export went straight to a real file; offer to show it.
+  const reveal = host.revealFile;
+  if (saved?.path && reveal) {
+    const path = saved.path;
+    useEditor.getState().pushToast('info', `Exported ${saved.name}`, { label: reveal.label, run: () => reveal.reveal(path) });
+  }
 }
 
 /** Save the document. Where the platform can write in place (desktop) and the document already

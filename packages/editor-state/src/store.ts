@@ -250,6 +250,9 @@ export const store = createStore<EditorState>((set, get) => labelActions({
       documentFile: file ?? null, savedProject: file ? project : null,
     });
   },
+  setDocumentFile(file) {
+    set({ documentFile: file });
+  },
   markDocumentSaved(file, project) {
     set({ documentFile: file, savedProject: project ?? get().history.present });
   },

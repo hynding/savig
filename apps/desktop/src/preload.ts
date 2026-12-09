@@ -28,6 +28,9 @@ const bridge: SavigDesktopBridge = {
   closeConfirmed: () => ipcRenderer.send(IPC.closeConfirmed),
   setMenu: (sections) => ipcRenderer.send(IPC.setMenu, sections),
   onMenuCommand: (listener) => subscribe<[string]>(IPC.menuCommand, listener),
+  writeRecovery: (draft) => ipcRenderer.invoke(IPC.writeRecovery, draft),
+  readRecovery: () => ipcRenderer.invoke(IPC.readRecovery),
+  revealFile: (path) => ipcRenderer.send(IPC.revealFile, path),
 };
 
 contextBridge.exposeInMainWorld('savigDesktop', bridge);
