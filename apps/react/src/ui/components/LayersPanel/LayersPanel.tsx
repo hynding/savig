@@ -79,8 +79,8 @@ export function LayersPanel() {
             draggable={!o.locked && editingId !== o.id}
             onClick={(e) => {
               if (o.locked) return; // inert: own lock OR an ancestor group is locked
-              if (e.shiftKey || e.metaKey || e.ctrlKey) intents.toggleObjectOrGroup(o.id);
-              else intents.selectObjectOrGroup(o.id); // selecting a grouped object selects its group
+              if (e.shiftKey || e.metaKey || e.ctrlKey) intents.toggleRow(o.id);
+              else intents.selectRow(o.id); // a child row selects that child, not its group
             }}
             onDragStart={(e) => {
               dragIdRef.current = o.id;
@@ -118,6 +118,7 @@ export function LayersPanel() {
                 data-testid={`disclosure-${o.id}`}
                 aria-label={`${o.name} ${collapsed.has(o.id) ? 'expand' : 'collapse'}`}
                 className={styles.disclosure}
+                style={{ left: `${o.depth * 16}px` }}
                 onClick={(e) => {
                   e.stopPropagation();
                   toggleCollapsed(o.id);

@@ -129,7 +129,7 @@ it('shift-clicking a second row adds it to the selection (both rows selected)', 
   expect(screen.getByTestId(`layer-${front.id}`)).toHaveAttribute('data-selected', 'true');
 });
 
-it('clicking a grouped object row selects the GROUP container (slice 45b)', async () => {
+it('clicking a grouped object row selects that object, not its group', async () => {
   twoRects();
   const objs = useEditor.getState().history.present.objects;
   const a = objs[0].id;
@@ -140,6 +140,9 @@ it('clicking a grouped object row selects the GROUP container (slice 45b)', asyn
   useEditor.getState().selectObject(null);
   render(<LayersPanel />);
   await userEvent.click(screen.getByTestId(`layer-${a}`));
+  expect(useEditor.getState().selectedObjectIds).toEqual([a]);
+  // Clicking the group row still selects the group.
+  await userEvent.click(screen.getByTestId(`layer-${gid}`));
   expect(useEditor.getState().selectedObjectIds).toEqual([gid]);
 });
 
@@ -175,11 +178,26 @@ describe('group tree (slice 45c)', () => {
     expect(screen.getByTestId(`layer-${gid}`)).toBeInTheDocument(); // group row still shown
   });
 
-  it('clicking a child row selects the GROUP', async () => {
-    const { a, gid } = grouped();
+  it('clicking a child row selects the child; shift-click adds a sibling', async () => {
+    const { a, b } = grouped();
     render(<LayersPanel />);
     await userEvent.click(screen.getByTestId(`layer-${a}`));
-    expect(useEditor.getState().selectedObjectIds).toEqual([gid]);
+    expect(useEditor.getState().selectedObjectIds).toEqual([a]);
+    expect(screen.getByTestId(`layer-${a}`)).toHaveAttribute('data-selected', 'true');
+    const user = userEvent.setup();
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByTestId(`layer-${b}`));
+    await user.keyboard('{/Shift}');
+    expect(useEditor.getState().selectedObjectIds).toEqual([a, b]);
+  });
+
+  it("a group row's disclosure hangs in the indent, so its name lines up with siblings", () => {
+    const { gid } = grouped();
+    render(<LayersPanel />);
+    // Depth 0: no inline indent on the row (same padding as ungrouped siblings) and the
+    // disclosure is positioned at the row's left edge, out of the text flow.
+    expect(screen.getByTestId(`layer-${gid}`).style.paddingLeft).toBe('');
+    expect(screen.getByTestId(`disclosure-${gid}`).style.left).toBe('0px');
   });
 
   it('the group eye toggles the group hidden flag', async () => {

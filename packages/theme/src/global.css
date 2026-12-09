@@ -6,3 +6,16 @@ body {
   background: var(--color-bg);
 }
 button { font: inherit; color: inherit; }
+
+/* Themed defaults for native controls that no component styles (Inspector buttons and selects,
+   the scene strip's Master toggle, ...). `:where()` keeps specificity at zero, so any class
+   rule still wins on every property it sets. Checkboxes, radios, ranges and color wells keep
+   their native look, which `color-scheme` (tokens.css) already themes. */
+:where(button, select, textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'])) {
+  background-color: var(--color-panel-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-1);
+}
+:where(button:not(:disabled)):hover { border-color: var(--color-text-dim); }
+:where(button, select, textarea, input):disabled { opacity: 0.5; }
