@@ -2,8 +2,9 @@
 // app:// protocol. The page gets no Node access (context isolation + sandbox); everything native
 // goes through the preload bridge.
 import { readFile } from 'node:fs/promises';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, Menu, protocol, screen, session, shell } from 'electron';
 import {
   APP_INDEX_URL,
   APP_SCHEME,
@@ -16,6 +17,11 @@ import {
 import { registerIpc } from './ipc';
 import type { DocumentHost } from './ipc';
 import { findDocumentArg } from './documents';
+import { buildMenuTemplate } from './menu';
+import type { DesktopMenuSection } from '../../../packages/services/src/platform/desktopBridge';
+import { DEFAULT_SIZE, MIN_SIZE, parseWindowState, restorableBounds } from './windowState';
+import type { WindowState } from './windowState';
+import { IPC } from './ipcChannels';
 
 const devUrl = process.env.SAVIG_DESKTOP_DEV_URL || undefined;
 const rendererDir = path.join(__dirname, 'renderer');
@@ -71,12 +77,66 @@ function registerAppProtocol(): void {
   });
 }
 
+// --- Window size and position, remembered between launches ---
+const windowStateFile = (): string => path.join(app.getPath('userData'), 'window-state.json');
+
+function loadWindowState(): WindowState | null {
+  try {
+    return parseWindowState(readFileSync(windowStateFile(), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function trackWindowState(win: BrowserWindow): void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const save = (): void => {
+    timer = null;
+    if (win.isDestroyed() || win.isMinimized()) return;
+    const state: WindowState = { ...win.getNormalBounds(), maximized: win.isMaximized() };
+    try {
+      writeFileSync(windowStateFile(), JSON.stringify(state));
+    } catch {
+      /* best effort */
+    }
+  };
+  const later = (): void => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(save, 500);
+  };
+  win.on('resize', later);
+  win.on('move', later);
+  win.on('maximize', later);
+  win.on('unmaximize', later);
+  win.on('close', save);
+}
+
+// --- Menu bar: the page's registry-derived menus inside the platform's standard ones ---
+let pageMenus: DesktopMenuSection[] = [];
+
+function rebuildMenu(): void {
+  const template = buildMenuTemplate({
+    isMac: process.platform === 'darwin',
+    appName: app.name,
+    sections: pageMenus,
+    recentFiles: documents?.recentFiles() ?? [],
+    runCommand: (id) => {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      win?.webContents.send(IPC.menuCommand, id);
+    },
+    openRecent: (filePath) => void documents?.openPath(filePath),
+    clearRecent: () => documents?.clearRecentFiles(),
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createWindow(): BrowserWindow {
+  const saved = loadWindowState();
+  const bounds = restorableBounds(saved, screen.getAllDisplays().map((d) => d.workArea));
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 640,
+    ...(bounds ?? DEFAULT_SIZE),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     title: 'Savig',
     backgroundColor: '#1e1e1e',
     show: false,
@@ -89,7 +149,11 @@ function createWindow(): BrowserWindow {
       spellcheck: false,
     },
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (bounds && saved?.maximized) win.maximize();
+    win.show();
+  });
+  trackWindowState(win);
 
   win.webContents.on('will-navigate', (event, url) => {
     if (!isAllowedNavigation(url, devUrl)) event.preventDefault();
@@ -107,6 +171,13 @@ function createWindow(): BrowserWindow {
 function onReady(): void {
   registerAppProtocol();
   documents = registerIpc(devUrl);
+  documents.onMenu((sections) => {
+    pageMenus = sections;
+    rebuildMenu();
+  });
+  documents.onRecentChanged(rebuildMenu);
+  // Replace Electron's default menu (its Reload / DevTools shortcuts) before the page loads.
+  rebuildMenu();
   // The editor needs no camera, microphone, location or notifications: refuse every request.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   createWindow();

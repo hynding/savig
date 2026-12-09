@@ -26,6 +26,8 @@ const bridge: SavigDesktopBridge = {
   onOpenFile: (listener) => subscribe<[DesktopOpenedFile]>(IPC.fileOpened, listener),
   onCloseRequested: (listener) => subscribe<[]>(IPC.closeRequested, listener),
   closeConfirmed: () => ipcRenderer.send(IPC.closeConfirmed),
+  setMenu: (sections) => ipcRenderer.send(IPC.setMenu, sections),
+  onMenuCommand: (listener) => subscribe<[string]>(IPC.menuCommand, listener),
 };
 
 contextBridge.exposeInMainWorld('savigDesktop', bridge);

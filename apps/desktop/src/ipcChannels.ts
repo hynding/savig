@@ -11,7 +11,9 @@ export const IPC = {
   // page -> main (send)
   setDocumentState: 'savig:set-document-state',
   closeConfirmed: 'savig:close-confirmed',
+  setMenu: 'savig:set-menu',
   // main -> page
   fileOpened: 'savig:file-opened',
   closeRequested: 'savig:close-requested',
+  menuCommand: 'savig:menu-command',
 } as const;
