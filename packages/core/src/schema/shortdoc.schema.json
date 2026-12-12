@@ -66,6 +66,23 @@
         "interactions": {
           "$ref": "#/definitions/ShortInteractions",
           "description": "M9 interactivity/scripting: declared variables + global handlers (project-level, regardless of `scenes`)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Document notes and tags (roadmap 15 slice 7)."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortMarker"
+          },
+          "description": "Named timeline markers of a single-scene doc (with `scenes`, each scene has its own)."
         }
       },
       "additionalProperties": false
@@ -344,6 +361,16 @@
         "guide": {
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "blend": {
           "anyOf": [
@@ -1358,6 +1385,16 @@
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
         },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "blend": {
           "anyOf": [
             {
@@ -1681,6 +1718,16 @@
         "guide": {
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "blend": {
           "anyOf": [
@@ -2046,6 +2093,16 @@
         "guide": {
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "blend": {
           "anyOf": [
@@ -2457,6 +2514,16 @@
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
         },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "blend": {
           "anyOf": [
             {
@@ -2681,6 +2748,16 @@
             "$ref": "#/definitions/ShortFilter"
           },
           "description": "Filters on the whole layer (applied to every drawing)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -2853,6 +2930,16 @@
             "discriminator": {
               "propertyName": "type"
             }
+          }
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       },
@@ -3038,6 +3125,16 @@
         "guide": {
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "blend": {
           "anyOf": [
@@ -3355,6 +3452,16 @@
           "type": "boolean",
           "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
         },
+        "notes": {
+          "type": "string",
+          "description": "Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "blend": {
           "anyOf": [
             {
@@ -3591,6 +3698,22 @@
         },
         "transitionIn": {
           "$ref": "#/definitions/Transition"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes, tags and named timeline markers (roadmap 15 slice 7)."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortMarker"
+          }
         }
       },
       "required": [
@@ -3661,6 +3784,26 @@
       "discriminator": {
         "propertyName": "kind"
       }
+    },
+    "ShortMarker": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "t",
+        "label"
+      ],
+      "additionalProperties": false,
+      "description": "A named moment on a timeline (roadmap 15 slice 7): `t` seconds on that scene's clock."
     },
     "ShortAudio": {
       "type": "object",

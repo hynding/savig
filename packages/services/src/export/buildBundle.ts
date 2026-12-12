@@ -1,4 +1,5 @@
 import type { Project } from '@savig/engine';
+import { stripAuthoringNotes } from '@savig/engine';
 import { bytesToBase64 } from '../bytes';
 import { MissingAssetError } from '../errors';
 import { stableJson } from '../json';
@@ -16,6 +17,8 @@ export function buildExportBundle(
   binaries: AssetBinaries,
   runtimeJs: string,
 ): ExportFiles {
+  // Notes, tags and markers are authoring metadata (roadmap 15 slice 7): never shipped.
+  project = stripAuthoringNotes(project);
   const svg = project.scenes ? renderProjectDocument(project) : renderSvgDocument(project);
 
   // Collect base64 audio for every asset referenced by a clip (sorted for

@@ -15,10 +15,10 @@
 //    `@savig/engine`, `@savig/interaction`, `@savig/editor-state`) — the VM exposes raw `time`
 //    values (playhead, each keyframe, each audio clip) and the component maps them to pixels
 //    exactly as it did before this refactor.
-import { FILTER_PARAMS, filterTrackKey, frameKeySpans, isExposedAt, isLockedInTree, spanContains, TRIM_TRACK_KEYS } from '@savig/engine';
+import { FILTER_PARAMS, filterTrackKey, frameKeySpans, isExposedAt, isLockedInTree, sceneMarkers, spanContains, TRIM_TRACK_KEYS } from '@savig/engine';
 import type { AnimatableProperty, AudioClip, CameraAxis, AudioFilter, Easing, Keyframe, SceneObject, TrimProperty } from '@savig/engine';
 import { modifierLabel } from './inspector';
-import { CAMERA_AXES, selectActiveAssetId, selectActiveObjects, selectActiveSceneCamera, selectEditDuration, selectTargetFrameLayer } from '@savig/editor-state';
+import { CAMERA_AXES, selectActiveAssetId, selectActiveObjects, selectActiveSceneId, selectActiveSceneCamera, selectEditDuration, selectTargetFrameLayer } from '@savig/editor-state';
 import type {
   CameraKeyframeRef,
   ColorKeyframeRef,
@@ -207,6 +207,8 @@ export interface TimelineVM {
   hasSelection: boolean;
   /** The multi-keyframe selection's time range, or null (spec 2026-11-19-key-selection). */
   keySelection: { start: number; end: number } | null;
+  /** Named markers on the active timeline (roadmap 15 slice 7); none inside a symbol. */
+  markers: Array<{ id: string; time: number; label: string }>;
 }
 
 export function timelineViewModel(s: EditorState): TimelineVM {
@@ -450,6 +452,7 @@ export function timelineViewModel(s: EditorState): TimelineVM {
     duration: selectEditDuration(s),
     rows,
     camera: cameraRowVM(s),
+    markers: selectActiveAssetId(s) == null ? sceneMarkers(s.history.present, selectActiveSceneId(s)) : [],
     audioClips: audioClipVMs,
     audioTracks: audioTrackVMs,
     autoKey: s.autoKey,

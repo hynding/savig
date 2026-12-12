@@ -65,6 +65,15 @@ export function demoteToSingleScene(project: Project): Project {
   const only = project.scenes[0];
   const next: Project = { ...project, objects: only.objects, camera: only.camera };
   delete (next as { scenes?: Scene[] }).scenes;
+  // Roadmap 15 slice 7: the timeline's markers come back to the project; the last scene's notes
+  // and tags fold into the document's so nothing is lost.
+  if (only.markers?.length) next.markers = only.markers;
+  if (only.notes) next.notes = next.notes ? `${next.notes}\n\n${only.notes}` : only.notes;
+  if (only.tags?.length) {
+    const tags = [...(next.tags ?? [])];
+    for (const t of only.tags) if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) tags.push(t);
+    next.tags = tags;
+  }
   return next;
 }
 
@@ -79,8 +88,11 @@ export function promoteToMultiScene(project: Project): Project {
     objects: project.objects,
     camera: project.camera,
     duration: computeProjectDuration(project),
+    ...(project.markers?.length ? { markers: project.markers } : {}),
   };
-  return { ...project, objects: [], camera: undefined, scenes: [scene0] };
+  const promoted: Project = { ...project, objects: [], camera: undefined, scenes: [scene0] };
+  delete promoted.markers;
+  return promoted;
 }
 
 /** The scene(s) on screen at master time `t`. Primary = the LAST span whose start ≤ t (the

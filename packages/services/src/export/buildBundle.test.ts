@@ -19,6 +19,12 @@ function svgProject(): Project {
 }
 
 describe('buildExportBundle', () => {
+  it('leaves notes, tags and markers out of the embedded project (roadmap 15 slice 7)', () => {
+    const plain = buildExportBundle(svgProject(), {}, 'X')['index.html'];
+    const annotated = buildExportBundle({ ...svgProject(), notes: 'private note', tags: ['wip'], markers: [{ id: 'm', time: 0, label: 'beat' }] }, {}, 'X')['index.html'];
+    expect(annotated).toBe(plain);
+  });
+
   it('writes the runtime js verbatim', () => {
     const files = buildExportBundle(svgProject(), {}, 'console.log("rt");');
     expect(files['savig-runtime.js']).toBe('console.log("rt");');

@@ -77,6 +77,23 @@
             "$ref": "#/definitions/Swatch"
           },
           "description": "Color swatches (roadmap 12): the project palette. Absent = none (parity)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Document notes and tags (roadmap 15 slice 7). Absent = none (parity)."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TimeMarker"
+          },
+          "description": "Named timeline markers of a single-scene project (a multi-scene project keeps them on each scene). Absent = none (parity)."
         }
       },
       "required": [
@@ -693,6 +710,16 @@
         "blendMode": {
           "$ref": "#/definitions/BlendMode",
           "description": "Blend mode (spec 2026-11-15-blend-modes), static. On a group the whole subtree is composited first and then blended as one. Absent = normal (parity)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Free-text notes and short tags (roadmap 15 slice 7): authoring metadata for people and agents, never drawn and left out of exports. Absent = none (parity)."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "anchorX": {
           "type": "number"
@@ -2333,6 +2360,22 @@
         },
         "transitionIn": {
           "$ref": "#/definitions/Transition"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes, tags and named timeline markers (roadmap 15 slice 7). Absent = none (parity)."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TimeMarker"
+          }
         }
       },
       "required": [
@@ -2406,6 +2449,27 @@
       "discriminator": {
         "propertyName": "kind"
       }
+    },
+    "TimeMarker": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "time": {
+          "type": "number",
+          "description": "Seconds on the scene's own clock."
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "time",
+        "label"
+      ],
+      "additionalProperties": false
     },
     "MotionPreset": {
       "type": "object",

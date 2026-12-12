@@ -1,7 +1,7 @@
 /** A compact, token-cheap textual summary of a Project, for an agent to reason over instead of
  *  parsing raw JSON. Pure; root + symbol assets covered. */
 import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of } from '@savig/engine';
-import type { Asset, Project, PropertyModifier, SceneObject } from '@savig/engine';
+import type { Asset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
   if (o.isGroup) return o.frames ? 'frames' : o.bone ? 'bone' : 'group';
@@ -11,6 +11,16 @@ function assetKind(project: Project, o: SceneObject): string {
 
 function round(n: number): number {
   return Math.round(n * 1000) / 1000;
+}
+
+/** Notes on one line for describe (roadmap 15 slice 7): newlines shown as " / ", long notes cut. */
+function quoteNotes(notes: string, max = 160): string {
+  const flat = notes.trim().replace(/\s*\n\s*/g, ' / ');
+  return JSON.stringify(flat.length > max ? `${flat.slice(0, max - 1)}…` : flat);
+}
+
+function markerList(markers: TimeMarker[] | undefined): string {
+  return (markers ?? []).map((m) => `${JSON.stringify(m.label)}@${round(m.time)}s`).join(', ');
 }
 
 function describeObject(project: Project, o: SceneObject): string {
@@ -42,6 +52,8 @@ function describeObject(project: Project, o: SceneObject): string {
     if (g) parts.push(`9-SLICE insets l/t/r/b=${[g.left, g.top, g.right, g.bottom].map((v) => +v.toFixed(2)).join('/')} in ${+g.width.toFixed(2)}x${+g.height.toFixed(2)}`);
   }
   if (o.blendMode) parts.push(`blend=${o.blendMode}`);
+  if (o.tags?.length) parts.push(`tags=[${o.tags.join(', ')}]`);
+  if (o.notes) parts.push(`notes: ${quoteNotes(o.notes)}`);
   // Property modifiers: "x~wiggle(10@2Hz) rotation~pingpong".
   parts.push(...modifierParts(o.modifiers));
   const img = !o.isGroup ? project.assets.find((x) => x.id === o.assetId) : undefined;
@@ -183,6 +195,9 @@ export function describeProject(project: Project): string {
     }
   }
   lines.push(...describeInteractions(project));
+  if (project.tags?.length) lines.push(`Tags: ${project.tags.join(', ')}`);
+  if (project.notes) lines.push(`Notes: ${quoteNotes(project.notes, 400)}`);
+  if (project.markers?.length) lines.push(`Markers: ${markerList(project.markers)}`);
   if (project.guides?.length) lines.push(`Guides: ${project.guides.map((g) => `${g.axis}=${g.pos}`).join(', ')}`);
   lines.push(...describeLibraryFolders(project));
   lines.push(...describeSwatches(project));
@@ -191,7 +206,9 @@ export function describeProject(project: Project): string {
   if (project.scenes) {
     lines.push(`Scenes (${project.scenes.length}):`);
     for (const s of project.scenes) {
-      lines.push(`  - "${s.name}" ${s.duration}s, ${s.objects.length} objs`);
+      lines.push(`  - "${s.name}" ${s.duration}s, ${s.objects.length} objs${s.tags?.length ? ` · tags=[${s.tags.join(', ')}]` : ''}`);
+      if (s.notes) lines.push(`    notes: ${quoteNotes(s.notes, 400)}`);
+      if (s.markers?.length) lines.push(`    markers: ${markerList(s.markers)}`);
     }
   } else {
     lines.push(`Objects (${project.objects.length}):`);

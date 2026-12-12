@@ -24,6 +24,7 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Import SVG, bitmaps (PNG / JPEG / GIF / WebP), image sequences, and Trace Bitmap to turn a
   picture into vector shapes.
 - Rulers, draggable guides, snapping, align and distribute, guide (editor-only) objects.
+- Notes and tags on objects, scenes and the document, and named timeline markers (never exported).
 
 **Animation**
 - Timeline with keyframes on every property, multi-keyframe selection (move, stretch, reverse,
@@ -105,7 +106,10 @@ keeps a named undo history (`undo`, `redo`, `history`), and adds DSL snippets to
 document (`add_objects`). `add_character` builds a rigged character (parts on joints with pivots,
 plus swap slots for mouths and eyes) and performs it with keys or canned walk, blink, bounce-in
 and say-this-line performances; `two_link_ik` poses a limb at a point. The same library is
-`buildCharacter` in `@savig/core`.
+`buildCharacter` in `@savig/core`. Notes and tags on objects, scenes and the document, and named
+timeline markers, let people and agents leave each other context (`set_notes`, `add_marker`;
+`find_objects` searches them). They show in the editor's Inspector and Timeline and are left out
+of exports.
 
 JSON Schemas for the DSL and the project file live in `packages/core/src/schema/`
 (`shortdoc.schema.json`, `project.schema.json`). `checkShortDoc` / `checkProjectJson` (`@savig/core/schema`) turn a

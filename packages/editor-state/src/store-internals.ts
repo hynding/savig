@@ -842,6 +842,16 @@ export interface EditorState {
   moveGuide(index: number, pos: number): void;
   removeGuide(index: number): void;
   clearGuides(): void;
+  /** Notes, tags and timeline markers (roadmap 15 slice 7). Each edit is one undo step; a patch
+   *  field left out is kept, null / '' / [] clears it. `setObjectNotes` targets `ids` or the
+   *  selection in the active scope. Markers live on the active scene's timeline (refused inside a
+   *  symbol); `addMarker` defaults to the playhead and "Marker N" and returns the new id. */
+  setObjectNotes(patch: { notes?: string | null; tags?: string[] | null }, ids?: string[]): void;
+  setDocumentNotes(patch: { notes?: string | null; tags?: string[] | null }): void;
+  setSceneNotes(sceneId: string, patch: { notes?: string | null; tags?: string[] | null }): void;
+  addMarker(time?: number, label?: string): string | null;
+  updateMarker(id: string, patch: { time?: number; label?: string }): void;
+  removeMarker(id: string): void;
   /** Color swatches (roadmap 12). Each edit is one undo step. `addSwatch` defaults to the selected
    *  shape's fill (else grey) and returns the new swatch id. Changing a GLOBAL swatch's colour
    *  recolours every fill/stroke still linked to it. */

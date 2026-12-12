@@ -16,6 +16,7 @@ import { InteractionsPanel } from './InteractionsPanel';
 import styles from './Inspector.module.css';
 import { TraceBitmapSection } from './TraceBitmapSection';
 import { LipSyncSection } from './LipSyncSection';
+import { DocumentNotesSection, NotesFields } from './NotesSection';
 
 const TRANSFORM_FIELDS = ['x', 'y', 'scaleX', 'scaleY', 'rotation', 'skewX', 'skewY', 'rotationX', 'rotationY', 'opacity'] as const;
 const RECT_GEOMETRY = ['width', 'height', 'cornerRadius'] as const;
@@ -941,6 +942,7 @@ export function Inspector() {
           behaviorTargets={behaviorTargets}
           intents={intents}
         />
+        <DocumentNotesSection vm={vm.notes} intents={intents} />
       </>
     );
   }
@@ -962,6 +964,7 @@ export function Inspector() {
         {shapeTweenRow(vm.shapeTween)}
         <FiltersSection filters={vm.filters} intents={intents} />
         <ModifiersSection modifiers={vm.modifiers} intents={intents} />
+        <NotesFields id={`object-${vm.id}`} value={vm.notes} onCommit={(p) => intents.setObjectNotes(p)} />
       </div>
     );
   }
@@ -1911,6 +1914,7 @@ export function Inspector() {
         intents={intents}
         heading="Behaviors"
       />
+      <NotesFields id={`object-${obj.id}`} value={{ notes: obj.notes ?? '', tags: obj.tags ?? [] }} onCommit={(p) => intents.setObjectNotes(p)} />
     </div>
   );
 }

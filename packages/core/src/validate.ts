@@ -1,8 +1,8 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, resolveMaskTarget, symbolContains } from '@savig/engine';
+import { MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
-import type { Behavior, BehaviorAction, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D } from '@savig/engine';
+import type { Behavior, BehaviorAction, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
 export interface ValidationIssue {
   severity: 'error' | 'warn';
@@ -541,6 +541,18 @@ export function validateProject(project: Project): ValidationIssue[] {
   // Source-of-truth invariant (§3): scenes present ⇒ root objects must be empty.
   if (project.scenes && project.objects.length > 0) {
     issues.push({ severity: 'error', code: 'scenes-objects-conflict', message: 'project.scenes is present but project.objects is non-empty (source-of-truth violation)' });
+  }
+
+  // Timeline markers (roadmap 15 slice 7): a marker past its scene's end never comes up.
+  const markerSets: Array<{ where: string; markers: TimeMarker[] | undefined; duration: number }> = project.scenes
+    ? project.scenes.map((sc) => ({ where: `scene "${sc.name}"`, markers: sc.markers, duration: sc.duration }))
+    : [{ where: 'the timeline', markers: project.markers, duration: computeProjectDuration(project) }];
+  for (const { where, markers, duration } of markerSets) {
+    for (const m of markers ?? []) {
+      if (m.time > duration + 1e-9) {
+        issues.push({ severity: 'warn', code: 'marker-out-of-range', message: `marker "${m.label}" at ${m.time}s is past the end of ${where} (${duration}s)` });
+      }
+    }
   }
 
   for (const scene of projectScenes(project)) {
