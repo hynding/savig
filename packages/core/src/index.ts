@@ -12,6 +12,10 @@ export { validateProject, type ValidationIssue } from './validate';
 export {
   compileShort,
   decompileProject,
+  addShortObjects,
+  type ShortGroup,
+  type ShortInstance,
+  type ShortSymbol,
   type ShortDoc,
   type ShortObject,
   type ShortShape,
@@ -67,3 +71,7 @@ export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransiti
 export { createProject } from '@savig/engine';
 export type { Project, SceneObject, PathData, VectorStyle, AnimatableProperty, Easing, Transform2D, RepeatSpec } from '@savig/engine';
 export { setTextAnimation, type TextAnimationInput } from './textAnimator';
+export {
+  pathFromSvg, twoLinkIK, buildCharacter, blinkKeys, walkCycleKeys, bounceInKeys, textToVisemes, lipSyncTextKeys,
+  type CharacterJoint, type CharacterRig, type JointPose, type CharacterKey, type BuildCharacterOpts, type WalkJoints, type Viseme,
+} from './character';

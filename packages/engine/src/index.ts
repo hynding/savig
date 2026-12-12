@@ -72,3 +72,4 @@ export * from './textAnimator';
 export * from './imageSequence';
 export * from './geom/warp';
 export * from './geom/trace';
+export { parsePathD, type PathCommand } from './geom/svg/parsePathD';

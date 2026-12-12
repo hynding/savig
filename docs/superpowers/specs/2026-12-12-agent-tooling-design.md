@@ -176,3 +176,33 @@ and the desktop app, since it needs ffmpeg.
 
 **Exit codes.** 0 for success, 1 for bad input or validation errors, 2 for a usage mistake (the
 message points to `savig help`).
+
+## Slice 6 design
+
+**Library.** `core/src/character.ts` turns the helpers the sugar-caddy generator grew into a
+supported, pure API. A `CharacterRig` is named `joints` (pivot, optional parent), `parts` (ShortDoc
+shapes, back to front, optionally hung on a joint) and `swaps` (a slot with alternative drawings,
+one shown at a time: mouths, eyes, hands). `buildCharacter(rig, { keys, swapBlend })` returns one
+ShortDoc group, so the result goes through the same compiler, schema and validator as any doc.
+
+**Ids.** Every id is `<rig.id>:<joint or part>`, swap options are `<rig.id>:<slot>.<option>`, and
+the builder refuses a name used twice. Two characters from one rig never collide, and the group id
+is never shared with a drawing (the sugar-caddy files' duplicate-id bug).
+
+**Keys.** A `CharacterKey` sets joint poses, swaps and the root pose at a time. Each joint property
+and each swap slot is keyed only at the keys that mention it, so a walk, a blink and a head turn
+merge without flattening each other. A property with one value becomes a `base` value, not a track.
+Joint rotations are written raw (`rotationMode: 'raw'`, now also accepted by `setKeyframe` and the
+DSL keyframe), so -170 to 170 turns the long way, as written. Swaps cross-fade over `swapBlend`
+seconds (default one frame at 24 fps) ending at their key.
+
+**Helpers.** `walkCycleKeys` (contact and passing poses, counter-swinging arms, a bob),
+`blinkKeys`, `bounceInKeys`, `textToVisemes` / `lipSyncTextKeys` (rough mouth shapes from text,
+for dialogue with no audio; the audio path stays `lip_sync`), `twoLinkIK` (upper and lower angles
+that put a two-segment limb's end at a point) and `pathFromSvg` (SVG `d` to PathData, scaled and
+offset; the engine now exports `parsePathD`).
+
+**Agents.** `addShortObjects(project, objects)` compiles DSL objects into an open document (ids
+already in use are refused first). MCP gains `add_objects` (any DSL objects into the current scene
+or symbol, schema-checked), `add_character` (rig, keys and canned `performances`: walk, blink,
+bounceIn, say) and `two_link_ik` (read-only).

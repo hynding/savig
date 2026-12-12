@@ -59,6 +59,18 @@ import {
   validateProject,
   compileShort,
   decompileProject,
+  addShortObjects,
+  buildCharacter,
+  blinkKeys,
+  walkCycleKeys,
+  bounceInKeys,
+  lipSyncTextKeys,
+  twoLinkIK,
+  type CharacterKey,
+  type CharacterRig,
+  type ShortObject,
+  type WalkJoints,
+  type Viseme,
   fadeIn,
   fadeOut,
   moveTo,
@@ -373,6 +385,97 @@ function previewOf(session: Session, a: Record<string, unknown>): { project: Pro
   return { project, note: ` (scene "${project.scenes![0].name}")` };
 }
 
+/** Characters (roadmap 15 slice 6): rigs built from parts on joints, plus timed performances. */
+type Performance =
+  | ({ kind: 'walk' } & WalkJoints & { start?: number; steps?: number; stepTime?: number; hipSwing?: number; kneeBend?: number; armSwing?: number; bob?: number })
+  | { kind: 'blink'; slot: string; times: number[]; open?: string; closed?: string; hold?: number }
+  | { kind: 'bounceIn'; at?: number; duration?: number; height?: number; squash?: number }
+  | { kind: 'say'; slot: string; text: string; start?: number; rate?: number; names?: Partial<Record<Viseme, string>> };
+
+function performanceKeys(p: Performance): CharacterKey[] {
+  switch (p.kind) {
+    case 'walk':
+      return walkCycleKeys(p, p);
+    case 'blink':
+      return blinkKeys(p.slot, p.times, p);
+    case 'bounceIn':
+      return bounceInKeys(p);
+    case 'say':
+      return lipSyncTextKeys(p.slot, p.text, p);
+    default:
+      throw new Error(`add_character: unknown performance kind "${(p as { kind?: string }).kind}" (walk, blink, bounceIn, say)`);
+  }
+}
+
+function addObjectsChecked(session: Session, tool: string, objects: ShortObject[]): ToolResult | undefined {
+  const problems = checkShortDoc({ objects });
+  if (problems.length) {
+    return { isError: true, content: [text(`${tool}: the objects don't match the ShortDoc schema; nothing was added.\n${formatSchemaIssues(problems)}`)] };
+  }
+  session.project = scoped(session, (p) => ({ project: addShortObjects(p, objects) })).project;
+  return undefined;
+}
+
+const point = obj({ x: num, y: num }, ['x', 'y']);
+
+const characterTools: ToolDef[] = [
+  {
+    name: 'add_objects',
+    description:
+      'Add ShortDoc objects (the same JSON as load_dsl\'s `objects`: shapes, text, images, groups, instances of library symbols, frame layers, bones) to the CURRENT document, ' +
+      'in the current scene or symbol, in front of what is there. Unlike load_dsl nothing is replaced. Ids already in use are refused.',
+    inputSchema: obj({ objects: { type: 'array', items: { type: 'object' } } }, ['objects']),
+    run(session, a) {
+      const objects = a.objects as ShortObject[];
+      const fail = addObjectsChecked(session, 'add_objects', objects);
+      if (fail) return fail;
+      return edited(session, `Added ${objects.length} object${objects.length === 1 ? '' : 's'}.\n${validationText(session.project)}`);
+    },
+  },
+  {
+    name: 'add_character',
+    description:
+      'Build a rigged character and add it to the current scene as one group. ' +
+      'rig: { id (prefix for every id: "<id>:<joint|part>"), name?, pivot?: {x,y}, joints?: { <joint>: { parent?, pivot: {x,y}, name? } }, ' +
+      'parts: [{ joint?, shape: <ShortDoc rect/ellipse/path/text with an id> }] (back to front), ' +
+      'swaps?: { <slot>: { joint?, default, options: { <option>: <shape> } } } (one option shown at a time: mouths, eyes, hands) }. ' +
+      'Joints become nested groups turning about their pivot (written in the character\'s drawing space). ' +
+      'keys?: [{ t, joints?: { <joint>: { rotation?, x?, y?, scaleX?, scaleY? } }, swaps?: { <slot>: <option> }, root?: { …pose, opacity? }, easing? }] — ' +
+      'each joint property and swap is keyed only at the keys that mention it, so independent motions merge; rotations are raw degrees (clockwise, 0 = rest). ' +
+      'performances?: canned keys merged in: { kind: "walk", hipL, kneeL, hipR, kneeR, shoulderL?, shoulderR?, start?, steps?, stepTime?, hipSwing?, kneeBend?, armSwing?, bob? } | ' +
+      '{ kind: "blink", slot, times: [s], open?, closed?, hold? } | { kind: "bounceIn", at?, duration?, height?, squash? } | ' +
+      '{ kind: "say", slot, text, start?, rate?, names?: { rest|MBP|AI|E|O|U|FV: option } } (rough lip sync from text; mouth options named by viseme unless mapped). ' +
+      'swapBlend?: cross-fade seconds (default 1/24). Use two_link_ik to pose a limb at a point.',
+    inputSchema: obj(
+      { rig: { type: 'object' }, keys: { type: 'array', items: { type: 'object' } }, performances: { type: 'array', items: { type: 'object' } }, swapBlend: num },
+      ['rig'],
+    ),
+    run(session, a) {
+      const keys = [...((a.keys as CharacterKey[] | undefined) ?? []), ...((a.performances as Performance[] | undefined) ?? []).flatMap(performanceKeys)];
+      const group = buildCharacter(a.rig as CharacterRig, { keys, swapBlend: a.swapBlend as number | undefined });
+      const fail = addObjectsChecked(session, 'add_character', [group]);
+      if (fail) return fail;
+      const n = (function count(o: ShortObject): number {
+        return 1 + (o.type === 'group' ? o.children.reduce((s, c) => s + count(c), 0) : 0);
+      })(group);
+      return edited(session, `Added character "${group.id}" (${n} objects, ${keys.length} keys).\n${validationText(session.project)}`);
+    },
+  },
+  {
+    name: 'two_link_ik',
+    description:
+      'Two-segment inverse kinematics (an arm or leg that hangs straight down at rest): the rotations, in degrees, of the upper segment and of the lower one relative to it ' +
+      'that put the end at target. bend: "left" or "right" of the root-to-target line picks the elbow/knee direction. Out-of-reach targets are reached for straight. ' +
+      'Feed the angles to add_character keys (joints.<upper>.rotation, joints.<lower>.rotation). Changes nothing.',
+    inputSchema: obj({ root: point, lengths: { type: 'array', items: num, minItems: 2, maxItems: 2 }, target: point, bend: { type: 'string', enum: ['left', 'right'] } }, ['root', 'lengths', 'target']),
+    run(_session, a) {
+      const [upper, lower] = twoLinkIK(a.root as { x: number; y: number }, a.lengths as [number, number], a.target as { x: number; y: number }, (a.bend as 'left' | 'right' | undefined) ?? 'left');
+      const r = (v: number) => Math.round(v * 100) / 100;
+      return { content: [text(`upper ${r(upper)}°, lower ${r(lower)}°`)] };
+    },
+  },
+];
+
 const ids = { type: 'array', items: str };
 
 /** Groups and symbols (roadmap 15 slice 2). */
@@ -672,6 +775,7 @@ const documentTools: ToolDef[] = [
 export const tools: ToolDef[] = [
   ...documentTools,
   ...groupTools,
+  ...characterTools,
   {
     name: 'new_short',
     description: 'Start a new, empty animated short (resets the working project). Sets artboard size and fps.',
