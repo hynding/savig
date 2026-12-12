@@ -5,7 +5,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createProject } from '@savig/engine';
-import { tools, type Session } from './tools';
+import { runTool, tools, type Session } from './tools';
 
 export function createSavigMcpServer(): { server: Server; session: Session } {
   const session: Session = { project: createProject() };
@@ -16,10 +16,9 @@ export function createSavigMcpServer(): { server: Server; session: Session } {
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
-    const tool = tools.find((t) => t.name === req.params.name);
-    if (!tool) return { content: [{ type: 'text', text: `Unknown tool: ${req.params.name}` }], isError: true };
     try {
-      return tool.run(session, (req.params.arguments ?? {}) as Record<string, unknown>) as CallToolResult;
+      // runTool records a named undo step for every call that changes the document.
+      return runTool(session, req.params.name, (req.params.arguments ?? {}) as Record<string, unknown>) as CallToolResult;
     } catch (e) {
       return { content: [{ type: 'text', text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
     }
