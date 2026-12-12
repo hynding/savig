@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { unzipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
 import { loadSavig } from '@savig/services';
 import { runCli, USAGE } from './cli';
 
@@ -114,4 +114,64 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     expect(JSON.parse(readFileSync(join(dir, 'l.json'), 'utf8')).fr).toBe(12);
     expect(Object.keys(unzipSync(new Uint8Array(readFileSync(join(dir, 'sp.zip'))))).length).toBe(2);
   });
+
+  it('prints the versions for version and --version', () => {
+    expect(cli('version').out).toBe('Savig 1.0.0 (file format 13.0.0)\n');
+    expect(cli('--version').out).toBe('Savig 1.0.0 (file format 13.0.0)\n');
+  });
+
+  it('migrate upgrades an old .savig in place once, keeping the old file; --check reports', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-migrate-'));
+    const old = join(dir, 'Old.savig');
+    const project = { meta: { name: 'Old', width: 100, height: 100, fps: 12, duration: 1, durationMode: 'manual', loop: false, version: 12 }, assets: [], objects: [], audioClips: [] };
+    const original = zipSync({ 'project.json': strToU8(JSON.stringify(project)) });
+    writeFileSync(old, original);
+
+    expect(cli('describe', old).out).toMatch(/^Upgraded from file format 12.0.0 to 13.0.0/);
+    const check = cli('migrate', old, '--check');
+    expect(check.code).toBe(1);
+    expect(check.out).toContain('format 12.0.0: older than 13.0.0');
+    expect(readFileSync(old)).toEqual(Buffer.from(original)); // --check writes nothing
+
+    const run = cli('migrate', old);
+    expect(run.code).toBe(0);
+    expect(run.out).toContain('Upgraded');
+    expect(run.out).toContain(`Kept the old file as ${join(dir, 'Old.v12.savig')}`);
+    expect(readFileSync(join(dir, 'Old.v12.savig'))).toEqual(Buffer.from(original));
+    expect(loadSavig(new Uint8Array(readFileSync(old))).versionReport).toMatchObject({ fileFormat: '13.0.0', savedWith: '1.0.0', status: 'current' });
+
+    expect(cli('migrate', old, '--check').code).toBe(0);
+    const again = cli('migrate', old, '--json');
+    expect(JSON.parse(again.out)).toMatchObject({ kind: 'savig', status: 'current', needsUpgrade: false });
+    expect(again.out).not.toContain('"wrote"');
+  });
+
+  it('migrate writes a project .json to -o, leaves a newer minor alone in place, and refuses a newer major', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-migrate-'));
+    const meta = { name: 'P', width: 100, height: 100, fps: 12, duration: 1, durationMode: 'manual', loop: false };
+    const pj = join(dir, 'p.json');
+    writeFileSync(pj, JSON.stringify({ meta: { ...meta, version: 11 }, assets: [], objects: [], audioClips: [] }));
+    expect(cli('migrate', pj, '-o', join(dir, 'out', 'p.json')).code).toBe(0);
+    expect(JSON.parse(readFileSync(join(dir, 'out', 'p.json'), 'utf8')).meta).toMatchObject({ version: 13, format: '13.0.0', savedWith: '1.0.0' });
+    expect(existsSync(join(dir, 'p.v11.json'))).toBe(false); // -o never backs up
+
+    const newer = join(dir, 'n.json');
+    const newerText = JSON.stringify({ meta: { ...meta, version: 13, format: '13.2.0', savedWith: '1.3.0' }, assets: [], objects: [], audioClips: [] });
+    writeFileSync(newer, newerText);
+    const left = cli('migrate', newer);
+    expect(left).toMatchObject({ code: 0 });
+    expect(left.out).toContain('Not rewritten');
+    expect(readFileSync(newer, 'utf8')).toBe(newerText);
+
+    const future = join(dir, 'f.json');
+    writeFileSync(future, JSON.stringify({ meta: { ...meta, version: 14, savedWith: '2.0.0', format: '14.0.0' }, assets: [], objects: [], audioClips: [] }));
+    expect(cli('migrate', future)).toMatchObject({ code: 1, err: expect.stringContaining('saved by Savig 2.0.0') });
+    expect(cli('migrate', join(dir, 'missing.savig')).code).toBe(1);
+  });
+
+  it('migrate refuses a ShortDoc', () => {
+    const { doc } = setup();
+    expect(cli('migrate', doc)).toMatchObject({ code: 1, err: expect.stringContaining('A ShortDoc has no file format') });
+  });
 });
+

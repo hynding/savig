@@ -5,3 +5,4 @@ export { renderGif, type GifOpts } from './node/gif';
 export { renderSpriteSheet, encodePng, type SpriteSheetRenderOpts, type SpriteSheetRender } from './node/spriteSheet';
 export { renderAnimatedSvgNode, renderCssSvgNode } from './node/animatedSvg';
 export { decodeImageAsset, traceImageObject, TRACE_MAX_SIDE } from './node/trace';
+export { migrateFile, type MigrateFileOptions, type MigrateFileResult } from './node/migrateFile';

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createProject } from '@savig/engine';
-import { loadSavig, saveSavig } from '@savig/services';
+import { loadSavig } from '@savig/services';
+import { strToU8, zipSync } from 'fflate';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,11 +59,29 @@ describe('mcp/document tools', () => {
   it('open_file upgrades an older file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'savig-mcp-'));
     const old = createProject();
-    const bytes = saveSavig({ project: { ...old, meta: { ...old.meta, version: 9 } }, binaries: {} });
-    writeFileSync(join(dir, 'old.savig'), bytes);
+    // saveSavig stamps the current format, so zip an old project.json by hand.
+    writeFileSync(join(dir, 'old.savig'), zipSync({ 'project.json': strToU8(JSON.stringify({ ...old, meta: { ...old.meta, version: 9 } })) }));
     const s = fresh();
-    run(s, 'open_file', { path: join(dir, 'old.savig') });
-    expect(s.project.meta.version).toBeGreaterThan(9);
+    const r = run(s, 'open_file', { path: join(dir, 'old.savig') });
+    expect(s.project.meta.version).toBe(13);
+    expect(textOf(r)).toContain('Upgraded from file format 9.0.0 to 13.0.0');
+  });
+
+  it('migrate_file checks, upgrades in place with a backup, and leaves the session alone', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-mcp-'));
+    const old = createProject();
+    const path = join(dir, 'old.savig');
+    writeFileSync(path, zipSync({ 'project.json': strToU8(JSON.stringify({ ...old, meta: { ...old.meta, version: 12 } })) }));
+    const s = withShapes();
+    const before = s.project;
+    expect(textOf(run(s, 'migrate_file', { path, check: true }))).toContain('format 12.0.0: older than 13.0.0');
+    const r = run(s, 'migrate_file', { path });
+    expect(textOf(r)).toContain(`Kept the old file as ${join(dir, 'old.v12.savig')}`);
+    expect(loadSavig(new Uint8Array(readFileSync(path))).versionReport?.status).toBe('current');
+    expect(s.project).toBe(before);
+    const future = join(dir, 'future.json');
+    writeFileSync(future, JSON.stringify({ ...old, meta: { ...old.meta, version: 20 } }));
+    expect(run(s, 'migrate_file', { path: future }).isError).toBe(true);
   });
 
   it('save_file needs a path for a project that never had one', () => {

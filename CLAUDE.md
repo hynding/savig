@@ -23,7 +23,8 @@ pnpm lint                    # eslint .
 pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.generated.ts
 pnpm build:schema            # regenerate packages/core/src/schema/*.schema.json
 pnpm mcp                     # MCP server on stdio
-pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, export
+pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, export, migrate
+pnpm version:set 1.2.0       # set SAVIG_VERSION + root/desktop package.json together
 pnpm desktop                 # build + launch the Electron app (apps/desktop)
 pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first
 pnpm --filter @savig/desktop dist:dir    # package the desktop app unpacked (release/<os>-unpacked)
@@ -133,5 +134,5 @@ Key places:
 - `main` deploys to GitHub Pages (`.github/workflows/deploy-pages.yml`); there is no CI test
   workflow, so run the checks locally.
 - A `desktop-v*` tag builds unsigned Mac/Windows desktop installers onto a GitHub Release
-  (`.github/workflows/desktop-release.yml`). Signing and auto-update are on hold.
+  (`.github/workflows/desktop-release.yml`); the tag must equal `SAVIG_VERSION`. Signing and auto-update are on hold.
 - Work ships as small, reviewable PRs titled like `Roadmap 13 (5/6): 9-slice scaling for symbols`.

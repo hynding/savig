@@ -75,6 +75,7 @@ pnpm dev          # editor at http://localhost:5173
 | `pnpm typecheck` | `tsc --noEmit` over the whole workspace |
 | `pnpm lint` | ESLint |
 | `pnpm build:runtime` | Rebuild the standalone player that exports embed |
+| `pnpm version:set 1.2.0` | Set the app version (`SAVIG_VERSION` and both `package.json` files) |
 | `pnpm mcp` | Start the Savig MCP server on stdio |
 | `pnpm desktop` | Build and launch the Electron desktop app (`apps/desktop`) |
 | `pnpm --filter @savig/desktop dist` | Package desktop installers for this OS into `apps/desktop/release` (unsigned) |
@@ -82,10 +83,12 @@ pnpm dev          # editor at http://localhost:5173
 
 ## Desktop releases
 
-Pushing a tag like `desktop-v0.2.0` runs `.github/workflows/desktop-release.yml`, which builds an
-unsigned macOS universal `.dmg` and a Windows `.exe` installer and attaches them to a GitHub
-Release. The builds are not code signed yet, so macOS asks once (System Settings > Privacy &
-Security > Open Anyway) and Windows SmartScreen asks once (More info > Run anyway).
+Set the version with `pnpm version:set 1.2.0`, merge it, then push the matching tag
+`desktop-v1.2.0`. That runs `.github/workflows/desktop-release.yml`, which builds an unsigned
+macOS universal `.dmg` and a Windows `.exe` installer and attaches them to a GitHub Release. A tag
+that doesn't match the app version fails the build. The builds are not code signed yet, so macOS
+asks once (System Settings > Privacy & Security > Open Anyway) and Windows SmartScreen asks once
+(More info > Run anyway).
 
 ## Driving Savig from an AI agent
 
@@ -99,7 +102,7 @@ with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, s
 behaviors, lip sync, `render_frame`, `render_gif`, `render_contact_sheet`, `export_svg`,
 `export_lottie`, and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
-`.savig` files (`open_file`, `save_file`), edits what is already there (`find_objects`,
+`.savig` files (`open_file`, `save_file`, `migrate_file`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), builds groups and
 reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL), ,
 keeps a named undo history (`undo`, `redo`, `history`), and adds DSL snippets to an open
@@ -144,7 +147,21 @@ pnpm savig sheet hero.savig -o sheet.png --count 12 --scene 2
 pnpm savig render hero.savig -o frame.png --time 1.5 --region 100,50,200,200
 pnpm savig gif hero.savig -o hero.gif --fps 12
 pnpm savig export hero.json --format savig -o hero.savig   # also html, svg, css-svg, static-svg, lottie, sprite-sheet
+pnpm savig migrate old.savig --check     # file format and whether it needs upgrading (exit 1 if so)
+pnpm savig migrate old.savig             # upgrade in place, keeping old.v12.savig; -o to write elsewhere
+pnpm savig --version
 ```
+
+## Versions and file formats
+
+The app has a semver version (`SAVIG_VERSION`, now 1.0.0, shown in Help > About Savig) and so
+does the `.savig` file format (`FORMAT_VERSION`, now 13.0.0). Every save records both in the file
+(`meta.format`, `meta.savedWith`). Opening an older file upgrades it through ordered migrations
+and says so; on desktop the first save over it keeps the old file as `name.v12.savig`. A file from
+a newer minor format opens with a warning that saving may drop what this version doesn't know; one
+from a newer major format is refused with the Savig version that saved it. The editor, desktop
+app, CLI (`savig migrate`) and MCP server (`open_file`, `migrate_file`) all share this path. See
+`docs/superpowers/specs/2026-12-12-semver-versioning-design.md`.
 
 ## Repository layout
 

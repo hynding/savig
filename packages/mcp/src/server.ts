@@ -4,13 +4,13 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { createProject } from '@savig/engine';
+import { SAVIG_VERSION, createProject } from '@savig/engine';
 import { tools, type Session } from './tools';
 import { dispatchTool } from './editorLink';
 
 export function createSavigMcpServer(): { server: Server; session: Session } {
   const session: Session = { project: createProject() };
-  const server = new Server({ name: 'savig', version: '0.1.0' }, { capabilities: { tools: {} } });
+  const server = new Server({ name: 'savig', version: SAVIG_VERSION }, { capabilities: { tools: {} } });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),

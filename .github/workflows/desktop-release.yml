@@ -4,7 +4,8 @@ name: Desktop release
 # and attaches both to a GitHub Release. Code signing, notarization and auto-update are on hold
 # (Roadmap 14 slice 7); see docs/superpowers/specs/2026-12-06-desktop-app-design.md.
 #
-# Release: push a tag like `desktop-v0.2.0`. The version comes from the tag.
+# Release: run `pnpm version:set 1.2.0`, merge it, then push the tag `desktop-v1.2.0`. The tag must
+# match SAVIG_VERSION (which every saved file records), so a mismatched tag fails the build.
 # Dry run: run the workflow by hand; it builds both installers as workflow artifacts and creates
 # no release.
 
@@ -45,11 +46,17 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Set version from tag
+      - name: Check the tag matches the app version
         if: startsWith(github.ref, 'refs/tags/desktop-v')
         shell: bash
         working-directory: apps/desktop
-        run: npm pkg set version="${GITHUB_REF_NAME#desktop-v}"
+        run: |
+          want="${GITHUB_REF_NAME#desktop-v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $have. Run pnpm version:set $want and merge it first."
+            exit 1
+          fi
       # LGPL ffmpeg for native video export, shipped inside the app (slice 8).
       - name: Cache ffmpeg (macOS)
         if: runner.os == 'macOS'
