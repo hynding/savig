@@ -169,6 +169,32 @@ describe('mcp/document tools', () => {
     expect(s.filePath).toBe(join(dir, 'mine.savig'));
   });
 
+  it('save_file adds no history, and undoing an edit keeps the save path', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-mcp-'));
+    const s = withShapes();
+    run(s, 'save_file', { path: join(dir, 'a.savig') });
+    expect(s.history!.map((e) => e.label)).toEqual(['add_rect body', 'add_ellipse eye']);
+    run(s, 'update_object', { objectId: 'body', x: 3 });
+    run(s, 'undo', { steps: 3 });
+    expect(s.filePath).toBe(join(dir, 'a.savig'));
+    run(s, 'redo', { steps: 3 });
+    expect(s.project.objects.find((o) => o.id === 'body')!.base.x).toBe(3);
+    expect(s.filePath).toBe(join(dir, 'a.savig'));
+  });
+
+  it('redo of open_file binds the opened file again', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-mcp-'));
+    const other = withShapes();
+    run(other, 'save_file', { path: join(dir, 'b.savig') });
+    const s = fresh();
+    run(s, 'open_file', { path: join(dir, 'b.savig') });
+    run(s, 'undo');
+    expect(s.filePath).toBeUndefined();
+    run(s, 'redo');
+    expect(s.filePath).toBe(join(dir, 'b.savig'));
+    expect(s.project.objects).toHaveLength(2);
+  });
+
   it('history keeps at most HISTORY_LIMIT steps', () => {
     const s = fresh();
     run(s, 'add_rect', { id: 'r', x: 0, y: 0, width: 5, height: 5 });

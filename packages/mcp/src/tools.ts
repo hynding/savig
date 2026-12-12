@@ -151,6 +151,10 @@ export interface HistoryEntry {
   currentSceneId?: string;
   binaries?: AssetBinaries;
   filePath?: string;
+  /** The call swapped the whole document (open_file, new_short, load_*): undoing it also brings
+   *  back the previous file binding. Other steps leave the binding alone, so undo never makes
+   *  save_file forget where to write. */
+  swapsFile?: boolean;
 }
 
 /** Undo depth: the oldest entries drop off past this. */
@@ -252,20 +256,22 @@ function detachFile(session: Session): void {
   delete session.binaries;
 }
 
-function snapshot(session: Session, label: string): HistoryEntry {
+function snapshot(session: Session, label: string, swapsFile?: boolean): HistoryEntry {
   const e: HistoryEntry = { label, project: session.project };
+  if (swapsFile) e.swapsFile = true;
   if (session.currentSceneId !== undefined) e.currentSceneId = session.currentSceneId;
   if (session.binaries !== undefined) e.binaries = session.binaries;
   if (session.filePath !== undefined) e.filePath = session.filePath;
   return e;
 }
 
-function restore(session: Session, e: HistoryEntry): void {
+function restore(session: Session, e: HistoryEntry, withFile = true): void {
   session.project = e.project;
   session.currentSceneId = e.currentSceneId;
+  if (e.currentSceneId === undefined) delete session.currentSceneId;
+  if (!withFile) return;
   session.binaries = e.binaries;
   session.filePath = e.filePath;
-  if (e.currentSceneId === undefined) delete session.currentSceneId;
   if (e.binaries === undefined) delete session.binaries;
   if (e.filePath === undefined) delete session.filePath;
 }
@@ -283,7 +289,9 @@ function historyLabel(name: string, a: Record<string, unknown>): string {
   return target ? `${name} ${target}` : name;
 }
 
-const HISTORY_TOOLS = new Set(['undo', 'redo', 'history']);
+/** Tools that run outside history: the history tools themselves, and save_file (it writes the
+ *  document out but does not change it). */
+const HISTORY_TOOLS = new Set(['undo', 'redo', 'history', 'save_file']);
 
 /** Run a tool by name, recording a named undo step when it changed the document. The MCP server
  *  calls this (not `tool.run`) so every edit can be undone; errors leave history untouched. */
@@ -303,7 +311,9 @@ export function runTool(session: Session, name: string, args: Record<string, unk
     restore(session, before);
     return result;
   }
-  if (session.project !== before.project || session.filePath !== before.filePath) {
+  const swapsFile = session.filePath !== before.filePath || session.binaries !== before.binaries;
+  if (session.project !== before.project || swapsFile) {
+    if (swapsFile) before.swapsFile = true;
     const history = [...(session.history ?? []), before];
     session.history = history.length > HISTORY_LIMIT ? history.slice(history.length - HISTORY_LIMIT) : history;
     session.future = [];
@@ -476,8 +486,8 @@ const documentTools: ToolDef[] = [
       const undone: string[] = [];
       for (let i = 0; i < steps && session.history?.length; i++) {
         const prev = session.history.pop()!;
-        session.future = [...(session.future ?? []), snapshot(session, prev.label)];
-        restore(session, prev);
+        session.future = [...(session.future ?? []), snapshot(session, prev.label, prev.swapsFile)];
+        restore(session, prev, prev.swapsFile === true);
         undone.push(prev.label);
       }
       if (!undone.length) return { isError: true, content: [text('undo: nothing to undo.')] };
@@ -493,8 +503,8 @@ const documentTools: ToolDef[] = [
       const redone: string[] = [];
       for (let i = 0; i < steps && session.future?.length; i++) {
         const next = session.future.pop()!;
-        session.history = [...(session.history ?? []), snapshot(session, next.label)];
-        restore(session, next);
+        session.history = [...(session.history ?? []), snapshot(session, next.label, next.swapsFile)];
+        restore(session, next, next.swapsFile === true);
         redone.push(next.label);
       }
       if (!redone.length) return { isError: true, content: [text('redo: nothing to redo.')] };

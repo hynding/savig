@@ -47,8 +47,10 @@ if the call changed the project or the file binding, it pushes the snapshot onto
 (at most `HISTORY_LIMIT` = 100) and clears `future`. A call that throws or returns `isError`
 restores the snapshot, so a failed edit is never half applied. The label is the tool name plus
 its target (`objectId`, `instanceId`, `ids`, `objectIds`, `id` or `path`), e.g.
-`set_style eye`. `undo` / `redo` take an optional `steps`. Selecting a scene is not a document
-change and is not recorded. `server.ts` calls `runTool`.
+`set_style eye`. `undo` / `redo` take an optional `steps`. Selecting a scene and `save_file`
+don't change the document and aren't recorded. Undo brings the previous file binding back only
+for steps that swapped the whole document (`open_file`, `new_short`, `load_*`), so undoing an
+edit never makes `save_file` forget where to write. `server.ts` calls `runTool`.
 
 **Files.** `open_file` resolves relative paths from the server's working folder and reports
 unreadable or non-`.savig` files without changing the session. `save_file` defaults to the
