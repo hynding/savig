@@ -17,7 +17,28 @@ import { renderSvgDocument, renderProjectDocument } from '@savig/services/export
 import { applyProjectFrame } from '@savig/runtime/frame';
 import { resolvePathLengths } from '@savig/services/export/pathLength';
 
+/** A rectangle of the artboard, in artboard units. */
+export interface Region {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The viewBox for `region` (validated), or undefined for the whole artboard. */
+export function regionViewBox(region: Region | undefined): string | undefined {
+  if (!region) return undefined;
+  const { x, y, width, height } = region;
+  if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+    throw new Error('savig/core: region needs finite x, y and a positive width and height');
+  }
+  return `${x} ${y} ${width} ${height}`;
+}
+
 export interface RasterOpts {
+  /** Render only this part of the artboard (artboard units), scaled up to the output size: a
+   *  zoomed-in look at a detail (roadmap 15 slice 3). Default: the whole artboard. */
+  region?: Region;
   /** Fit the PNG to this width in px (height scales to preserve aspect). */
   width?: number;
   /** Fit to this height instead (ignored when `width` is set). */
@@ -61,12 +82,12 @@ function renderImage(svg: string, opts?: RasterOpts) {
 
 /** Render the project at `time` (seconds) to a PNG. */
 export function renderFramePng(project: Project, time: number, opts?: RasterOpts): Uint8Array {
-  return renderImage(renderFrameSvg(project, time), opts).asPng();
+  return renderImage(renderFrameSvg(project, time, { viewBox: regionViewBox(opts?.region) }), opts).asPng();
 }
 
 /** Render the project at `time` to raw RGBA pixels (+ dimensions) — used by the GIF encoder. */
 export function renderFrameRgba(project: Project, time: number, opts?: RasterOpts): { width: number; height: number; pixels: Uint8Array } {
-  const img = renderImage(renderFrameSvg(project, time), opts);
+  const img = renderImage(renderFrameSvg(project, time, { viewBox: regionViewBox(opts?.region) }), opts);
   return { width: img.width, height: img.height, pixels: new Uint8Array(img.pixels) };
 }
 

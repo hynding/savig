@@ -80,6 +80,7 @@ import {
   getTemplate,
   withScene,
   withSymbol,
+  isolateScene,
   groupObjects,
   ungroupObjects,
   createSymbol,
@@ -122,6 +123,7 @@ import {
   unbindSkin,
   type ShortDoc,
 } from '@savig/core';
+import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
 import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject } from '@savig/core/node';
 import { toBase64 } from './base64';
 
@@ -353,6 +355,22 @@ function objectRows(rows: ReturnType<typeof findObjects>): string {
 }
 
 const ARRANGE_OPS = ['front', 'forward', 'backward', 'back'] as const;
+
+/** Preview options shared by the render tools (roadmap 15 slice 3). */
+const PREVIEW_ARGS = {
+  scene: { type: ['string', 'number'], description: 'A scene id or 0-based index: render only that scene, timed from its own start.' },
+  region: obj({ x: num, y: num, width: num, height: num }, ['x', 'y', 'width', 'height']),
+};
+const PREVIEW_DOC =
+  'scene (id or 0-based index) renders just that scene of a multi-scene project, with times from the scene\'s start; ' +
+  'region { x, y, width, height } (artboard units) zooms in on part of the artboard.';
+
+function previewOf(session: Session, a: Record<string, unknown>): { project: Project; note: string } {
+  if (a.scene === undefined) return { project: session.project, note: '' };
+  if (typeof a.scene !== 'string' && typeof a.scene !== 'number') throw new Error('scene must be a scene id or a 0-based index');
+  const project = isolateScene(session.project, a.scene);
+  return { project, note: ` (scene "${project.scenes![0].name}")` };
+}
 
 const ids = { type: 'array', items: str };
 
@@ -1999,21 +2017,53 @@ export const tools: ToolDef[] = [
   },
   {
     name: 'render_frame',
-    description: 'Render the current project at a given time (seconds, default 0) to a PNG so you can see it. Optional output width.',
-    inputSchema: obj({ time: num, width: num }),
+    description:
+      'Render the current project at a given time (seconds, default 0) to a PNG so you can see it. Optional output width (default 480). ' +
+      PREVIEW_DOC,
+    inputSchema: obj({ time: num, width: num, ...PREVIEW_ARGS }),
     run(session, a) {
       const t = (a.time as number | undefined) ?? 0;
-      const png = renderFramePng(session.project, t, { width: (a.width as number | undefined) ?? 480 });
-      return { content: [text(`Frame at ${t}s`), pngImage(png)] };
+      const { project, note } = previewOf(session, a);
+      const png = renderFramePng(project, t, { width: (a.width as number | undefined) ?? 480, region: a.region as Region | undefined });
+      return { content: [text(`Frame at ${t}s${note}`), pngImage(png)] };
+    },
+  },
+  {
+    name: 'render_contact_sheet',
+    description:
+      'Render several moments of the animation as ONE labeled PNG grid (each cell shows its time and frame number): the quickest way to check timing, poses and spacing. ' +
+      `count evenly spaced moments from the first frame to the last (default 9, max ${CONTACT_SHEET_MAX}) or exact \`times\` in seconds; columns (default near square); cellWidth px (default 200). ` +
+      PREVIEW_DOC,
+    inputSchema: obj({ count: num, times: { type: 'array', items: num }, columns: num, cellWidth: num, ...PREVIEW_ARGS }),
+    run(session, a) {
+      const { project, note } = previewOf(session, a);
+      try {
+        const sheet = renderContactSheet(project, {
+          count: a.count as number | undefined,
+          times: a.times as number[] | undefined,
+          columns: a.columns as number | undefined,
+          cellWidth: a.cellWidth as number | undefined,
+          region: a.region as Region | undefined,
+        });
+        return {
+          content: [
+            text(`Contact sheet: ${sheet.times.length} frames (${sheet.columns}×${sheet.rows}) at ${sheet.times.map((t) => `${t}s`).join(', ')}${note}`),
+            pngImage(sheet.png),
+          ],
+        };
+      } catch (err) {
+        return { isError: true, content: [text(`render_contact_sheet: ${(err as Error).message}`)] };
+      }
     },
   },
   {
     name: 'render_gif',
-    description: 'Render the whole animation as a looping animated GIF so you can watch it play. Optional fps and width.',
-    inputSchema: obj({ fps: num, width: num }),
+    description: 'Render the animation as a looping animated GIF so you can watch it play. Optional fps and width (default 360). ' + PREVIEW_DOC,
+    inputSchema: obj({ fps: num, width: num, ...PREVIEW_ARGS }),
     run(session, a) {
-      const gif = renderGif(session.project, { fps: a.fps as number | undefined, width: (a.width as number | undefined) ?? 360 });
-      return { content: [text('Animated GIF of the current short'), { type: 'image', data: toBase64(gif), mimeType: 'image/gif' }] };
+      const { project, note } = previewOf(session, a);
+      const gif = renderGif(project, { fps: a.fps as number | undefined, width: (a.width as number | undefined) ?? 360, region: a.region as Region | undefined });
+      return { content: [text(`Animated GIF of the current short${note}`), { type: 'image', data: toBase64(gif), mimeType: 'image/gif' }] };
     },
   },
   {
