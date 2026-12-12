@@ -1,6 +1,6 @@
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { createProject, type Project } from '@savig/engine';
+import { FORMAT_VERSION, SAVIG_VERSION, createProject, type Project } from '@savig/engine';
 import { SavigLoadError } from '../errors';
 import { loadSavig, saveSavig } from './savig';
 
@@ -84,5 +84,22 @@ describe('savig persistence', () => {
   it('throws SavigLoadError when project.json is missing', () => {
     const bogus = zipSync({ 'notes.txt': strToU8('hi') });
     expect(() => loadSavig(bogus)).toThrow(SavigLoadError);
+  });
+
+  it('stamps the file format and app version on save, and reports them on load', () => {
+    const bytes = saveSavig(file());
+    const raw = JSON.parse(strFromU8(unzipSync(bytes)['project.json'])) as Project;
+    expect(raw.meta).toMatchObject({ version: 13, format: FORMAT_VERSION, savedWith: SAVIG_VERSION });
+    const loaded = loadSavig(bytes);
+    expect(loaded.versionReport).toMatchObject({ fileFormat: FORMAT_VERSION, savedWith: SAVIG_VERSION, status: 'current' });
+    expect('format' in loaded.project.meta).toBe(false);
+  });
+
+  it('reports an upgrade when it opens a format 12 file', () => {
+    const p = createProject();
+    p.meta.version = 12;
+    const loaded = loadSavig(zipSync({ 'project.json': strToU8(JSON.stringify(p)) }));
+    expect(loaded.versionReport).toMatchObject({ fileFormat: '12.0.0', status: 'upgraded', steps: ['13.0.0'] });
+    expect(loaded.project.meta.version).toBe(13);
   });
 });

@@ -3,7 +3,7 @@ import { SavigLoadError } from '../errors';
 import { base64ToBytes } from '../bytes';
 import type { AssetBinaries } from '../export/buildBundle';
 import { loadSavig, type SavigFile } from './savig';
-import { migrateProject } from './migrate';
+import { migrateProjectWithReport } from './migrate';
 
 export type OpenedFile =
   | { kind: 'project'; file: SavigFile }
@@ -30,7 +30,7 @@ export function loadProjectOrSvg(bytes: Uint8Array): OpenedFile {
   } catch {
     throw new SavigLoadError('Embedded Savig project data is corrupt.');
   }
-  const project = migrateProject(payload.project);
+  const { project, report } = migrateProjectWithReport(payload.project);
   const binaries: AssetBinaries = {};
   const audio = payload.audio;
   if (audio !== undefined) {
@@ -43,5 +43,5 @@ export function loadProjectOrSvg(bytes: Uint8Array): OpenedFile {
       throw new SavigLoadError('Embedded Savig project data is corrupt.');
     }
   }
-  return { kind: 'project', file: { project, binaries } };
+  return { kind: 'project', file: { project, binaries, versionReport: report } };
 }

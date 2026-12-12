@@ -18,70 +18,146 @@ import { sanitizeGuides } from './sanitizeGuides';
 import { sanitizeNotes } from './sanitizeNotes';
 import { sanitizeLibraryFolders } from './sanitizeLibraryFolders';
 import { sanitizeSwatches } from './sanitizeSwatches';
-import { sanitizeScale9 } from '@savig/engine';
+import { FORMAT_MAJOR, FORMAT_VERSION, SAVIG_VERSION, compareSemver, formatSemver, parseSemver, sanitizeScale9, type SemVer } from '@savig/engine';
 
-export const CURRENT_VERSION = 12;
+/** The file format major: what `meta.version` holds after a load (see FORMAT_VERSION). */
+export const CURRENT_VERSION = FORMAT_MAJOR;
 
-// Keyed by the version being upgraded FROM.
-// v1 -> v2 introduced vector assets + geometry tracks.
-// v2 -> v3 introduced path vector assets + stroke cap/join (both optional).
-// v3 -> v4 introduced animatable path shape (shapeTrack on objects, optional);
-// old files have none, so each upgrade only stamps the version.
-// v4 -> v5 introduced multi-scene sequencing (Project.scenes, optional). Old files have no
-// `scenes` key, which is already the valid single-scene representation, so this only stamps
-// the version (absent scenes = byte-identical parity).
-// v5 -> v6 introduced multitrack audio (Project.audioTracks, optional; AudioClip.trackId/
-// fadeIn/fadeOut, optional). Old files have no `audioTracks` key and no new clip fields —
-// already the valid single-implicit-track representation — so this only stamps the version.
-// v6 -> v7 introduced M9 interactivity/scripting (Project.interactions, optional;
-// SceneObject.behaviors, optional). Old files have neither key — already the valid
-// zero-interactivity representation — so this only stamps the version.
-// v7 -> v8 introduced frame-by-frame layers (SceneObject.frames / frameKeyId, optional). Old files
-// have neither key — already the valid no-frame-layer representation — so this only stamps the
-// version. The bump makes older builds refuse a v8 file rather than silently show every drawing.
-// v8 -> v9 introduced mask layers (SceneObject.isMask / maskedBy, optional). Stamp-only, like v8;
-// the bump makes older builds refuse a v9 file rather than draw masks as ordinary visible shapes.
-// v9 -> v10 introduced filters (SceneObject.filters / filterTracks, optional). Stamp-only; the bump
-// makes older builds refuse a v10 file rather than drop its effects silently.
-// v10 -> v11 introduced bone skinning (SceneObject.skin, optional). Stamp-only; the bump makes
-// older builds refuse a v11 file rather than draw skinned drawings rigid.
-export const migrations: Record<number, (doc: Project) => Project> = {
-  1: (doc) => ({ ...doc, meta: { ...doc.meta, version: 2 } }),
-  2: (doc) => ({ ...doc, meta: { ...doc.meta, version: 3 } }),
-  3: (doc) => ({ ...doc, meta: { ...doc.meta, version: 4 } }),
-  4: (doc) => ({ ...doc, meta: { ...doc.meta, version: 5 } }),
-  5: (doc) => ({ ...doc, meta: { ...doc.meta, version: 6 } }),
-  6: (doc) => ({ ...doc, meta: { ...doc.meta, version: 7 } }),
-  7: (doc) => ({ ...doc, meta: { ...doc.meta, version: 8 } }),
-  8: (doc) => ({ ...doc, meta: { ...doc.meta, version: 9 } }),
-  9: (doc) => ({ ...doc, meta: { ...doc.meta, version: 10 } }),
-  10: (doc) => ({ ...doc, meta: { ...doc.meta, version: 11 } }),
-  // v12 (bitmap import): image assets + guide objects. Old files have neither, so this only stamps
-  // the version; the bump makes older builds refuse a file whose images they cannot draw.
-  11: (doc) => ({ ...doc, meta: { ...doc.meta, version: 12 } }),
-};
+/** One upgrade step. A file whose format is older than `to` runs `up`, in list order; the runner
+ *  then sets `meta.version` to the major of `to`. Majors continue the old whole-number line, so a
+ *  pre-semver file stamped `meta.version: N` reads as format `N.0.0`. A minor step may appear too
+ *  (say `13.1.0`): files from an older minor of the same major run it, newer ones skip it. */
+export interface FormatMigration {
+  to: string;
+  note: string;
+  up: (doc: Project) => Project;
+}
 
-export function migrateProject(doc: unknown): Project {
+const stampOnly = (doc: Project): Project => doc;
+
+// Every step up to 12 only stamped the version: each format added optional fields whose absence
+// is already the valid old representation, and the bump made older builds refuse the file rather
+// than misdraw it.
+export const formatMigrations: readonly FormatMigration[] = [
+  { to: '2.0.0', note: 'vector assets and geometry tracks', up: stampOnly },
+  { to: '3.0.0', note: 'path vector assets, stroke cap and join', up: stampOnly },
+  { to: '4.0.0', note: 'animatable path shape (shapeTrack)', up: stampOnly },
+  { to: '5.0.0', note: 'multi-scene sequencing (scenes)', up: stampOnly },
+  { to: '6.0.0', note: 'multitrack audio (audioTracks, clip fades)', up: stampOnly },
+  { to: '7.0.0', note: 'interactivity and scripting (interactions, behaviors)', up: stampOnly },
+  { to: '8.0.0', note: 'frame-by-frame layers (frames, frameKeyId)', up: stampOnly },
+  { to: '9.0.0', note: 'mask layers (isMask, maskedBy)', up: stampOnly },
+  { to: '10.0.0', note: 'filters (filters, filterTracks)', up: stampOnly },
+  { to: '11.0.0', note: 'bone skinning (skin)', up: stampOnly },
+  { to: '12.0.0', note: 'bitmap import (image assets, guide objects)', up: stampOnly },
+  // 13.0.0 starts semver: files now carry meta.format and meta.savedWith. It is a major so builds
+  // from before semver refuse these files: features added after format 12 (bones, swatches,
+  // notes and more) never raised the old integer, and those builds dropped them on save.
+  { to: '13.0.0', note: 'semver file format (meta.format, meta.savedWith)', up: stampOnly },
+];
+
+/** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */
+export interface VersionReport {
+  /** The file's format as read; a pre-semver file stamped `meta.version: 12` reads as 12.0.0. */
+  fileFormat: string;
+  /** The Savig version that saved the file, when the file records one. */
+  savedWith?: string;
+  /** This build's format (FORMAT_VERSION). */
+  format: string;
+  /** `current`: nothing to do. `upgraded`: migrations ran, and saving writes the new format.
+   *  `newer-minor`: saved by a newer Savig of the same major; it opens, but saving here may drop
+   *  fields this build does not know. A newer major never loads (UnsupportedVersionError). */
+  status: 'current' | 'upgraded' | 'newer-minor';
+  /** The `to` of each migration step that ran, in order. */
+  steps: string[];
+}
+
+/** Read a raw document's format without changing it. Null when it isn't a Savig project. */
+export function readFileFormat(doc: unknown): { fileFormat: SemVer; savedWith?: string } | null {
+  if (!isProjectShape(doc)) return null;
+  const { version } = doc.meta;
+  if (!Number.isInteger(version) || version < 1) return null;
+  const stamped = parseSemver(doc.meta.format);
+  // meta.version is authoritative (builds before semver gate on it); meta.format refines it only
+  // when the majors agree.
+  const fileFormat = stamped && stamped.major === version ? stamped : { major: version, minor: 0, patch: 0 };
+  const savedWith = parseSemver(doc.meta.savedWith) ? doc.meta.savedWith : undefined;
+  return savedWith ? { fileFormat, savedWith } : { fileFormat };
+}
+
+/** Upgrade a raw document to this build's format and sanitize it, reporting what happened.
+ *  Throws SavigLoadError for non-projects and UnsupportedVersionError for a newer major. The
+ *  returned project carries no `format` / `savedWith`: those describe a file, and every save
+ *  stamps them afresh (stampFormat). */
+export function migrateProjectWithReport(doc: unknown): { project: Project; report: VersionReport } {
   if (!isProjectShape(doc)) {
     throw new SavigLoadError('File does not contain a Savig project.');
   }
-  let version = doc.meta.version;
-  if (version > CURRENT_VERSION) {
-    throw new UnsupportedVersionError(
-      `Project version ${version} is newer than supported (${CURRENT_VERSION}). Update Savig to open it.`,
-    );
+  const read = readFileFormat(doc);
+  if (!read) throw new SavigLoadError(`No migration from version ${String(doc.meta.version)}.`);
+  const { fileFormat, savedWith } = read;
+  const current = parseSemver(FORMAT_VERSION)!;
+  if (fileFormat.major > current.major) {
+    throw new UnsupportedVersionError(newerMessage(fileFormat, savedWith), formatSemver(fileFormat), savedWith);
   }
   let project = doc;
-  while (version < CURRENT_VERSION) {
-    const migrate = migrations[version];
-    if (!migrate) throw new SavigLoadError(`No migration from version ${version}.`);
-    project = migrate(project);
-    version += 1;
+  const steps: string[] = [];
+  for (const step of formatMigrations) {
+    const to = parseSemver(step.to)!;
+    if (compareSemver(to, fileFormat) <= 0) continue;
+    project = step.up(project);
+    project = { ...project, meta: { ...project.meta, version: to.major } };
+    steps.push(step.to);
   }
+  if (project.meta.version !== current.major) {
+    throw new SavigLoadError(`No migration from version ${fileFormat.major}.`);
+  }
+  if ('format' in project.meta || 'savedWith' in project.meta) {
+    const meta = { ...project.meta };
+    delete meta.format;
+    delete meta.savedWith;
+    project = { ...project, meta };
+  }
+  const newerMinor = fileFormat.major === current.major && fileFormat.minor > current.minor;
+  const report: VersionReport = {
+    fileFormat: formatSemver(fileFormat),
+    ...(savedWith ? { savedWith } : {}),
+    format: FORMAT_VERSION,
+    status: steps.length ? 'upgraded' : newerMinor ? 'newer-minor' : 'current',
+    steps,
+  };
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))));
+  return { project: sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))), report };
+}
+
+export function migrateProject(doc: unknown): Project {
+  return migrateProjectWithReport(doc).project;
+}
+
+/** Stamp this build's format and app version on a project about to be written to a file. */
+export function stampFormat(project: Project): Project {
+  return { ...project, meta: { ...project.meta, version: CURRENT_VERSION, format: FORMAT_VERSION, savedWith: SAVIG_VERSION } };
+}
+
+/** One line for people: what a load did, or null when there is nothing to say. */
+export function describeVersionReport(report: VersionReport): string | null {
+  const by = report.savedWith ? ` (saved by Savig ${report.savedWith})` : '';
+  if (report.status === 'upgraded') {
+    return `Upgraded from file format ${report.fileFormat}${by} to ${report.format}. Once saved, older versions of Savig can't open it.`;
+  }
+  if (report.status === 'newer-minor') {
+    return `This file uses format ${report.fileFormat}${by}, newer than this Savig (${SAVIG_VERSION}). Saving it here may drop features this version doesn't know.`;
+  }
+  return null;
+}
+
+function newerMessage(fileFormat: SemVer, savedWith: string | undefined): string {
+  const what = savedWith
+    ? `This file was saved by Savig ${savedWith} (file format ${formatSemver(fileFormat)}).`
+    : `This file uses file format ${formatSemver(fileFormat)}.`;
+  return `${what} This version of Savig (${SAVIG_VERSION}) opens format ${CURRENT_VERSION} and older. Update Savig to open it.`;
 }
 
 function isProjectShape(doc: unknown): doc is Project {

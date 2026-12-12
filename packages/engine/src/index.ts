@@ -48,6 +48,7 @@ export * from './lipSync';
 export * from './visemes';
 export * from './scale9';
 export * from './swatches';
+export * from './version';
 export * from './motion';
 export * from './onionSkin';
 export * from './duplicate';

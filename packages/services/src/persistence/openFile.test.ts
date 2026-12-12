@@ -95,8 +95,14 @@ describe('loadProjectOrSvg', () => {
 
   it('gates embedded projects on version like .savig (newer version rejected)', () => {
     const project = createProject({ name: 'Future' });
-    project.meta.version = 99;
-    const bytes = strToU8(renderAnimatedSvgDocument(project));
-    expect(() => loadProjectOrSvg(bytes)).toThrow(UnsupportedVersionError);
+    // Exports stamp this build's format, so write a future one into the embed by hand.
+    const markup = renderAnimatedSvgDocument(project).replace(/"version":13/, '"version":99');
+    expect(markup).toContain('"version":99');
+    expect(() => loadProjectOrSvg(strToU8(markup))).toThrow(UnsupportedVersionError);
+  });
+
+  it('reports the embedded format, so an SVG round-trip opens like a .savig', () => {
+    const opened = loadProjectOrSvg(strToU8(renderAnimatedSvgDocument(movingRectProject())));
+    expect(opened.kind === 'project' && opened.file.versionReport?.status).toBe('current');
   });
 });

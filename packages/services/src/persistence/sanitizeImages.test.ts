@@ -56,7 +56,7 @@ describe('sanitizeImages', () => {
     p.meta.version = 11;
     p.assets.push(img({ dataUrl: 'https://tracker.example/pixel.png' }));
     const m = migrateProject(p);
-    expect(m.meta.version).toBe(12);
+    expect(m.meta.version).toBe(13);
     expect((m.assets[0] as ImageAsset).dataUrl).toBe('');
   });
 });

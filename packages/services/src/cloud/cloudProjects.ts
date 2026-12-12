@@ -2,7 +2,7 @@
 // AudioContextLike DI pattern): unit tests run against a fake; the app supplies the supabase
 // adapter. Cloud data is UNTRUSTED (spec §9): loads go through migrateProject like a disk file.
 import type { Project } from '@savig/engine';
-import { migrateProject } from '../persistence/migrate';
+import { migrateProject, stampFormat } from '../persistence/migrate';
 import type { CloudProjectMeta, CloudStore } from './types';
 
 export interface CloudLink {
@@ -38,7 +38,7 @@ export async function saveCloudProject(
   }
   // Project.version lives at meta.version (packages/engine/src/project.ts createProject) — there
   // is no top-level `version` field on Project.
-  const rowPatch = { name: project.meta.name, data: project as unknown, schema_version: project.meta.version };
+  const rowPatch = { name: project.meta.name, data: stampFormat(project) as unknown, schema_version: project.meta.version };
   if (!link) {
     const row = await store.insertProject({ id: projectId, ...rowPatch });
     return { kind: 'saved', link: { projectId: row.id, updatedAt: row.updated_at } };

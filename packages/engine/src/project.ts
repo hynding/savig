@@ -1,3 +1,4 @@
+import { FORMAT_MAJOR } from './version';
 import type {
   AnimatableProperty,
   FrameKey,
@@ -101,7 +102,7 @@ export function createProject(overrides: Partial<ProjectMeta> = {}): Project {
     duration: 0,
     durationMode: 'auto',
     loop: false,
-    version: 12,
+    version: FORMAT_MAJOR,
     ...overrides,
   };
   return { meta, assets: [], objects: [], audioClips: [] };
