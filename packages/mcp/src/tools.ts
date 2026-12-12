@@ -79,6 +79,11 @@ import {
   templates,
   getTemplate,
   withScene,
+  withSymbol,
+  groupObjects,
+  ungroupObjects,
+  createSymbol,
+  placeInstance,
   findObjects,
   updateObject,
   setStyle,
@@ -142,6 +147,16 @@ export interface Session {
   history?: HistoryEntry[];
   /** Redo stack: entries undone since the last edit, most recent last. */
   future?: HistoryEntry[];
+  /** When set, object tools edit inside this library symbol instead of the current scene
+   *  (edit_symbol / exit_symbol; roadmap 15 slice 2). */
+  editingSymbolId?: string;
+}
+
+/** Run `fn` on the objects the session is editing: inside the symbol being edited, otherwise the
+ *  current scene (the root for a single-scene project). */
+function scoped<T extends { project: Project }>(session: Session, fn: (p: Project) => T): T {
+  if (session.editingSymbolId) return withSymbol(session.project, session.editingSymbolId, fn);
+  return withScene(session.project, session.currentSceneId, fn);
 }
 
 /** A document state with the name of the tool call that LEFT it (undo restores it). */
@@ -190,7 +205,8 @@ function currentSceneTime(session: Session): number {
 function edited(session: Session, status: string): ToolResult {
   // Sprung bones (spec 2026-11-14-bone-springs) follow the keyed motion: re-bake after every edit.
   session.project = bakeProjectSprings(session.project);
-  return { content: [text(`${status}\n\n${describeProject(session.project)}`), pngImage(renderThumbnail(session.project, { time: currentSceneTime(session) }))] };
+  const where = session.editingSymbolId ? `\n(Editing inside symbol "${session.editingSymbolId}"; exit_symbol to go back.)` : '';
+  return { content: [text(`${status}${where}\n\n${describeProject(session.project)}`), pngImage(renderThumbnail(session.project, { time: currentSceneTime(session) }))] };
 }
 
 function validationText(project: Project): string {
@@ -239,7 +255,7 @@ const KEY_TARGET_DOC =
   ' Frame-by-frame: pass layerId + time to draw it on that frame of a frame layer (the key starting at `time` is created if missing; coordinates are layer-local).';
 
 function addInScene(session: Session, a: Record<string, unknown>, build: (p: Project) => { project: Project; id: string }): { id: string; where: string } {
-  const r = withScene(session.project, session.currentSceneId, (p) => {
+  const r = scoped(session, (p) => {
     const made = build(p);
     if (a.layerId === undefined) return made;
     if (typeof a.layerId !== 'string' || typeof a.time !== 'number') throw new Error('layerId needs a numeric time (seconds) too');
@@ -269,6 +285,8 @@ function restore(session: Session, e: HistoryEntry, withFile = true): void {
   session.project = e.project;
   session.currentSceneId = e.currentSceneId;
   if (e.currentSceneId === undefined) delete session.currentSceneId;
+  // Stay inside the edited symbol unless the restored document no longer has it.
+  if (session.editingSymbolId && !e.project.assets.some((a) => a.id === session.editingSymbolId && a.kind === 'symbol')) delete session.editingSymbolId;
   if (!withFile) return;
   session.binaries = e.binaries;
   session.filePath = e.filePath;
@@ -336,6 +354,110 @@ function objectRows(rows: ReturnType<typeof findObjects>): string {
 
 const ARRANGE_OPS = ['front', 'forward', 'backward', 'back'] as const;
 
+const ids = { type: 'array', items: str };
+
+/** Groups and symbols (roadmap 15 slice 2). */
+const groupTools: ToolDef[] = [
+  {
+    name: 'group',
+    description:
+      'Group top-level objects (groups nest) into a new group anchored at their bounding-box centre. Nothing moves. ' +
+      'Move, rotate, scale or key the group to move them together. Optional id and name.',
+    inputSchema: obj({ ids, id: str, name: str }, ['ids']),
+    run(session, a) {
+      let id = '';
+      session.project = scoped(session, (p) => {
+        const r = groupObjects(p, a.ids as string[], { id: a.id as string | undefined, name: a.name as string | undefined });
+        id = r.id;
+        return r;
+      }).project;
+      return edited(session, `Grouped ${(a.ids as string[]).join(', ')} as "${id}".`);
+    },
+  },
+  {
+    name: 'ungroup',
+    description:
+      'Dissolve groups: their children keep their look and move up a level. A group\'s own keyframes are dropped (its time-0 pose is baked in). Frame layers and bones can\'t be ungrouped.',
+    inputSchema: obj({ ids }, ['ids']),
+    run(session, a) {
+      let freed: string[] = [];
+      session.project = scoped(session, (p) => {
+        const r = ungroupObjects(p, a.ids as string[]);
+        freed = r.ids;
+        return r;
+      }).project;
+      return edited(session, `Ungrouped ${(a.ids as string[]).join(', ')}; freed ${freed.join(', ') || 'nothing'}.`);
+    },
+  },
+  {
+    name: 'create_symbol',
+    description:
+      'Convert top-level objects (with their group contents) into a reusable library symbol, leaving one instance where they were; it draws exactly as before. ' +
+      'Then place_instance adds more copies, and edit_symbol changes every instance at once. Instances can be moved, scaled, keyed and time-remapped on their own. ' +
+      'Optional symbolId, instanceId, name; button: true makes a button symbol (see set_button_states).',
+    inputSchema: obj({ objectIds: ids, symbolId: str, instanceId: str, name: str, button: bool }, ['objectIds']),
+    run(session, a) {
+      if (session.editingSymbolId) {
+        return { isError: true, content: [text('create_symbol: exit_symbol first; symbols are made from scene objects.')] };
+      }
+      let made = { symbolId: '', instanceId: '' };
+      session.project = scoped(session, (p) => {
+        const r = createSymbol(p, a.objectIds as string[], {
+          symbolId: a.symbolId as string | undefined, instanceId: a.instanceId as string | undefined,
+          name: a.name as string | undefined, button: a.button as boolean | undefined,
+        });
+        made = r;
+        return r;
+      }).project;
+      return edited(session, `Created symbol "${made.symbolId}" with instance "${made.instanceId}".`);
+    },
+  },
+  {
+    name: 'place_instance',
+    description:
+      'Place another instance of a library symbol on top of the current scene (or inside the symbol being edited). ' +
+      'x/y put the content\'s centre there; without them it sits where the symbol\'s content was drawn. Optional id and name.',
+    inputSchema: obj({ symbolId: str, x: num, y: num, id: str, name: str }, ['symbolId']),
+    run(session, a) {
+      let id = '';
+      session.project = scoped(session, (p) => {
+        const r = placeInstance(p, a.symbolId as string, {
+          id: a.id as string | undefined, name: a.name as string | undefined,
+          x: a.x as number | undefined, y: a.y as number | undefined, insideSymbolId: session.editingSymbolId,
+        });
+        id = r.id;
+        return r;
+      }).project;
+      return edited(session, `Placed instance "${id}" of "${a.symbolId as string}".`);
+    },
+  },
+  {
+    name: 'edit_symbol',
+    description:
+      'Edit inside a library symbol: from now on the object tools (add_*, set_keyframe, find_objects, update_object, set_style, group, …) work on the symbol\'s own timeline, ' +
+      'and every instance shows the change. Coordinates are the symbol\'s own. exit_symbol returns to the scene.',
+    inputSchema: obj({ symbolId: str }, ['symbolId']),
+    run(session, a) {
+      const id = a.symbolId as string;
+      if (!session.project.assets.some((x) => x.id === id && x.kind === 'symbol')) {
+        return { isError: true, content: [text(`edit_symbol: no symbol "${id}". describe lists the library.`)] };
+      }
+      session.editingSymbolId = id;
+      return edited(session, `Now editing inside symbol "${id}".`);
+    },
+  },
+  {
+    name: 'exit_symbol',
+    description: 'Stop editing inside a symbol; object tools work on the current scene again.',
+    inputSchema: obj({}),
+    run(session) {
+      const was = session.editingSymbolId;
+      delete session.editingSymbolId;
+      return edited(session, was ? `Back in the scene (left symbol "${was}").` : 'Already editing the scene.');
+    },
+  },
+];
+
 /** Documents and editing existing objects (roadmap 15 slice 1). */
 const documentTools: ToolDef[] = [
   {
@@ -361,6 +483,7 @@ const documentTools: ToolDef[] = [
       }
       session.project = file.project;
       session.currentSceneId = file.project.scenes?.[0]?.id;
+      delete session.editingSymbolId;
       session.filePath = path;
       if (Object.keys(file.binaries).length) session.binaries = file.binaries;
       else delete session.binaries;
@@ -393,7 +516,7 @@ const documentTools: ToolDef[] = [
       'kind (vector, text, image, svg, symbol, group, frames, bone) or parentId (direct children of a group, frame layer or bone).',
     inputSchema: obj({ name: str, kind: str, parentId: str }),
     run(session, a) {
-      const rows = withScene(session.project, session.currentSceneId, (p) => ({ project: p, rows: findObjects(p, { name: a.name as string | undefined, kind: a.kind as string | undefined, parentId: a.parentId as string | undefined }) })).rows;
+      const rows = scoped(session, (p) => ({ project: p, rows: findObjects(p, { name: a.name as string | undefined, kind: a.kind as string | undefined, parentId: a.parentId as string | undefined }) })).rows;
       return { content: [text(objectRows(rows))] };
     },
   },
@@ -406,7 +529,7 @@ const documentTools: ToolDef[] = [
     run(session, a) {
       const { objectId, ...patch } = a;
       let shadowed: string[] = [];
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = updateObject(p, objectId as string, patch);
         shadowed = r.shadowed;
         return r;
@@ -428,7 +551,7 @@ const documentTools: ToolDef[] = [
     run(session, a) {
       const { objectId, ...patch } = a;
       let animated: string[] = [];
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = setStyle(p, objectId as string, patch);
         animated = r.animated;
         return r;
@@ -445,7 +568,7 @@ const documentTools: ToolDef[] = [
     inputSchema: obj({ ids: { type: 'array', items: str }, offset: num }, ['ids']),
     run(session, a) {
       let made: string[] = [];
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = duplicateObjects(p, a.ids as string[], { offset: a.offset as number | undefined });
         made = r.ids;
         return r;
@@ -459,7 +582,7 @@ const documentTools: ToolDef[] = [
     inputSchema: obj({ ids: { type: 'array', items: str } }, ['ids']),
     run(session, a) {
       const ids = a.ids as string[];
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const missing = ids.filter((id) => !p.objects.some((o) => o.id === id));
         if (missing.length) throw new Error(`No object ${missing.map((m) => `"${m}"`).join(', ')}. Use find_objects to see the ids.`);
         return { project: removeObjects(p, ids) };
@@ -473,7 +596,7 @@ const documentTools: ToolDef[] = [
     inputSchema: obj({ objectId: str, op: { type: 'string', enum: [...ARRANGE_OPS] } }, ['objectId', 'op']),
     run(session, a) {
       if (!ARRANGE_OPS.includes(a.op as (typeof ARRANGE_OPS)[number])) return { isError: true, content: [text(`arrange: op must be one of ${ARRANGE_OPS.join(', ')}`)] };
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: arrangeObject(p, a.objectId as string, a.op as (typeof ARRANGE_OPS)[number]) })).project;
+      session.project = scoped(session, (p) => ({ project: arrangeObject(p, a.objectId as string, a.op as (typeof ARRANGE_OPS)[number]) })).project;
       return edited(session, `Moved "${a.objectId as string}" ${a.op as string}.`);
     },
   },
@@ -527,6 +650,7 @@ const documentTools: ToolDef[] = [
 
 export const tools: ToolDef[] = [
   ...documentTools,
+  ...groupTools,
   {
     name: 'new_short',
     description: 'Start a new, empty animated short (resets the working project). Sets artboard size and fps.',
@@ -535,6 +659,7 @@ export const tools: ToolDef[] = [
       session.project = createProject(args as Partial<Project['meta']>);
       detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
+      delete session.editingSymbolId;
       return edited(session, 'Started a new short.');
     },
   },
@@ -552,12 +677,15 @@ export const tools: ToolDef[] = [
       'Skew: `base: { skewX, skewY }` (degrees, ±85) shears any object about its anchor; `animate: { skewX: [...] }` keys it. ' +
       '3D rotation: `base: { rotationX, rotationY }` (degrees) turns any object in depth about its anchor (orthographic; rotationY 180 = its back); `animate: { rotationY: [{ t: 0, value: 0 }, { t: 1, value: 360 }] }` flips it. ' +
       'Images: { type: "image", src: "data:image/png;base64,…", x, y, width?, height? } places a bitmap (top-left at x,y; natural size by default). Any object may carry `guide: true` (editor-only reference, never exported). ' +
+      'Groups: { type: "group", id?, name?, anchor?, base?, animate?, children: [objects in the group\'s space] } moves its children as one. ' +
+      'Symbols: top-level `symbols: [{ id, name?, button?, objects: [...] }]` are drawn once; { type: "instance", symbol: "<id>", id?, x?, y?, base?, animate? } places one (x/y = where the content\'s centre goes); a symbol may place symbols listed before it. ' +
       'Any object or frame layer may carry `blend: "multiply"` (or screen, overlay, darken, lighten, color-dodge, color-burn, hard-light, soft-light, difference, exclusion, hue, saturation, color, luminosity) — how it combines with what is beneath (set_blend_mode also takes group ids; a group blends as one).',
     inputSchema: obj({ doc: { type: 'object' } }, ['doc']),
     run(session, args) {
       session.project = compileShort(args.doc as ShortDoc);
       detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
+      delete session.editingSymbolId;
       return edited(session, `Loaded DSL.\n${validationText(session.project)}`);
     },
   },
@@ -663,7 +791,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const times = (a.keys as number[] | undefined) ?? [];
       const labels = (a.labels as string[] | undefined) ?? [];
-      const r = withScene(session.project, session.currentSceneId, (p) =>
+      const r = scoped(session, (p) =>
         addFrameLayer(p, {
           id: a.id as string | undefined,
           name: a.name as string | undefined,
@@ -684,7 +812,7 @@ export const tools: ToolDef[] = [
       'The new key holds until the next key (or the layer end — a key past the end extends the layer). Optional label and id.',
     inputSchema: obj({ layerId: str, time: num, label: str, id: str, copy_previous: bool }, ['layerId', 'time']),
     run(session, a) {
-      const r = withScene(session.project, session.currentSceneId, (p) =>
+      const r = scoped(session, (p) =>
         addFrameKey(p, a.layerId as string, { time: a.time as number, label: a.label as string | undefined, id: a.id as string | undefined, copyPrevious: a.copy_previous === true }),
       );
       session.project = r.project;
@@ -696,7 +824,7 @@ export const tools: ToolDef[] = [
     description: 'F5 on a frame layer: hold the drawing at `time` for `count` more frames (default 1); later keys and the layer end shift right.',
     inputSchema: obj({ layerId: str, time: num, count: num }, ['layerId', 'time']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: insertFrames(p, a.layerId as string, a.time as number, (a.count as number | undefined) ?? 1),
       })).project;
       return edited(session, `Inserted ${(a.count as number | undefined) ?? 1} frame(s) at ${a.time}s on "${a.layerId}".`);
@@ -708,7 +836,7 @@ export const tools: ToolDef[] = [
       'Shift+F5 on a frame layer: remove `count` frames at `time` (default 1); later keys and the end shift left. A key whose hold shrinks to nothing is dropped with its drawing. Errors when impossible.',
     inputSchema: obj({ layerId: str, time: num, count: num }, ['layerId', 'time']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: removeFrames(p, a.layerId as string, a.time as number, (a.count as number | undefined) ?? 1),
       })).project;
       return edited(session, `Removed ${(a.count as number | undefined) ?? 1} frame(s) at ${a.time}s on "${a.layerId}".`);
@@ -719,7 +847,7 @@ export const tools: ToolDef[] = [
     description: 'Shift+F6 on a frame layer: delete key `keyId` and its drawing; the previous key then holds across its frames. The only key is kept but emptied.',
     inputSchema: obj({ layerId: str, keyId: str }, ['layerId', 'keyId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: clearFrameKey(p, a.layerId as string, a.keyId as string),
       })).project;
       return edited(session, `Cleared key "${a.keyId}" on "${a.layerId}".`);
@@ -736,7 +864,7 @@ export const tools: ToolDef[] = [
       if (!Array.isArray(drawings) || !drawings.every((d) => Array.isArray(d) && d.every((x) => typeof x === 'string'))) {
         return { isError: true, content: [text('flipbook: drawings must be an array of arrays of object ids')] };
       }
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: flipbook(p, a.layerId as string, drawings as string[][], { hold: a.hold as number | undefined, start: a.start as number | undefined }),
       })).project;
       return edited(session, `Flipbook: ${drawings.length} drawing(s) on "${a.layerId}", ${(a.hold as number | undefined) ?? 1} frame(s) each.`);
@@ -758,7 +886,7 @@ export const tools: ToolDef[] = [
       if (easing !== undefined && !EASING_NAMES.includes(easing as EasingName)) {
         return { isError: true, content: [text(`shape_tween: invalid easing "${easing}" — must be one of ${EASING_NAMES.join(', ')}`)] };
       }
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: shapeTween(p, a.layerId as string, key, { easing: easing as EasingName | undefined, ...(a.hints !== undefined ? { hints: a.hints as ShapeHint[] } : {}) }),
       })).project;
       return edited(session, `Shape tween on "${a.layerId}" from key ${typeof key === 'string' ? `"${key}"` : `at ${key}s`} to the next key.`);
@@ -771,7 +899,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const key = keyArg(a);
       if (key === null) return { isError: true, content: [text('remove_shape_tween: pass keyId or time')] };
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: removeShapeTween(p, a.layerId as string, key),
       })).project;
       return edited(session, `Removed the shape tween on "${a.layerId}".`);
@@ -786,7 +914,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ id: str, name: str, parentId: str, x: num, y: num, length: num, angle: num, min: num, max: num, pinned: bool, spring: obj({ strength: num, damping: num }, ['strength']) }, ['length']),
     run(session, a) {
       let id = '';
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = addBone(p, a as unknown as Parameters<typeof addBone>[1]);
         id = r.id;
         return { project: r.project };
@@ -803,7 +931,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const strength = a.strength as number;
       const spring = strength === 0 ? null : { strength, ...(a.damping !== undefined ? { damping: a.damping as number } : {}) };
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: setBoneSpring(p, a.boneId as string, spring) })).project;
+      session.project = scoped(session, (p) => ({ project: setBoneSpring(p, a.boneId as string, spring) })).project;
       return edited(session, spring ? `Bone "${a.boneId}" springs (strength ${strength}).` : `Removed the spring from bone "${a.boneId}".`);
     },
   },
@@ -814,7 +942,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const ids = a.objectIds as unknown;
       if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) return { isError: true, content: [text('attach_to_bone: objectIds must be an array of ids')] };
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: attachToBone(p, a.boneId as string, ids as string[]) })).project;
+      session.project = scoped(session, (p) => ({ project: attachToBone(p, a.boneId as string, ids as string[]) })).project;
       return edited(session, `Attached ${ids.length} object(s) to bone "${a.boneId}".`);
     },
   },
@@ -829,7 +957,7 @@ export const tools: ToolDef[] = [
       if (easing !== undefined && !EASING_NAMES.includes(easing as EasingName)) {
         return { isError: true, content: [text(`pose_ik: invalid easing "${easing}" — must be one of ${EASING_NAMES.join(', ')}`)] };
       }
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: poseIK(p, a.boneId as string, { x: a.x as number, y: a.y as number }, { time: a.time as number, easing: easing as EasingName | undefined }),
       })).project;
       return edited(session, `Posed "${a.boneId}" toward (${a.x}, ${a.y}) at ${a.time}s.`);
@@ -845,7 +973,7 @@ export const tools: ToolDef[] = [
       if (easing !== undefined && !EASING_NAMES.includes(easing as EasingName)) {
         return { isError: true, content: [text(`set_bone_rotation: invalid easing "${easing}" — must be one of ${EASING_NAMES.join(', ')}`)] };
       }
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setBoneRotation(p, a.boneId as string, a.rotation as number, { time: a.time as number | undefined, easing: easing as EasingName | undefined }),
       })).project;
       return edited(session, `Bone "${a.boneId}" rotation ${a.rotation}°${a.time !== undefined ? ` at ${a.time}s` : ''}.`);
@@ -861,7 +989,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const ids = a.boneIds as unknown;
       if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) return { isError: true, content: [text('bind_skin: boneIds must be an array of bone ids')] };
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: bindSkin(p, a.objectId as string, ids as string[], { time: a.time as number | undefined, atRest: a.atRest as boolean | undefined }),
       })).project;
       return edited(session, `Bound "${a.objectId}" to ${ids.length} bone(s).`);
@@ -872,7 +1000,7 @@ export const tools: ToolDef[] = [
     description: 'Remove a drawing\'s skin: it stops bending with the bones and keeps its rest outline.',
     inputSchema: obj({ objectId: str }, ['objectId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: unbindSkin(p, a.objectId as string) })).project;
+      session.project = scoped(session, (p) => ({ project: unbindSkin(p, a.objectId as string) })).project;
       return edited(session, `Unbound "${a.objectId}".`);
     },
   },
@@ -889,7 +1017,7 @@ export const tools: ToolDef[] = [
       if (!Array.isArray(targetIds) || !targetIds.every((x) => typeof x === 'string')) {
         return { isError: true, content: [text('create_mask: targetIds must be an array of object ids')] };
       }
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: createMask(p, a.maskId as string, targetIds as string[], { invert: a.invert as boolean | undefined, luminance: a.luminance as boolean | undefined }),
       })).project;
       return edited(session, `"${a.maskId}" now masks ${(targetIds as string[]).join(', ')}.`);
@@ -912,7 +1040,7 @@ export const tools: ToolDef[] = [
       if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) {
         return { isError: true, content: [text('create_button: objectIds must be an array of object ids')] };
       }
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: createButton(p, ids as string[], {
           symbolId: a.symbolId as string | undefined,
           instanceId: a.instanceId as string | undefined,
@@ -1172,7 +1300,7 @@ export const tools: ToolDef[] = [
     ),
     run(session, a) {
       let n = 0;
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const project = traceImageObject(p, a.id as string, {
           colors: a.colors as number | undefined,
           minArea: a.minArea as number | undefined,
@@ -1228,7 +1356,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ ids: { type: 'array', items: str }, guide: bool }, ['ids']),
     run(session, a) {
       const on = (a.guide as boolean | undefined) ?? true;
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: setGuide(p, a.ids as string[], on) })).project;
+      session.project = scoped(session, (p) => ({ project: setGuide(p, a.ids as string[], on) })).project;
       return edited(session, `${on ? 'Marked' : 'Cleared'} ${(a.ids as string[]).length} guide object(s).`);
     },
   },
@@ -1242,7 +1370,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ x: num, y: num, color: str, time: num, keyAt: num, id: str }, ['x', 'y', 'color']),
     run(session, a) {
       let res: { kind: string; id: string } | undefined;
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = paintBucket(p, {
           x: a.x as number,
           y: a.y as number,
@@ -1267,7 +1395,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ points: { type: 'array', items: obj({ x: num, y: num }, ['x', 'y']) }, size: num, time: num }, ['points', 'size']),
     run(session, a) {
       let res: { erased: string[]; deleted: string[]; skipped: { id: string; reason: string }[] } | undefined;
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = erase(p, { points: a.points as { x: number; y: number }[], size: a.size as number, time: a.time as number | undefined });
         res = r;
         return { project: r.project };
@@ -1289,7 +1417,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ ids: { type: 'array', items: str }, mode: str }, ['ids', 'mode']),
     run(session, a) {
       const mode = a.mode as string;
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: setBlendMode(p, a.ids as string[], mode as never) })).project;
+      session.project = scoped(session, (p) => ({ project: setBlendMode(p, a.ids as string[], mode as never) })).project;
       return edited(session, `Blend mode ${mode} on ${(a.ids as string[]).join(', ')}.`);
     },
   },
@@ -1301,7 +1429,7 @@ export const tools: ToolDef[] = [
       'like rotation; set_keyframe with property skewX/skewY works too).',
     inputSchema: obj({ id: str, skewX: num, skewY: num, time: num, easing: str }, ['id']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setSkew(p, a.id as string, {
           skewX: a.skewX as number | undefined,
           skewY: a.skewY as number | undefined,
@@ -1321,7 +1449,7 @@ export const tools: ToolDef[] = [
       'with `time` it keys rotationX/rotationY there (not wrapped, so keys 0 then 360 give a full flip; set_keyframe works too).',
     inputSchema: obj({ id: str, rotationX: num, rotationY: num, time: num, easing: str }, ['id']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setRotation3D(p, a.id as string, {
           rotationX: a.rotationX as number | undefined,
           rotationY: a.rotationY as number | undefined,
@@ -1341,7 +1469,7 @@ export const tools: ToolDef[] = [
       'rotationX/rotationY are cleared and rect/ellipse/polygon/star become paths. Refuses keyed or wiggled 3D rotation.',
     inputSchema: obj({ id: str, distance: num, time: num }, ['id']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: bakePerspective(p, a.id as string, { distance: a.distance as number | undefined, time: a.time as number | undefined }),
       })).project;
       return edited(session, `Baked perspective into "${a.id}".`);
@@ -1366,7 +1494,7 @@ export const tools: ToolDef[] = [
       ['id', 'kind'],
     ),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: warpShape(p, a.id as string, {
           kind: a.kind as 'distort' | 'envelope',
           offsets: a.offsets as never,
@@ -1394,7 +1522,7 @@ export const tools: ToolDef[] = [
       ['id', 'points'],
     ),
     run(session, a) {
-      const r = withScene(session.project, session.currentSceneId, (p) =>
+      const r = scoped(session, (p) =>
         cutRegion(p, a.id as string, a.points as { x: number; y: number }[], { time: a.time as number | undefined, newId: a.newId as string | undefined }),
       );
       session.project = r.project;
@@ -1421,7 +1549,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       if (a.preset === undefined && a.profile === undefined) throw new Error('set_width_profile needs `preset` or `profile`');
       const profile = (a.preset ?? a.profile) as Parameters<typeof setWidthProfile>[2];
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setWidthProfile(p, a.id as string, profile, { time: a.time as number | undefined }),
       })).project;
       return edited(session, `Width profile on "${a.id}": ${a.preset ?? `${(a.profile as unknown[]).length} stations`}.`);
@@ -1439,7 +1567,7 @@ export const tools: ToolDef[] = [
       'removes both. Every preview and export (SVG, HTML, CSS, Lottie, PNG, GIF, video) plays modifiers. For the camera use set_camera_modifier.',
     inputSchema: obj({ id: str, property: str, wiggle: { type: ['object', 'null'] }, loop: str, clear: bool }, ['id', 'property']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setModifier(p, a.id as string, a.property as never, {
           wiggle: a.wiggle as never,
           loop: a.loop as never,
@@ -1454,7 +1582,7 @@ export const tools: ToolDef[] = [
     description: 'Change how mask `maskId` masks: `invert` (true = hide what it covers, show the rest) and/or `luminance` (true = brightness reveals instead of area). Omitted options stay as they are.',
     inputSchema: obj({ maskId: str, invert: bool, luminance: bool }, ['maskId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setMaskStyle(p, a.maskId as string, { invert: a.invert as boolean | undefined, luminance: a.luminance as boolean | undefined }),
       })).project;
       return edited(session, `Mask "${a.maskId}" updated.`);
@@ -1465,7 +1593,7 @@ export const tools: ToolDef[] = [
     description: 'Turn a mask back into an ordinary drawn object and unlink everything it masked.',
     inputSchema: obj({ maskId: str }, ['maskId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: releaseMask(p, a.maskId as string),
       })).project;
       return edited(session, `Released mask "${a.maskId}".`);
@@ -1494,7 +1622,7 @@ export const tools: ToolDef[] = [
         return { isError: true, content: [text('reveal: targetIds must be an array of object ids')] };
       }
       let maskId = '';
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = reveal(p, {
           targetIds: targetIds as string[],
           style: a.style as 'wipe' | 'iris' | undefined,
@@ -1527,7 +1655,7 @@ export const tools: ToolDef[] = [
     }, ['objectId', 'kind']),
     run(session, a) {
       let filterId = '';
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = addFilter(p, a.objectId as string, {
           kind: a.kind as 'blur',
           id: a.id as string | undefined,
@@ -1552,7 +1680,7 @@ export const tools: ToolDef[] = [
       enabled: { type: 'boolean' },
     }, ['objectId', 'filterId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setFilter(p, a.objectId as string, a.filterId as string, {
           params: a.params as Record<string, number> | undefined,
           color: a.color as string | undefined,
@@ -1567,7 +1695,7 @@ export const tools: ToolDef[] = [
     description: 'Remove a filter (and its keyframes) from an object.',
     inputSchema: obj({ objectId: str, filterId: str }, ['objectId', 'filterId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: removeFilter(p, a.objectId as string, a.filterId as string),
       })).project;
       return edited(session, `Removed filter "${a.filterId}" from "${a.objectId}".`);
@@ -1585,7 +1713,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const kfs = a.keyframes as unknown;
       if (!Array.isArray(kfs)) return { isError: true, content: [text('animate_filter: keyframes must be an array')] };
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: animateFilter(p, a.objectId as string, a.filterId as string, a.param as string, kfs as Array<{ t: number; value: number; easing?: Easing }>),
       })).project;
       return edited(session, `Animated ${a.param} of filter "${a.filterId}" on "${a.objectId}" (${(kfs as unknown[]).length} keyframes).`);
@@ -1599,7 +1727,7 @@ export const tools: ToolDef[] = [
       '\'absolute\' = user units). Rotation keyframes then swing about this point.',
     inputSchema: obj({ objectId: str, x: num, y: num, mode: { type: 'string', enum: ['fraction', 'absolute'] } }, ['objectId', 'x', 'y']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setAnchor(p, a.objectId as string, { x: a.x as number, y: a.y as number, mode: a.mode as AnchorMode | undefined }),
       })).project;
       return edited(session, `Anchor set on "${a.objectId}" (${a.x}, ${a.y}${a.mode ? `, ${a.mode}` : ''}).`);
@@ -1610,7 +1738,7 @@ export const tools: ToolDef[] = [
     description: 'Upsert a keyframe on an object track (property: x/y/scaleX/scaleY/rotation/skewX/skewY/rotationX/rotationY/opacity/width/height/…). Primitive-property keyframes (sides/starPoints/innerRatio/primitiveRotation) on an object with a shape morph track are shadowed (morph wins) and only inflate duration.',
     inputSchema: obj({ objectId: str, property: str, time: num, value: num, easing: str }, ['objectId', 'property', 'time', 'value']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setKeyframe(p, { objectId: a.objectId as string, property: a.property as AnimatableProperty, time: a.time as number, value: a.value as number, easing: a.easing as Easing | undefined }),
       })).project;
       return edited(session, `Keyframe set on "${a.objectId}" (${a.property} @ ${a.time}s = ${a.value}).`);
@@ -1621,7 +1749,7 @@ export const tools: ToolDef[] = [
     description: 'Animate an object moving to (x,y) — a macro that adds x/y keyframes over [start, start+duration].',
     inputSchema: obj({ objectId: str, x: num, y: num, start: num, duration: num, easing: str }, ['objectId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: moveTo(
           p,
           a.objectId as string,
@@ -1638,7 +1766,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ objectId: str, direction: { type: 'string', enum: ['in', 'out'] }, start: num, duration: num }, ['objectId', 'direction']),
     run(session, a) {
       const fn = a.direction === 'out' ? fadeOut : fadeIn;
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: fn(p, a.objectId as string, { start: a.start as number | undefined, duration: a.duration as number | undefined }),
       })).project;
       return edited(session, `fade ${a.direction} applied to "${a.objectId}".`);
@@ -1661,7 +1789,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ objectId: str, name: str, id: str }, ['objectId', 'name']),
     run(session, a) {
       let saved = '';
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const next = saveMotionPreset(p, a.objectId as string, a.name as string, a.id as string | undefined);
         saved = next.motionPresets!.at(-1)!.id;
         return { project: next };
@@ -1689,7 +1817,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       let added = 0;
       let skipped = 0;
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         const r = importPresetPack(p, a.pack);
         added = r.added;
         skipped = r.skipped;
@@ -1705,7 +1833,7 @@ export const tools: ToolDef[] = [
       'Values are relative to the object\'s pose at `start`: entrances end on it, exits start from it, emphasis starts and ends on it. Replaces that property\'s keys inside the preset window.',
     inputSchema: obj({ objectId: str, preset: str, start: num, duration: num }, ['objectId', 'preset']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: motionPreset(p, a.objectId as string, a.preset as string, { start: a.start as number | undefined, duration: a.duration as number | undefined }),
       })).project;
       return edited(session, `Motion preset "${a.preset}" applied to "${a.objectId}".`);
@@ -1716,7 +1844,7 @@ export const tools: ToolDef[] = [
     description: 'Set or keyframe the trim-path window on a vector object (prop: start/end/offset, value 0..1 of path length). With `time`, upserts a keyframe; without, sets the base value. Trim reveals a stroke segment (draw-on); mutually exclusive with a dash pattern.',
     inputSchema: obj({ objectId: str, prop: { type: 'string', enum: ['start', 'end', 'offset'] }, value: num, time: num, easing: str }, ['objectId', 'prop', 'value']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project:
           a.time !== undefined
             ? setTrimKeyframe(p, { objectId: a.objectId as string, prop: a.prop as TrimProperty, time: a.time as number, value: a.value as number, easing: a.easing as Easing | undefined })
@@ -1730,7 +1858,7 @@ export const tools: ToolDef[] = [
     description: 'Set the repeater on a plain leaf object: N transformed, time-staggered copies (copy k gets translate(k·dx, k·dy) rotate(k·rotate) scale(scale^k), plays k·stagger seconds late). Any provided field merges onto the existing repeat (or the {count:2,dx:0,dy:0,rotate:0,scale:1,stagger:0} defaults when absent). `count` <= 1 clears the repeat. Not valid on a group or symbol instance.',
     inputSchema: obj({ objectId: str, count: num, dx: num, dy: num, rotate: num, scale: num, stagger: num }, ['objectId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setRepeat(p, a.objectId as string, {
           ...(a.count !== undefined ? { count: a.count as number } : {}),
           ...(a.dx !== undefined ? { dx: a.dx as number } : {}),
@@ -1748,7 +1876,7 @@ export const tools: ToolDef[] = [
     description: 'Convert a path\'s stroke into filled outline geometry (in-place style/shape swap: fill <- old stroke, stroke removed). Requires a plain path with a visible stroke, no shapeTrack (morph), no compoundRings, and not a live-boolean result/operand. Drops trim/dash/color/gradient animation on the target (no longer meaningful post-outline); keeps transform tracks/motionPath/repeat.',
     inputSchema: obj({ objectId: str }, ['objectId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: outlineStrokePath(p, a.objectId as string),
       })).project;
       return edited(session, `Outlined stroke on "${a.objectId}".`);
@@ -1776,7 +1904,7 @@ export const tools: ToolDef[] = [
           content: [text(`blend: count must be an integer between 1 and 100 (got ${a.count})`)],
         };
       }
-      const r = withScene(session.project, session.currentSceneId, (p) =>
+      const r = scoped(session, (p) =>
         blendPaths(p, a.aId as string, a.bId as string, count, { easing: easing as EasingName | undefined }),
       );
       session.project = r.project;
@@ -1788,7 +1916,7 @@ export const tools: ToolDef[] = [
     description: 'Draw-on macro: reveal a stroke along its path (trim end 0→1 over [start, start+duration]).',
     inputSchema: obj({ objectId: str, start: num, duration: num, easing: str }, ['objectId']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: drawOn(p, a.objectId as string, { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: a.easing as Easing | undefined }),
       })).project;
       return edited(session, `draw_on applied to "${a.objectId}".`);
@@ -1799,7 +1927,7 @@ export const tools: ToolDef[] = [
     description: 'Set the static camera framing: x/y = the artboard point centred in frame, zoom = magnification, rotation = roll (deg). Default = full artboard.',
     inputSchema: obj({ x: num, y: num, zoom: num, rotation: num }),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setCamera(p, { x: a.x as number | undefined, y: a.y as number | undefined, zoom: a.zoom as number | undefined, rotation: a.rotation as number | undefined }),
       })).project;
       return edited(session, 'Camera framing set.');
@@ -1820,7 +1948,7 @@ export const tools: ToolDef[] = [
     run(session, a) {
       const { id, remove, ...fields } = a as Record<string, unknown>;
       const input = remove ? null : (Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as never);
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: setTextAnimation(p, id as string, input) })).project;
+      session.project = scoped(session, (p) => ({ project: setTextAnimation(p, id as string, input) })).project;
       return edited(session, remove ? `Text animation removed from "${id}".` : `Text animation on "${id}" set.`);
     },
   },
@@ -1832,7 +1960,7 @@ export const tools: ToolDef[] = [
       '"pingpong", "none"). `clear: true` removes both. Acts on the current scene\'s camera.',
     inputSchema: obj({ axis: str, wiggle: { type: ['object', 'null'] }, loop: str, clear: bool }, ['axis']),
     run(session, a) {
-      session.project = withScene(session.project, session.currentSceneId, (p) => ({
+      session.project = scoped(session, (p) => ({
         project: setCameraModifier(p, a.axis as never, { wiggle: a.wiggle as never, loop: a.loop as never, clear: a.clear as boolean | undefined }),
       })).project;
       return edited(session, `Camera ${a.axis} modifier updated.`);
@@ -1844,7 +1972,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ x: num, y: num, zoom: num, start: num, duration: num, easing: str }),
     run(session, a) {
       const t = { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: a.easing as Easing | undefined };
-      session.project = withScene(session.project, session.currentSceneId, (p) => {
+      session.project = scoped(session, (p) => {
         let proj = p;
         if (a.x !== undefined || a.y !== undefined) proj = panTo(proj, { x: a.x as number | undefined, y: a.y as number | undefined }, t);
         if (a.zoom !== undefined) proj = zoomTo(proj, a.zoom as number, t);
@@ -1970,6 +2098,7 @@ export const tools: ToolDef[] = [
       session.project = t.build();
       detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
+      delete session.editingSymbolId;
       return edited(session, `Loaded template "${t.id}" (${t.title}).`);
     },
   },
@@ -1989,6 +2118,7 @@ export const tools: ToolDef[] = [
       const r = addScene(session.project, { name: a.name as string | undefined, duration: a.duration as number | undefined, afterIndex: a.afterIndex as number | undefined });
       session.project = r.project;
       session.currentSceneId = r.sceneId;
+      delete session.editingSymbolId;
       return edited(session, `Added scene "${r.sceneId}" (now current).`);
     },
   },
@@ -2000,6 +2130,7 @@ export const tools: ToolDef[] = [
       session.project = removeScene(session.project, a.sceneId as string);
       if (!session.project.scenes || !session.project.scenes.some((s) => s.id === session.currentSceneId)) {
         session.currentSceneId = session.project.scenes?.[0]?.id;
+        delete session.editingSymbolId;
       }
       return edited(session, `Removed scene "${a.sceneId as string}".`);
     },
@@ -2050,6 +2181,7 @@ export const tools: ToolDef[] = [
       const id = a.sceneId as string;
       if (!session.project.scenes?.some((s) => s.id === id)) throw new Error(`savig/mcp: no scene with id "${id}"`);
       session.currentSceneId = id;
+      delete session.editingSymbolId;
       return edited(session, `Selected scene "${id}".`);
     },
   },

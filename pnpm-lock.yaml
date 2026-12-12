@@ -193,6 +193,9 @@ importers:
       '@savig/engine':
         specifier: workspace:*
         version: link:../engine
+      '@savig/interaction':
+        specifier: workspace:*
+        version: link:../interaction
       '@savig/runtime':
         specifier: workspace:*
         version: link:../runtime

@@ -3,9 +3,9 @@
  *  headless builders (slice 1). `decompileProject` is the best-effort inverse for the
  *  DSL-authorable subset (rect/ellipse/path), so an agent can read a project back and re-edit it.
  *
- *  v1 scope = what the slice-1 builders support: shape objects (rect/ellipse/path) with a static
- *  base transform + per-property keyframe tracks. Groups/symbols/instances/audio are out of scope
- *  until the builder slices (1b+) land.
+ *  Groups (`type: 'group'`), library symbols (`doc.symbols`) and their instances
+ *  (`type: 'instance'`) are covered since roadmap 15 slice 2; an instance's per-instance timing
+ *  (time remap, loop mode, phase) is not.
  *
  *  Cross-object BINDINGS (motionPath, textPath) are also out of DSL scope — same reasoning as
  *  groups/symbols: `compileObjectsInto`/`decompileObjects` only know about a single object's own
@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
+import type { SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -32,6 +32,9 @@ import { addImage, setGuide } from './images';
 import { setBlendMode } from './blend';
 import { setCameraModifier, setModifier } from './modifiers';
 import { setTextAnimation, type TextAnimationInput } from './textAnimator';
+import { groupObjects, placeInstance } from './groups';
+import { createSymbolAsset } from '@savig/engine';
+import { sceneContentAABB } from '@savig/interaction';
 
 export interface ShortKeyframe {
   /** Time in seconds. */
@@ -306,7 +309,35 @@ export interface ShortBone {
   children?: Array<ShortBone | ShortShape>;
 }
 
-export type ShortObject = ShortShape | ShortFrames | ShortBone;
+/** A group (roadmap 15 slice 2): `children` are written in the group's own space (artboard space
+ *  while the group is untransformed). The pivot defaults to the children's bounding-box centre;
+ *  `anchor` ({ x, y } absolute) overrides it. `base` / `animate` move the whole group. */
+export interface ShortGroup extends ShortObjectCommon {
+  type: 'group';
+  children: ShortObject[];
+}
+
+/** An instance of a `doc.symbols` entry (roadmap 15 slice 2). With `x`/`y` the symbol content's
+ *  centre lands there; otherwise `base.x`/`base.y` offset it from where the content was drawn.
+ *  The pivot is the content's centre unless `anchor` ({ x, y } absolute) says otherwise. */
+export interface ShortInstance extends ShortObjectCommon {
+  type: 'instance';
+  symbol: string;
+  x?: number;
+  y?: number;
+}
+
+/** A reusable library symbol: drawn once, placed many times with `type: 'instance'`. Editing it
+ *  changes every instance. A symbol may hold instances of symbols listed BEFORE it. */
+export interface ShortSymbol {
+  id: string;
+  name?: string;
+  /** A button symbol (Up/Over/Down/Hit states; see set_button_states). */
+  button?: boolean;
+  objects: ShortObject[];
+}
+
+export type ShortObject = ShortShape | ShortFrames | ShortBone | ShortGroup | ShortInstance;
 
 export interface ShortCamera {
   base?: Partial<CameraPose>;
@@ -347,6 +378,8 @@ export interface ShortAudio {
 
 export interface ShortDoc {
   meta?: { name?: string; width?: number; height?: number; fps?: number; loop?: boolean; duration?: number; durationMode?: DurationMode };
+  /** Library symbols (roadmap 15 slice 2), compiled before any scene so instances can use them. */
+  symbols?: ShortSymbol[];
   /** Single-scene object list. Mutually exclusive with `scenes`. */
   objects?: ShortObject[];
   /** Optional animatable camera (slice 8a): a view transform over the whole short. */
@@ -442,6 +475,18 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
       case 'image':
         ({ project, id } = addImage(project, { src: o.src, x: o.x, y: o.y, width: o.width, height: o.height, id: o.id, name: o.name }));
         break;
+      case 'group': {
+        if (!Array.isArray(o.children) || o.children.length === 0) throw new Error('compileShort: a group needs a non-empty children array');
+        const before = new Set(project.objects.map((x) => x.id));
+        project = compileObjectsInto(project, o.children);
+        const members = project.objects.filter((x) => !before.has(x.id) && !x.parentId).map((x) => x.id);
+        ({ project, id } = groupObjects(project, members, { id: o.id, name: o.name }));
+        break;
+      }
+      case 'instance':
+        if (typeof o.symbol !== 'string') throw new Error('compileShort: an instance needs a symbol id');
+        ({ project, id } = placeInstance(project, o.symbol, { id: o.id, name: o.name, x: o.x, y: o.y }));
+        break;
       case 'text':
         ({ project, id } = addText(project, { content: o.content, x: o.x, y: o.y, fontSize: o.fontSize, fontFamily: o.fontFamily, textAnchor: o.textAnchor, fill: o.style?.fill, stroke: o.style?.stroke, strokeWidth: o.style?.strokeWidth, id: o.id, name: o.name }));
         if (o.textAnimation) project = setTextAnimation(project, id, o.textAnimation);
@@ -458,7 +503,7 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
         }
       }
     }
-    if (o.trim && o.type === 'image') throw new Error('compileShort: trim applies to vector shapes, not images');
+    if (o.trim && (o.type === 'image' || o.type === 'group' || o.type === 'instance')) throw new Error(`compileShort: trim applies to vector shapes, not ${o.type}s`);
     if (o.trim) {
       const { animate: trimAnimate, ...base } = o.trim;
       if (Object.keys(base).length > 0) project = setTrim(project, id, base);
@@ -489,6 +534,8 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
 function skinRequests(objects: ShortObject[], out: Array<{ id: string; bones: string[] }> = []): Array<{ id: string; bones: string[] }> {
   for (const o of objects) {
     if (o.type === 'bone') skinRequests((o.children ?? []) as ShortObject[], out);
+    else if (o.type === 'group') skinRequests(o.children ?? [], out);
+    else if (o.type === 'instance') continue;
     else if (o.type === 'frames') for (const k of o.keys) skinRequests(k.objects, out);
     else if (o.skin !== undefined) {
       if (!Array.isArray(o.skin) || !o.skin.every((b) => typeof b === 'string')) throw new Error('compileShort: skin must be an array of bone ids');
@@ -566,6 +613,27 @@ function compileInteractionsInto(project: Project, interactions: ShortInteractio
   return project;
 }
 
+/** Add each `doc.symbols` entry to the library, in order (a symbol may use earlier ones). */
+function compileSymbolsInto(project: Project, symbols: ShortSymbol[]): Project {
+  for (const sym of symbols) {
+    if (!sym || typeof sym.id !== 'string' || !sym.id) throw new Error('compileShort: each symbol needs an id');
+    if (!Array.isArray(sym.objects)) throw new Error(`compileShort: symbol "${sym.id}" needs an objects array`);
+    if (project.assets.some((a) => a.id === sym.id)) throw new Error(`compileShort: symbol id "${sym.id}" is taken`);
+    let view: Project = { ...project, objects: [], camera: undefined, scenes: undefined };
+    view = compileSceneObjects(view, sym.objects);
+    const box = sceneContentAABB(view.objects, view.assets, 0);
+    const asset = createSymbolAsset({
+      id: sym.id,
+      name: sym.name ?? sym.id,
+      objects: view.objects,
+      width: box ? box.maxX - box.minX : 0,
+      height: box ? box.maxY - box.minY : 0,
+    });
+    project = { ...project, assets: [...view.assets, sym.button ? { ...asset, button: true } : asset] };
+  }
+  return project;
+}
+
 /** Compile a declarative short into a `Project`. Fails loud on malformed input (a programmatic
  *  caller — and an agent — want a clear error, not a half-built project). */
 export function compileShort(doc: ShortDoc): Project {
@@ -573,8 +641,9 @@ export function compileShort(doc: ShortDoc): Project {
   if (doc.scenes && doc.objects && doc.objects.length) {
     throw new Error('compileShort: doc.objects and doc.scenes are mutually exclusive');
   }
+  if (doc.symbols !== undefined && !Array.isArray(doc.symbols)) throw new Error('compileShort: doc.symbols must be an array');
   if (doc.scenes) {
-    let project = createProject(doc.meta ?? {});
+    let project = compileSymbolsInto(createProject(doc.meta ?? {}), doc.symbols ?? []);
     const scenes: Scene[] = [];
     for (const sc of doc.scenes) {
       if (!Array.isArray(sc.objects)) throw new Error('compileShort: each scene needs an objects array');
@@ -598,7 +667,7 @@ export function compileShort(doc: ShortDoc): Project {
     return bakeProjectSprings(project);
   }
   if (!Array.isArray(doc.objects)) throw new Error('compileShort: doc.objects must be an array');
-  let project = compileSceneObjects(createProject(doc.meta ?? {}), doc.objects);
+  let project = compileSceneObjects(compileSymbolsInto(createProject(doc.meta ?? {}), doc.symbols ?? []), doc.objects);
   if (doc.camera) project = compileCameraInto(project, doc.camera);
   if (doc.audio) project = compileAudioInto(project, doc.audio);
   if (doc.interactions) project = compileInteractionsInto(project, doc.interactions);
@@ -692,6 +761,98 @@ function decompileBone(project: Project, all: SceneObject[], b: SceneObject & { 
   };
 }
 
+/** True when `o` sits (at any depth) inside a plain group (not a frame layer or bone). */
+function insideGroup(o: SceneObject, byId: Map<string, SceneObject>): boolean {
+  const seen = new Set<string>();
+  for (let p = o.parentId ? byId.get(o.parentId) : undefined; p && !seen.has(p.id); p = p.parentId ? byId.get(p.parentId) : undefined) {
+    seen.add(p.id);
+    if (p.isGroup && !p.frames && !isBone(p)) return true;
+  }
+  return false;
+}
+
+function animateOf(o: SceneObject): ShortAnimate {
+  const animate: ShortAnimate = {};
+  for (const [prop, track] of Object.entries(o.tracks)) {
+    if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+  }
+  return animate;
+}
+
+/** Every non-default base field, position included. */
+function fullBaseOf(o: SceneObject): Partial<Transform2D> {
+  const base: Partial<Transform2D> = {};
+  for (const k of Object.keys(DEFAULT_BASE) as (keyof Transform2D)[]) if (o.base[k] !== DEFAULT_BASE[k]) base[k] = o.base[k];
+  return Object.assign(base, skewBase(o.base));
+}
+
+/** Inverse of the `group` compile case: the group's own pivot, pose and children (in its space). */
+function decompileGroup(project: Project, all: SceneObject[], g: SceneObject): ShortGroup {
+  const children = decompileObjects({ ...project, objects: all.filter((o) => o.parentId === g.id) }, all, true);
+  const base = fullBaseOf(g);
+  const animate = animateOf(g);
+  return {
+    type: 'group',
+    id: g.id,
+    name: g.name,
+    anchor: { x: g.anchorX, y: g.anchorY },
+    ...(Object.keys(base).length ? { base } : {}),
+    ...(Object.keys(animate).length ? { animate } : {}),
+    ...(g.behaviors?.length ? { behaviors: decompileBehaviors(g.behaviors) } : {}),
+    ...maskFieldsOf(g),
+    ...filterFieldsOf(g),
+    children,
+  };
+}
+
+/** Inverse of the `instance` compile case. The pivot is written only when it isn't the content's
+ *  centre (where `placeInstance` puts it). */
+function decompileInstance(project: Project, o: SceneObject, symbol: SymbolAsset): ShortInstance {
+  const box = sceneContentAABB(symbol.objects, project.assets, 0);
+  const cx = box ? (box.minX + box.maxX) / 2 : 0;
+  const cy = box ? (box.minY + box.maxY) / 2 : 0;
+  const base = fullBaseOf(o);
+  const animate = animateOf(o);
+  return {
+    type: 'instance',
+    symbol: symbol.id,
+    id: o.id,
+    name: o.name,
+    ...(o.anchorX !== cx || o.anchorY !== cy ? { anchor: { x: o.anchorX, y: o.anchorY } } : {}),
+    ...(Object.keys(base).length ? { base } : {}),
+    ...(Object.keys(animate).length ? { animate } : {}),
+    ...(o.behaviors?.length ? { behaviors: decompileBehaviors(o.behaviors) } : {}),
+    ...maskFieldsOf(o),
+    ...filterFieldsOf(o),
+  };
+}
+
+/** Library symbols in dependency order (a symbol after every symbol it places). */
+function decompileSymbols(project: Project): ShortSymbol[] | undefined {
+  const syms = project.assets.filter((a): a is SymbolAsset => a.kind === 'symbol');
+  if (!syms.length) return undefined;
+  const byId = new Map(syms.map((s) => [s.id, s] as const));
+  const ordered: SymbolAsset[] = [];
+  const state = new Map<string, 'visiting' | 'done'>();
+  const visit = (s: SymbolAsset): void => {
+    if (state.get(s.id)) return; // done, or a cycle (left for validate to report)
+    state.set(s.id, 'visiting');
+    for (const o of s.objects) {
+      const dep = byId.get(o.assetId);
+      if (dep) visit(dep);
+    }
+    state.set(s.id, 'done');
+    ordered.push(s);
+  };
+  syms.forEach(visit);
+  return ordered.map((s) => ({
+    id: s.id,
+    name: s.name,
+    ...(s.button ? { button: true } : {}),
+    objects: decompileObjects({ ...project, objects: s.objects, camera: undefined, scenes: undefined }),
+  }));
+}
+
 /** Inverse of `compileFramesInto`: one key entry per key (id always, label when set), each with
  *  the key's direct drawable children decompiled in layer space. */
 function decompileFrames(project: Project, layer: SceneObject): ShortFrames {
@@ -735,7 +896,7 @@ function decompileObjects(project: Project, all: SceneObject[] = project.objects
   const byId = new Map(project.objects.map((o) => [o.id, o] as const));
   const allById = new Map(all.map((o) => [o.id, o] as const));
   for (const o of [...project.objects].sort((a, b) => a.zOrder - b.zOrder)) {
-    if (!nested && insideBone(o, allById)) continue;
+    if (!nested && (insideBone(o, allById) || insideGroup(o, allById))) continue;
     if (isBone(o)) {
       if (!inFrameLayer(o, allById)) objects.push(decompileBone(project, all, o));
       continue;
@@ -744,8 +905,16 @@ function decompileObjects(project: Project, all: SceneObject[] = project.objects
       if (!inFrameLayer(o, byId)) objects.push(decompileFrames(project, o));
       continue;
     }
-    if (o.isGroup || inFrameLayer(o, byId)) continue;
+    if (o.isGroup) {
+      if (!inFrameLayer(o, byId)) objects.push(decompileGroup(project, all, o));
+      continue;
+    }
+    if (inFrameLayer(o, byId)) continue;
     const asset = project.assets.find((a) => a.id === o.assetId);
+    if (asset?.kind === 'symbol') {
+      objects.push(decompileInstance(project, o, asset));
+      continue;
+    }
     if (!asset || (asset.kind !== 'vector' && asset.kind !== 'text' && asset.kind !== 'image')) continue; // DSL-representable: vector shapes, text, images
 
     const animate: ShortAnimate = {};
@@ -947,13 +1116,14 @@ function decompileInteractions(project: Project): ShortInteractions | undefined 
 }
 
 /** Best-effort inverse: a `ShortDoc` that recompiles to an equivalent project. Covers the
- *  DSL-authorable subset (vector rect/ellipse/path) plus audio/interactions; groups/symbols/svg
- *  objects are skipped. `compileShort(decompileProject(p))` round-trips for projects built from
+ *  DSL-authorable subset (shapes, text, images, frame layers, bones, groups, symbols and their
+ *  instances) plus audio/interactions; svg objects are skipped. `compileShort(decompileProject(p))` round-trips for projects built from
  *  the DSL. */
 export function decompileProject(project: Project): ShortDoc {
   const meta = { name: project.meta.name, width: project.meta.width, height: project.meta.height, fps: project.meta.fps, loop: project.meta.loop, duration: project.meta.duration, durationMode: project.meta.durationMode };
   const audio = decompileAudio(project);
   const interactions = decompileInteractions(project);
+  const symbols = decompileSymbols(project);
   if (project.scenes) {
     const scenes: ShortScene[] = project.scenes.map((s) => ({
       ...(s.name ? { name: s.name } : {}),
@@ -962,9 +1132,9 @@ export function decompileProject(project: Project): ShortDoc {
       ...(s.camera ? { camera: decompileCamera(s.camera) } : {}),
       ...(s.transitionIn && s.transitionIn.kind !== 'cut' ? { transitionIn: s.transitionIn } : {}),
     }));
-    return { meta, scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}) };
+    return { meta, ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}) };
   }
-  const doc: ShortDoc = { meta, objects: decompileObjects(project) };
+  const doc: ShortDoc = { meta, ...(symbols ? { symbols } : {}), objects: decompileObjects(project) };
   if (project.camera) doc.camera = decompileCamera(project.camera);
   if (audio) doc.audio = audio;
   if (interactions) doc.interactions = interactions;
