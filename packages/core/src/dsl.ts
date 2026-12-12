@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
+import type { RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -41,6 +41,9 @@ export interface ShortKeyframe {
   t: number;
   value: number;
   easing?: Easing;
+  /** Rotation tracks only: 'raw' turns the literal way (0 -> 270 goes clockwise, 270°), instead of
+   *  the default shortest way (-90°). Joints of a rig want 'raw'. */
+  rotationMode?: RotationMode;
 }
 
 /** Per-property animation tracks (`x`, `y`, `scaleX`, `scaleY`, `rotation`, `opacity`, geometry…). */
@@ -238,7 +241,7 @@ function filterFieldsOf(o: SceneObject): { filters?: ShortFilter[] } {
       const animate: Record<string, ShortKeyframe[]> = {};
       for (const name of Object.keys(specs)) {
         const track = o.filterTracks?.[filterTrackKey(f.id, name)];
-        if (track?.length) animate[name] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+        if (track?.length) animate[name] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}), ...(k.rotationMode === 'raw' ? { rotationMode: 'raw' as const } : {}) }));
       }
       if (Object.keys(animate).length) out.animate = animate;
       return out as ShortFilter;
@@ -445,7 +448,7 @@ function compileBoneInto(project: Project, b: ShortBone, parentId?: string): Pro
   for (const { id, b: bone } of poses) {
     if (bone.base) project = setBaseTransform(project, id, bone.base);
     for (const [prop, kfs] of Object.entries(bone.animate ?? {}) as [AnimatableProperty, ShortKeyframe[] | undefined][]) {
-      for (const kf of kfs ?? []) project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing });
+      for (const kf of kfs ?? []) project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing, rotationMode: kf.rotationMode });
     }
   }
   return project;
@@ -499,7 +502,7 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
     if (o.animate) {
       for (const [prop, kfs] of Object.entries(o.animate) as [AnimatableProperty, ShortKeyframe[] | undefined][]) {
         for (const kf of kfs ?? []) {
-          project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing });
+          project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing, rotationMode: kf.rotationMode });
         }
       }
     }
@@ -674,6 +677,24 @@ export function compileShort(doc: ShortDoc): Project {
   return bakeProjectSprings(project);
 }
 
+/** Compile ShortDoc objects INTO an existing project's object list (roadmap 15 slice 6: drop a
+ *  built character or any DSL snippet into a document that is already open). Instances may use
+ *  the project's library symbols. Ids already in use are refused before anything is added. */
+export function addShortObjects(project: Project, objects: ShortObject[]): Project {
+  if (!Array.isArray(objects)) throw new Error('addShortObjects: objects must be an array');
+  const taken = new Set(project.objects.map((o) => o.id));
+  const walk = (list: ShortObject[]) => {
+    for (const o of list) {
+      if (o.id !== undefined && taken.has(o.id)) throw new Error(`addShortObjects: id "${o.id}" is already in use`);
+      if (o.id !== undefined) taken.add(o.id);
+      if (o.type === 'group') walk(o.children ?? []);
+      else if (o.type === 'bone') walk((o.children ?? []) as ShortObject[]);
+    }
+  };
+  walk(objects);
+  return bakeProjectSprings(compileSceneObjects(project, objects));
+}
+
 const DEFAULT_BASE: Transform2D = { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1 };
 
 /** A base's non-zero skew and 3D rotation (optional fields, absent = 0), for decompile. */
@@ -739,7 +760,7 @@ function insideBone(o: SceneObject, byId: Map<string, SceneObject>): boolean {
 function decompileBone(project: Project, all: SceneObject[], b: SceneObject & { bone: NonNullable<SceneObject['bone']> }): ShortBone {
   const animate: ShortAnimate = {};
   for (const [prop, track] of Object.entries(b.tracks)) {
-    if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+    if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}), ...(k.rotationMode === 'raw' ? { rotationMode: 'raw' as const } : {}) }));
   }
   const base: Partial<Transform2D> = {};
   for (const k of Object.keys(DEFAULT_BASE) as (keyof Transform2D)[]) if (b.base[k] !== DEFAULT_BASE[k]) base[k] = b.base[k];
@@ -776,7 +797,7 @@ function insideGroup(o: SceneObject, byId: Map<string, SceneObject>): boolean {
 function animateOf(o: SceneObject): ShortAnimate {
   const animate: ShortAnimate = {};
   for (const [prop, track] of Object.entries(o.tracks)) {
-    if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+    if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}), ...(k.rotationMode === 'raw' ? { rotationMode: 'raw' as const } : {}) }));
   }
   return animate;
 }
@@ -921,7 +942,7 @@ function decompileObjects(project: Project, all: SceneObject[] = project.objects
 
     const animate: ShortAnimate = {};
     for (const [prop, track] of Object.entries(o.tracks)) {
-      if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+      if (track && track.length) animate[prop as AnimatableProperty] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}), ...(k.rotationMode === 'raw' ? { rotationMode: 'raw' as const } : {}) }));
     }
     // Non-default, non-positional base fields (x/y live in the shape's top-level coords).
     const base: Partial<Transform2D> = {};
@@ -939,7 +960,7 @@ function decompileObjects(project: Project, all: SceneObject[] = project.objects
       for (const prop of ['start', 'end', 'offset'] as const) {
         const track = o.trim[TRIM_TRACK_KEYS[prop]];
         if (track && track.length) {
-          trimAnimate[prop] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+          trimAnimate[prop] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}), ...(k.rotationMode === 'raw' ? { rotationMode: 'raw' as const } : {}) }));
         }
       }
       trim = {
@@ -1052,7 +1073,7 @@ function decompileCamera(camera: Camera): ShortCamera {
   const animate: NonNullable<ShortCamera['animate']> = {};
   for (const axis of ['x', 'y', 'zoom', 'rotation'] as CameraAxis[]) {
     const track = camera.tracks[axis];
-    if (track && track.length) animate[axis] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}) }));
+    if (track && track.length) animate[axis] = track.map((k) => ({ t: k.time, value: k.value, ...(k.easing !== 'linear' ? { easing: k.easing } : {}), ...(k.rotationMode === 'raw' ? { rotationMode: 'raw' as const } : {}) }));
   }
   return {
     base: { ...camera.base },

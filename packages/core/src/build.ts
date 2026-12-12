@@ -36,6 +36,7 @@ import type {
   PathData,
   Project,
   RepeatSpec,
+  RotationMode,
   SceneObject,
   Transform2D,
   TrimPath,
@@ -241,7 +242,7 @@ export function addText(
 /** Upsert a keyframe on a transform/geometry track (x/y/scaleX/scaleY/rotation/opacity/width/…). */
 export function setKeyframe(
   project: Project,
-  spec: { objectId: string; property: AnimatableProperty; time: number; value: number; easing?: Easing },
+  spec: { objectId: string; property: AnimatableProperty; time: number; value: number; easing?: Easing; rotationMode?: RotationMode },
 ): Project {
   if (!ALL_ANIMATABLE_PROPERTIES.includes(spec.property)) {
     throw new Error(
@@ -251,7 +252,11 @@ export function setKeyframe(
   const obj = requireObject(project, spec.objectId);
   const track = upsertKeyframe(
     obj.tracks[spec.property] ?? [],
-    createKeyframe(spec.time, spec.value, spec.easing ? { easing: spec.easing } : {}),
+    createKeyframe(spec.time, spec.value, {
+      ...(spec.easing ? { easing: spec.easing } : {}),
+      // 'raw' turns the literal way (e.g. 0 -> 270 goes clockwise); only meaningful for rotation.
+      ...(spec.rotationMode && spec.property === 'rotation' ? { rotationMode: spec.rotationMode } : {}),
+    }),
   );
   return replaceObject(project, { ...obj, tracks: { ...obj.tracks, [spec.property]: track } });
 }

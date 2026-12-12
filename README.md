@@ -100,8 +100,12 @@ behaviors, lip sync, `render_frame`, `render_gif`, `render_contact_sheet`, `expo
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), builds groups and
-reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL), and
-keeps a named undo history (`undo`, `redo`, `history`).
+reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL), ,
+keeps a named undo history (`undo`, `redo`, `history`), and adds DSL snippets to an open
+document (`add_objects`). `add_character` builds a rigged character (parts on joints with pivots,
+plus swap slots for mouths and eyes) and performs it with keys or canned walk, blink, bounce-in
+and say-this-line performances; `two_link_ik` poses a limb at a point. The same library is
+`buildCharacter` in `@savig/core`.
 
 JSON Schemas for the DSL and the project file live in `packages/core/src/schema/`
 (`shortdoc.schema.json`, `project.schema.json`). `checkShortDoc` / `checkProjectJson` (`@savig/core/schema`) turn a

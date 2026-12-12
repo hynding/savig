@@ -772,6 +772,10 @@
         },
         "easing": {
           "$ref": "#/definitions/Easing"
+        },
+        "rotationMode": {
+          "$ref": "#/definitions/RotationMode",
+          "description": "Rotation tracks only: 'raw' turns the literal way (0 -> 270 goes clockwise, 270°), instead of the default shortest way (-90°). Joints of a rig want 'raw'."
         }
       },
       "required": [
@@ -827,6 +831,13 @@
         "p4"
       ],
       "additionalProperties": false
+    },
+    "RotationMode": {
+      "type": "string",
+      "enum": [
+        "shortest",
+        "raw"
+      ]
     },
     "ShortTrim": {
       "type": "object",
