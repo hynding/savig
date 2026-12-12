@@ -92,6 +92,7 @@ import { createMaskSlice } from './slices/maskSlice';
 import { createButtonSlice } from './slices/buttonSlice';
 import { createKeySelectionSlice } from './slices/keySelectionSlice';
 import { createGuidesSlice } from './slices/guidesSlice';
+import { createNotesSlice } from './slices/notesSlice';
 import { createLibraryFolderSlice } from './slices/libraryFolderSlice';
 import { createSwatchSlice } from './slices/swatchSlice';
 import { createSpraySlice } from './slices/spraySlice';
@@ -2773,6 +2774,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createButtonSlice(set, get),
   ...createKeySelectionSlice(set, get),
   ...createGuidesSlice(set, get),
+  ...createNotesSlice(set, get),
   ...createLibraryFolderSlice(set, get),
   ...createSwatchSlice(set, get),
   ...createSpraySlice(set, get),

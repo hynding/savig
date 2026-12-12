@@ -6,6 +6,7 @@
 // `inspectorIntents` are thin wrappers around store actions — no logic beyond dispatch.
 import {
   WIDTH_PRESETS,
+  sceneMarkers,
   buttonStatesOf,
   WIDTH_PRESET_IDS,
   frameKeySpans,
@@ -73,6 +74,7 @@ import { isSymbolInstance } from '@savig/interaction';
 import type { AlignEdge, DistributeAxis } from '@savig/interaction';
 import {
   selectSelectedObject,
+  selectActiveSceneId,
   selectEditablePath,
   selectEditedShapeKeyframe,
   selectActiveObjects,
@@ -129,6 +131,22 @@ export interface InspectorEmptyVM {
   behaviorTargets: InspectorSceneOptionVM[];
   /** Camera panel (spec 2026-11-18-camera-tool); null inside a symbol (no camera there). */
   camera: InspectorCameraVM | null;
+  /** Notes, tags and markers (roadmap 15 slice 7). */
+  notes: InspectorDocNotesVM;
+}
+
+/** Notes and tags of one thing (object, scene or document); tags shown comma-separated. */
+export interface InspectorNotesVM {
+  notes: string;
+  tags: string[];
+}
+
+/** The empty-selection notes panel: the document's notes, the active scene's (multi-scene only)
+ *  and the active timeline's markers (null inside a symbol, where there are none). */
+export interface InspectorDocNotesVM {
+  document: InspectorNotesVM;
+  scene: (InspectorNotesVM & { id: string; name: string }) | null;
+  markers: Array<{ id: string; time: number; label: string }> | null;
 }
 
 /** The active view's camera at the playhead (spec 2026-11-18-camera-tool). */
@@ -204,6 +222,7 @@ export const BLEND_MODE_OPTIONS: readonly InspectorBlendOptionVM[] = [
 
 export interface InspectorGroupVM {
   kind: 'group';
+  id: string;
   name: string;
   /** The group's blend mode ('normal' when absent): the subtree composites, then blends. */
   blendMode: 'normal' | BlendMode;
@@ -218,6 +237,8 @@ export interface InspectorGroupVM {
   bone: InspectorBoneVM | null;
   /** Button symbols: the states this group shows in, when editing inside a button; else null. */
   buttonStates: ButtonState[] | null;
+  /** Notes and tags (roadmap 15 slice 7). */
+  notes: InspectorNotesVM;
 }
 
 /** Bone section: rest geometry, limits, pin and the pose at the playhead. */
@@ -704,6 +725,22 @@ function buttonStatesVM(s: EditorState, obj: SceneObject, objects: SceneObject[]
   return [...buttonStatesOf(obj, new Map(objects.map((o) => [o.id, o] as const)))];
 }
 
+/** Notes and tags as the panel shows them (roadmap 15 slice 7). */
+export function notesOf(o: { notes?: string; tags?: string[] }): InspectorNotesVM {
+  return { notes: o.notes ?? '', tags: o.tags ?? [] };
+}
+
+function docNotesVM(s: EditorState, scope: 'root' | 'symbol'): InspectorDocNotesVM {
+  const project = s.history.present;
+  const sceneId = selectActiveSceneId(s);
+  const scene = project.scenes?.find((sc) => sc.id === sceneId);
+  return {
+    document: notesOf(project),
+    scene: scene && scope === 'root' ? { id: scene.id, name: scene.name, ...notesOf(scene) } : null,
+    markers: scope === 'root' ? sceneMarkers(project, sceneId).map((m) => ({ ...m })) : null,
+  };
+}
+
 export function inspectorViewModel(s: EditorState): InspectorVM {
   const selectedIds = s.selectedObjectIds;
   const objects = selectActiveObjects(s);
@@ -757,6 +794,7 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
       scenes: scenesVM,
       behaviorTargets,
       camera: cameraVM(s),
+      notes: docNotesVM(s, scope),
     };
   }
 
@@ -764,7 +802,7 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
   // below, which would throw on a group). Slice 45b.
   if (obj.isGroup) {
     const t = snapToFrame(time, fps);
-    return { kind: 'group', name: obj.name, blendMode: obj.blendMode ?? 'normal', guide: obj.guide === true, mask: maskVM(obj, objects), filters: filtersVM(obj, t), modifiers: modifiersVM(obj, undefined), shapeTween: shapeTweenVM(obj, t), bone: boneVM(obj, t), buttonStates: buttonStatesVM(s, obj, objects) };
+    return { kind: 'group', id: obj.id, name: obj.name, blendMode: obj.blendMode ?? 'normal', guide: obj.guide === true, mask: maskVM(obj, objects), filters: filtersVM(obj, t), modifiers: modifiersVM(obj, undefined), shapeTween: shapeTweenVM(obj, t), bone: boneVM(obj, t), buttonStates: buttonStatesVM(s, obj, objects), notes: notesOf(obj) };
   }
 
   const lockById = buildLockIndex(objects);
@@ -1207,6 +1245,12 @@ export function inspectorIntents(store: InspectorStore) {
     createSymbol: () => s().createSymbol(),
     createButton: () => s().createSymbol({ button: true }),
     toggleGuide: () => s().toggleGuide(),
+    setObjectNotes: (patch: { notes?: string | null; tags?: string[] | null }) => s().setObjectNotes(patch),
+    setDocumentNotes: (patch: { notes?: string | null; tags?: string[] | null }) => s().setDocumentNotes(patch),
+    setSceneNotes: (sceneId: string, patch: { notes?: string | null; tags?: string[] | null }) => s().setSceneNotes(sceneId, patch),
+    addMarker: () => s().addMarker(),
+    updateMarker: (id: string, patch: { time?: number; label?: string }) => s().updateMarker(id, patch),
+    removeMarker: (id: string) => s().removeMarker(id),
     setBlendMode: (mode: 'normal' | BlendMode) => s().setBlendMode(mode === 'normal' ? null : mode),
     createMask: () => s().createMask(),
     releaseMask: () => s().releaseMask(),

@@ -206,3 +206,32 @@ offset; the engine now exports `parsePathD`).
 already in use are refused first). MCP gains `add_objects` (any DSL objects into the current scene
 or symbol, schema-checked), `add_character` (rig, keys and canned `performances`: walk, blink,
 bounceIn, say) and `two_link_ik` (read-only).
+
+## Slice 7 design
+
+**Model.** `SceneObject`, `Scene` and `Project` gain optional `notes` (free text, up to 10,000
+characters) and `tags` (up to 32 short labels, trimmed, no case-insensitive repeats). `Scene` and a
+single-scene `Project` gain `markers`: named moments `{ id, time, label }` on that timeline, kept
+sorted. Promoting to multi-scene moves the project's markers into scene 0; demoting moves them back
+and folds the last scene's notes and tags into the document's. Absent fields keep parity, and the
+pure helpers live in `engine/src/notes.ts` (`withNotes`, `normalize*`, `sceneMarkers`,
+`withSceneMarkers`, `stripAuthoringNotes`).
+
+**Not exported.** This is authoring metadata, and notes can be private, so the HTML bundle embeds
+the project through `stripAuthoringNotes`; the other exporters never read these fields. The
+`.savig` file keeps them. `sanitizeNotes` drops malformed values on load. No version bump: older
+builds ignore the fields.
+
+**Editor.** The Inspector shows Notes (a textarea) and Tags (comma separated) for a shape or group,
+and with nothing selected, the document's notes, the active scene's (multi-scene) and its markers
+(label, time, remove, "Add marker" at the playhead). Markers draw as flags on the Timeline ruler;
+clicking one moves the playhead there. "Add marker at playhead" is also a command. Each edit is one
+named undo step. Markers are not available inside a symbol.
+
+**Agents.** Core `notes.ts`: `setObjectNotes`, `setDocumentNotes`, `setSceneNotes`, `addMarker`,
+`updateMarker`, `removeMarker` (by id or exact label), `listMarkers`, `markerTime`.
+`findObjects` takes `tag` and `text` (name, id, notes or tags) and returns tags and notes. `describe`
+prints document, scene and object notes, tags and markers; `validate` warns `marker-out-of-range`.
+The DSL accepts `notes` / `tags` on every object, scene and the doc, and `markers: [{ t, label, id? }]`
+on a scene or a single-scene doc, and decompiles them. MCP: `set_notes`, `add_marker`,
+`update_marker`, `remove_marker`; `find_objects` gains `tag` and `text`.

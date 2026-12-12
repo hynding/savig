@@ -2,7 +2,7 @@
  *  find by name, rename, show/hide/lock, move/scale/rotate the static base, restyle, duplicate,
  *  and restack. The builders in `build.ts` mostly ADD things; these let an agent change what is
  *  already in a document it opened. All pure; unknown ids throw so the agent hears about typos. */
-import { duplicateObject, newId, reorderObjects, type ReorderOp } from '@savig/engine';
+import { duplicateObject, hasTag, newId, reorderObjects, type ReorderOp } from '@savig/engine';
 import type { Asset, Project, SceneObject, TextAsset, VectorAsset, VectorStyle } from '@savig/engine';
 
 export interface ObjectRow {
@@ -14,6 +14,9 @@ export interface ObjectRow {
   parentId?: string;
   hidden?: boolean;
   locked?: boolean;
+  /** Roadmap 15 slice 7. */
+  tags?: string[];
+  notes?: string;
 }
 
 export interface FindQuery {
@@ -23,6 +26,10 @@ export interface FindQuery {
   kind?: string;
   /** Only the direct children of this group / frame layer / bone. */
   parentId?: string;
+  /** Only objects carrying this tag (case-insensitive, whole tag). */
+  tag?: string;
+  /** Case-insensitive substring of the name, id, notes or any tag. */
+  text?: string;
 }
 
 function kindOf(project: Project, o: SceneObject): string {
@@ -40,15 +47,23 @@ function requireObject(project: Project, id: string): SceneObject {
 /** Every object (in the given project view: root or one scene), front-most last, filtered by `query`. */
 export function findObjects(project: Project, query: FindQuery = {}): ObjectRow[] {
   const needle = query.name?.toLowerCase();
+  const text = query.text?.trim().toLowerCase();
+  const inText = (o: SceneObject) =>
+    !text ||
+    [o.name, o.id, o.notes ?? '', ...(o.tags ?? [])].some((v) => v.toLowerCase().includes(text));
   return [...project.objects]
     .sort((a, b) => a.zOrder - b.zOrder)
     .filter((o) => !needle || o.name.toLowerCase().includes(needle) || o.id.toLowerCase().includes(needle))
     .filter((o) => query.parentId === undefined || o.parentId === query.parentId)
+    .filter((o) => query.tag === undefined || hasTag(o.tags, query.tag))
+    .filter(inText)
     .map((o) => {
       const row: ObjectRow = { id: o.id, name: o.name, kind: kindOf(project, o), zOrder: o.zOrder };
       if (o.parentId) row.parentId = o.parentId;
       if (o.hidden) row.hidden = true;
       if (o.locked) row.locked = true;
+      if (o.tags?.length) row.tags = o.tags;
+      if (o.notes) row.notes = o.notes;
       return row;
     })
     .filter((r) => query.kind === undefined || r.kind === query.kind);

@@ -132,3 +132,4 @@
 .keyBand { position: absolute; top: 3px; bottom: 3px; min-width: 2px; background: color-mix(in srgb, var(--color-accent) 18%, transparent); border-radius: 2px; pointer-events: none; }
 /* Sits just past the last selected key so it never hides under that diamond. */
 .keyBandHandle { position: absolute; right: -15px; top: 0; bottom: 0; width: 7px; cursor: ew-resize; pointer-events: auto; border-right: 2px solid var(--color-accent); z-index: 1; }
+.marker { position: absolute; top: 0; bottom: 0; max-width: 120px; padding: 0 3px; border-left: 2px solid var(--color-accent, #f5a524); font-size: 9px; line-height: 18px; color: var(--color-text); background: color-mix(in srgb, var(--color-panel-2) 80%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; z-index: 1; }

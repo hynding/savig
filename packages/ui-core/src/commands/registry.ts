@@ -1,5 +1,6 @@
 import type { EditorState } from '@savig/editor-state';
 import { BUILTIN_MOTION_PRESETS } from '@savig/engine';
+import { selectActiveAssetId } from '@savig/editor-state';
 import type { Command, KeyEvent } from './types';
 import { chordMatches } from './chord';
 import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap } from './predicates';
@@ -173,6 +174,7 @@ export const COMMANDS: Command[] = [
   // --- Animation ---
   { id: 'anim.playPause', title: 'Play / pause', category: 'Animation', chord: { key: ' ', anyMod: true }, preventDefault: true, run: (c) => c.state.setPlaying(!c.state.playing) },
   { id: 'anim.stepBack', title: 'Previous frame', category: 'Animation', chord: { key: ',' }, run: (c) => c.state.stepFrame(-1) },
+  { id: 'anim.addMarker', title: 'Add marker at playhead', category: 'Animation', when: (s) => selectActiveAssetId(s) == null, unavailableHint: 'Leave the symbol first', keywords: ['marker', 'label', 'cue', 'beat', 'bookmark', 'note'], run: (c) => { c.state.addMarker(); } },
   { id: 'anim.stepFwd', title: 'Next frame', category: 'Animation', chord: { key: '.' }, run: (c) => c.state.stepFrame(1) },
   // --- Frame-by-frame (spec 2026-11-07) --- Flash's F-keys. preventDefault even when unavailable
   // (the keymap's "owned chord" fallback): F5 would otherwise RELOAD the page and drop unsaved work.

@@ -21,8 +21,8 @@
  *  requires `.textPath` to be present) but still counts toward `computeProjectDuration` via the
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
-import { bakeProjectSprings, createProject, isBone, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
+import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
+import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -33,6 +33,7 @@ import { setBlendMode } from './blend';
 import { setCameraModifier, setModifier } from './modifiers';
 import { setTextAnimation, type TextAnimationInput } from './textAnimator';
 import { groupObjects, placeInstance } from './groups';
+import { setDocumentNotes, setObjectNotes } from './notes';
 import { createSymbolAsset } from '@savig/engine';
 import { sceneContentAABB } from '@savig/interaction';
 
@@ -88,6 +89,9 @@ interface ShortObjectCommon {
   maskedBy?: string;
   /** Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export. */
   guide?: boolean;
+  /** Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported. */
+  notes?: string;
+  tags?: string[];
   /** Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings,
    *  as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal. */
   blend?: BlendMode | 'normal';
@@ -207,6 +211,9 @@ export interface ShortFrames {
   maskedBy?: string;
   /** Filters on the whole layer (applied to every drawing). */
   filters?: ShortFilter[];
+  /** Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported. */
+  notes?: string;
+  tags?: string[];
 }
 
 /** Compile a doc object's `filters` onto the compiled object `id`. */
@@ -252,6 +259,7 @@ function filterFieldsOf(o: SceneObject): { filters?: ShortFilter[] } {
 /** Set a compiled object's mask fields. Links are written as-is (a mask may come later in the
  *  doc); `validateProject` reports a link that doesn't resolve. */
 function applyMaskFields(project: Project, id: string, o: MaskFields): Project {
+  project = applyNotesFields(project, id, o);
   if (o.guide) project = setGuide(project, [id]);
   if (o.blend !== undefined && o.blend !== 'normal') project = setBlendMode(project, [id], o.blend);
   if (!o.mask && o.maskedBy === undefined) return project;
@@ -265,8 +273,20 @@ function applyMaskFields(project: Project, id: string, o: MaskFields): Project {
   };
 }
 
+/** Notes and tags (roadmap 15 slice 7) onto a compiled object. */
+function applyNotesFields(project: Project, id: string, o: { notes?: string; tags?: string[] }): Project {
+  if (o.notes === undefined && o.tags === undefined) return project;
+  if (o.notes !== undefined && typeof o.notes !== 'string') throw new Error('compileShort: notes must be a string');
+  if (o.tags !== undefined && (!Array.isArray(o.tags) || !o.tags.every((t) => typeof t === 'string'))) throw new Error('compileShort: tags must be an array of strings');
+  return setObjectNotes(project, id, { notes: o.notes, tags: o.tags });
+}
+
+function notesFieldsOf(o: { notes?: string; tags?: string[] }): { notes?: string; tags?: string[] } {
+  return { ...(o.notes ? { notes: o.notes } : {}), ...(o.tags?.length ? { tags: [...o.tags] } : {}) };
+}
+
 /** Mask fields, plus the guide flag and blend mode (they ride the same per-object apply/emit seam). */
-type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>> };
+type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; notes?: string; tags?: string[] };
 
 /** Set a compiled object's modifiers (after its filters, which filter-param modifiers name). */
 function applyModifierFields(project: Project, id: string, modifiers: MaskFields['modifiers']): Project {
@@ -286,6 +306,7 @@ function maskFieldsOf(o: SceneObject): MaskFields {
     ...(o.guide ? { guide: true } : {}),
     ...(o.blendMode ? { blend: o.blendMode } : {}),
     ...(o.modifiers ? { modifiers: structuredClone(o.modifiers) } : {}),
+    ...notesFieldsOf(o),
   };
 }
 
@@ -310,6 +331,9 @@ export interface ShortBone {
   base?: Partial<Transform2D>;
   animate?: ShortAnimate;
   children?: Array<ShortBone | ShortShape>;
+  /** Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported. */
+  notes?: string;
+  tags?: string[];
 }
 
 /** A group (roadmap 15 slice 2): `children` are written in the group's own space (artboard space
@@ -355,6 +379,17 @@ export interface ShortScene {
   objects: ShortObject[];
   camera?: ShortCamera;
   transitionIn?: Transition;
+  /** Notes, tags and named timeline markers (roadmap 15 slice 7). */
+  notes?: string;
+  tags?: string[];
+  markers?: ShortMarker[];
+}
+
+/** A named moment on a timeline (roadmap 15 slice 7): `t` seconds on that scene's clock. */
+export interface ShortMarker {
+  t: number;
+  label: string;
+  id?: string;
 }
 
 /** One audio clip: `at`/`in`/`out` map onto `AudioClip.startTime`/`inPoint`/`outPoint` (the
@@ -394,6 +429,11 @@ export interface ShortDoc {
   /** M9 interactivity/scripting: declared variables + global handlers (project-level, regardless
    *  of `scenes`). */
   interactions?: ShortInteractions;
+  /** Document notes and tags (roadmap 15 slice 7). */
+  notes?: string;
+  tags?: string[];
+  /** Named timeline markers of a single-scene doc (with `scenes`, each scene has its own). */
+  markers?: ShortMarker[];
 }
 
 // --- compile helpers ---
@@ -446,6 +486,7 @@ function compileBoneInto(project: Project, b: ShortBone, parentId?: string): Pro
   };
   project = build(project, b, parentId);
   for (const { id, b: bone } of poses) {
+    project = applyNotesFields(project, id, bone);
     if (bone.base) project = setBaseTransform(project, id, bone.base);
     for (const [prop, kfs] of Object.entries(bone.animate ?? {}) as [AnimatableProperty, ShortKeyframe[] | undefined][]) {
       for (const kf of kfs ?? []) project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing, rotationMode: kf.rotationMode });
@@ -654,27 +695,29 @@ export function compileShort(doc: ShortDoc): Project {
       let view: Project = { ...project, objects: [], camera: undefined };  // carry accumulated global assets
       view = compileSceneObjects(view, sc.objects);
       if (sc.camera) view = compileCameraInto(view, sc.camera);
-      scenes.push({
+      const markers = compileMarkers(sc.markers, 'scene');
+      scenes.push(withNotes({
         id: newId(),
         name: sc.name ?? `Scene ${scenes.length + 1}`,
         objects: view.objects,
         duration: sc.duration,
         ...(view.camera ? { camera: view.camera } : {}),
         ...(sc.transitionIn ? { transitionIn: sc.transitionIn } : {}),
-      });
+        ...(markers ? { markers } : {}),
+      } as Scene, { notes: sc.notes, tags: sc.tags }));
       project = { ...project, assets: view.assets };  // accumulate global assets
     }
     project = { ...project, objects: [], camera: undefined, scenes };
     if (doc.audio) project = compileAudioInto(project, doc.audio);
     if (doc.interactions) project = compileInteractionsInto(project, doc.interactions);
-    return bakeProjectSprings(project);
+    return bakeProjectSprings(applyDocNotes(project, doc));
   }
   if (!Array.isArray(doc.objects)) throw new Error('compileShort: doc.objects must be an array');
   let project = compileSceneObjects(compileSymbolsInto(createProject(doc.meta ?? {}), doc.symbols ?? []), doc.objects);
   if (doc.camera) project = compileCameraInto(project, doc.camera);
   if (doc.audio) project = compileAudioInto(project, doc.audio);
   if (doc.interactions) project = compileInteractionsInto(project, doc.interactions);
-  return bakeProjectSprings(project);
+  return bakeProjectSprings(applyDocNotes(project, doc));
 }
 
 /** Compile ShortDoc objects INTO an existing project's object list (roadmap 15 slice 6: drop a
@@ -781,6 +824,7 @@ function decompileBone(project: Project, all: SceneObject[], b: SceneObject & { 
     ...(Object.keys(base).length ? { base } : {}),
     ...(Object.keys(animate).length ? { animate } : {}),
     ...(children.length ? { children } : {}),
+    ...notesFieldsOf(b),
   };
 }
 
@@ -1138,6 +1182,32 @@ function decompileInteractions(project: Project): ShortInteractions | undefined 
   return { ...(variables ? { variables } : {}), ...(handlers ? { handlers } : {}) };
 }
 
+function decompileMarkers(markers: TimeMarker[]): ShortMarker[] {
+  return markers.map((m) => ({ t: m.time, label: m.label, id: m.id }));
+}
+
+/** Doc / scene markers (roadmap 15 slice 7), checked and normalized. */
+function compileMarkers(raw: ShortMarker[] | undefined, where: string): TimeMarker[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw new Error(`compileShort: ${where} markers must be an array`);
+  for (const m of raw) {
+    if (!m || typeof m.t !== 'number' || !Number.isFinite(m.t) || m.t < 0) throw new Error(`compileShort: ${where} marker needs a time t of 0 or more`);
+    if (typeof m.label !== 'string' || !m.label.trim()) throw new Error(`compileShort: ${where} marker needs a label`);
+  }
+  return normalizeMarkers(raw.map((m, i) => ({ id: m.id ?? `marker-${i + 1}`, time: m.t, label: m.label })));
+}
+
+/** Document notes/tags and single-scene markers onto a compiled project. */
+function applyDocNotes(project: Project, doc: ShortDoc): Project {
+  if (doc.notes !== undefined || doc.tags !== undefined) project = setDocumentNotes(project, { notes: doc.notes, tags: doc.tags });
+  if (doc.markers !== undefined) {
+    if (doc.scenes) throw new Error('compileShort: with scenes, markers go on each scene');
+    const markers = compileMarkers(doc.markers, 'doc');
+    if (markers) project = { ...project, markers };
+  }
+  return project;
+}
+
 /** Best-effort inverse: a `ShortDoc` that recompiles to an equivalent project. Covers the
  *  DSL-authorable subset (shapes, text, images, frame layers, bones, groups, symbols and their
  *  instances) plus audio/interactions; svg objects are skipped. `compileShort(decompileProject(p))` round-trips for projects built from
@@ -1154,12 +1224,16 @@ export function decompileProject(project: Project): ShortDoc {
       objects: decompileObjects({ ...project, objects: s.objects, camera: s.camera, scenes: undefined }),
       ...(s.camera ? { camera: decompileCamera(s.camera) } : {}),
       ...(s.transitionIn && s.transitionIn.kind !== 'cut' ? { transitionIn: s.transitionIn } : {}),
+      ...notesFieldsOf(s),
+      ...(s.markers?.length ? { markers: decompileMarkers(s.markers) } : {}),
     }));
-    return { meta, ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}) };
+    return { meta, ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project) };
   }
   const doc: ShortDoc = { meta, ...(symbols ? { symbols } : {}), objects: decompileObjects(project) };
   if (project.camera) doc.camera = decompileCamera(project.camera);
   if (audio) doc.audio = audio;
   if (interactions) doc.interactions = interactions;
+  Object.assign(doc, notesFieldsOf(project));
+  if (project.markers?.length) doc.markers = decompileMarkers(project.markers);
   return doc;
 }

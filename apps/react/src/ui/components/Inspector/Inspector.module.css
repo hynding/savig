@@ -9,3 +9,7 @@
 .filterHead span { flex: 1; }
 .filterHead input { width: auto; }
 .swatchLink { max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--color-text-dim); }
+.notes { display: flex; flex-direction: column; gap: var(--space-1); }
+.notes textarea, .notes input, .markerRow input { width: 100%; box-sizing: border-box; padding: var(--space-1) var(--space-2); background: var(--color-panel-2); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-1); font: inherit; }
+.notes textarea { resize: vertical; min-height: 2.5em; }
+.markerRow { display: grid; grid-template-columns: 1fr 64px auto; gap: var(--space-1); align-items: center; }

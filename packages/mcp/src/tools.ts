@@ -60,6 +60,13 @@ import {
   compileShort,
   decompileProject,
   addShortObjects,
+  setObjectNotes,
+  setDocumentNotes,
+  setSceneNotes,
+  addMarker,
+  updateMarker,
+  removeMarker,
+  type NotesPatch,
   buildCharacter,
   blinkKeys,
   walkCycleKeys,
@@ -363,7 +370,7 @@ function savigPath(p: string): string {
 function objectRows(rows: ReturnType<typeof findObjects>): string {
   if (rows.length === 0) return 'No matching objects.';
   return rows
-    .map((r) => `${r.id} "${r.name}" (${r.kind}) z=${r.zOrder}${r.parentId ? ` parent=${r.parentId}` : ''}${r.hidden ? ' hidden' : ''}${r.locked ? ' locked' : ''}`)
+    .map((r) => `${r.id} "${r.name}" (${r.kind}) z=${r.zOrder}${r.parentId ? ` parent=${r.parentId}` : ''}${r.hidden ? ' hidden' : ''}${r.locked ? ' locked' : ''}${r.tags ? ` tags=[${r.tags.join(', ')}]` : ''}${r.notes ? ` notes=${JSON.stringify(r.notes.length > 80 ? `${r.notes.slice(0, 79)}…` : r.notes)}` : ''}`)
     .join('\n');
 }
 
@@ -472,6 +479,74 @@ const characterTools: ToolDef[] = [
       const [upper, lower] = twoLinkIK(a.root as { x: number; y: number }, a.lengths as [number, number], a.target as { x: number; y: number }, (a.bend as 'left' | 'right' | undefined) ?? 'left');
       const r = (v: number) => Math.round(v * 100) / 100;
       return { content: [text(`upper ${r(upper)}°, lower ${r(lower)}°`)] };
+    },
+  },
+];
+
+/** Notes, tags and timeline markers (roadmap 15 slice 7). */
+const sceneRef = { type: ['string', 'number'], description: 'Scene id, name or 0-based index (default: the current scene).' };
+
+function markerScene(session: Session, a: Record<string, unknown>): string | number | undefined {
+  if (session.editingSymbolId) throw new Error('Markers belong to a scene timeline; exit_symbol first.');
+  return (a.scene as string | number | undefined) ?? (session.project.scenes ? session.currentSceneId : undefined);
+}
+
+function notesPatch(a: Record<string, unknown>): NotesPatch {
+  if (a.notes === undefined && a.tags === undefined) throw new Error('Give notes and/or tags (null or "" / [] clears).');
+  return { notes: a.notes as string | null | undefined, tags: a.tags as string[] | null | undefined };
+}
+
+const notesTools: ToolDef[] = [
+  {
+    name: 'set_notes',
+    description:
+      'Attach notes (free text: intent, TODOs, what a part is for) and tags (short labels like "hero", "background", "walk") for people and later agents; never drawn, left out of exports. ' +
+      'objectId: an object in the current scene or symbol; scene (id, name or index) without objectId: that scene; neither: the whole document. ' +
+      'A field left out is kept; null, "" or [] clears it. describe shows them; find_objects searches them (tag, text).',
+    inputSchema: obj({ objectId: str, scene: sceneRef, notes: { type: ['string', 'null'] }, tags: { type: ['array', 'null'], items: str } }),
+    run(session, a) {
+      const patch = notesPatch(a);
+      if (a.objectId !== undefined) {
+        session.project = scoped(session, (p) => ({ project: setObjectNotes(p, a.objectId as string, patch) })).project;
+        return { content: [text(`Updated notes on "${a.objectId}".`)] };
+      }
+      if (a.scene !== undefined) {
+        session.project = setSceneNotes(session.project, a.scene as string | number, patch);
+        return { content: [text(`Updated notes on scene ${JSON.stringify(a.scene)}.`)] };
+      }
+      session.project = setDocumentNotes(session.project, patch);
+      return { content: [text('Updated the document notes.')] };
+    },
+  },
+  {
+    name: 'add_marker',
+    description:
+      'Name a moment on a timeline ("beat 1", "door slams", "line 2 starts"): a flag on the editor\'s timeline ruler. time in seconds on that scene\'s clock; scene defaults to the current one. ' +
+      'Key things relative to it with marker times from describe. Not exported.',
+    inputSchema: obj({ time: num, label: str, id: str, scene: sceneRef }, ['time', 'label']),
+    run(session, a) {
+      const r = addMarker(session.project, { time: a.time as number, label: a.label as string, id: a.id as string | undefined, scene: markerScene(session, a) });
+      session.project = r.project;
+      const warn = validateProject(session.project).find((i) => i.code === 'marker-out-of-range' && i.message.includes(`"${(a.label as string).trim()}"`));
+      return { content: [text(`Added marker "${r.id}" at ${a.time}s.${warn ? ` Warning: ${warn.message}.` : ''}`)] };
+    },
+  },
+  {
+    name: 'update_marker',
+    description: 'Move (time) or rename (label) a timeline marker, named by id or exact label.',
+    inputSchema: obj({ marker: str, time: num, label: str, scene: sceneRef }, ['marker']),
+    run(session, a) {
+      session.project = updateMarker(session.project, a.marker as string, { time: a.time as number | undefined, label: a.label as string | undefined }, markerScene(session, a));
+      return { content: [text(`Updated marker ${JSON.stringify(a.marker)}.`)] };
+    },
+  },
+  {
+    name: 'remove_marker',
+    description: 'Remove a timeline marker, named by id or exact label.',
+    inputSchema: obj({ marker: str, scene: sceneRef }, ['marker']),
+    run(session, a) {
+      session.project = removeMarker(session.project, a.marker as string, markerScene(session, a));
+      return { content: [text(`Removed marker ${JSON.stringify(a.marker)}.`)] };
     },
   },
 ];
@@ -637,10 +712,14 @@ const documentTools: ToolDef[] = [
     name: 'find_objects',
     description:
       'List objects in the current scene, back to front, as `id "name" (kind) z=… parent=…`. Filter by name (case-insensitive substring of the name or id), ' +
-      'kind (vector, text, image, svg, symbol, group, frames, bone) or parentId (direct children of a group, frame layer or bone).',
-    inputSchema: obj({ name: str, kind: str, parentId: str }),
+      'kind (vector, text, image, svg, symbol, group, frames, bone), parentId (direct children of a group, frame layer or bone), ' +
+      'tag (objects carrying that tag) or text (substring of the name, id, notes or tags). Rows show tags and the start of any notes.',
+    inputSchema: obj({ name: str, kind: str, parentId: str, tag: str, text: str }),
     run(session, a) {
-      const rows = scoped(session, (p) => ({ project: p, rows: findObjects(p, { name: a.name as string | undefined, kind: a.kind as string | undefined, parentId: a.parentId as string | undefined }) })).rows;
+      const rows = scoped(session, (p) => ({
+        project: p,
+        rows: findObjects(p, { name: a.name as string | undefined, kind: a.kind as string | undefined, parentId: a.parentId as string | undefined, tag: a.tag as string | undefined, text: a.text as string | undefined }),
+      })).rows;
       return { content: [text(objectRows(rows))] };
     },
   },
@@ -776,6 +855,7 @@ export const tools: ToolDef[] = [
   ...documentTools,
   ...groupTools,
   ...characterTools,
+  ...notesTools,
   {
     name: 'new_short',
     description: 'Start a new, empty animated short (resets the working project). Sets artboard size and fps.',

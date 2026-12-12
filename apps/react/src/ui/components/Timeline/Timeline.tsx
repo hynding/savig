@@ -351,6 +351,22 @@ export function Timeline() {
                   {n + 1}
                 </span>
               ))}
+          {vm.markers.map((m) => (
+            // Named moments (roadmap 15 slice 7): a flag on the ruler; click jumps the playhead there.
+            <span
+              key={m.id}
+              className={styles.marker}
+              data-testid="timeline-marker"
+              title={`${m.label} (${m.time}s)`}
+              style={{ left: `${timeToX(m.time)}px` }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                intents.seek(m.time);
+              }}
+            >
+              {m.label}
+            </span>
+          ))}
         </div>
         {graphOpen ? (
           <GraphEditor intents={intents} height={graphHeight} />

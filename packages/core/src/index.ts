@@ -16,6 +16,7 @@ export {
   type ShortGroup,
   type ShortInstance,
   type ShortSymbol,
+  type ShortMarker,
   type ShortDoc,
   type ShortObject,
   type ShortShape,
@@ -75,3 +76,8 @@ export {
   pathFromSvg, twoLinkIK, buildCharacter, blinkKeys, walkCycleKeys, bounceInKeys, textToVisemes, lipSyncTextKeys,
   type CharacterJoint, type CharacterRig, type JointPose, type CharacterKey, type BuildCharacterOpts, type WalkJoints, type Viseme,
 } from './character';
+export {
+  setObjectNotes, setDocumentNotes, setSceneNotes, listMarkers, addMarker, updateMarker, removeMarker, markerTime,
+  type NotesPatch,
+} from './notes';
+export { stripAuthoringNotes, type TimeMarker } from '@savig/engine';

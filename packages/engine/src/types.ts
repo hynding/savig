@@ -1,3 +1,4 @@
+import type { TimeMarker } from './notes';
 export type EasingName = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut';
 
 export interface CubicBezierEasing {
@@ -289,6 +290,10 @@ export interface SceneObject {
   /** Blend mode (spec 2026-11-15-blend-modes), static. On a group the whole subtree is composited
    *  first and then blended as one. Absent = normal (parity). */
   blendMode?: BlendMode;
+  /** Free-text notes and short tags (roadmap 15 slice 7): authoring metadata for people and
+   *  agents, never drawn and left out of exports. Absent = none (parity). */
+  notes?: string;
+  tags?: string[];
   anchorX: number;
   anchorY: number;
   /** Static values used for a property when it has no keyframes. */
@@ -801,6 +806,10 @@ export interface Scene {
   duration: number;
   camera?: Camera;
   transitionIn?: Transition;
+  /** Notes, tags and named timeline markers (roadmap 15 slice 7). Absent = none (parity). */
+  notes?: string;
+  tags?: string[];
+  markers?: TimeMarker[];
 }
 
 /** Motion presets (spec 2026-11-15-motion-presets): the transform properties a preset animates. */
@@ -866,6 +875,12 @@ export interface Project {
   libraryFolders?: LibraryFolder[];
   /** Color swatches (roadmap 12): the project palette. Absent = none (parity). */
   swatches?: Swatch[];
+  /** Document notes and tags (roadmap 15 slice 7). Absent = none (parity). */
+  notes?: string;
+  tags?: string[];
+  /** Named timeline markers of a single-scene project (a multi-scene project keeps them on each
+   *  scene). Absent = none (parity). */
+  markers?: TimeMarker[];
 }
 
 /** A color in the project palette (roadmap 12). A GLOBAL swatch stays linked to the fills and

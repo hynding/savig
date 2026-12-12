@@ -15,6 +15,7 @@ import { sanitizeTextAnimators } from './sanitizeTextAnimator';
 import { sanitizeSkew } from './sanitizeSkew';
 import { sanitizeWidthProfile } from './sanitizeWidthProfile';
 import { sanitizeGuides } from './sanitizeGuides';
+import { sanitizeNotes } from './sanitizeNotes';
 import { sanitizeLibraryFolders } from './sanitizeLibraryFolders';
 import { sanitizeSwatches } from './sanitizeSwatches';
 import { sanitizeScale9 } from '@savig/engine';
@@ -80,7 +81,7 @@ export function migrateProject(doc: unknown): Project {
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))));
+  return sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))));
 }
 
 function isProjectShape(doc: unknown): doc is Project {
