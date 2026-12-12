@@ -68,7 +68,9 @@ Key places:
   React components, so the Svelte app can reuse it.
 - **Agent surface.** `core/src/index.ts` exports the builders; `core/src/dsl.ts` is the `ShortDoc`
   JSON DSL; `describe.ts` / `validate.ts` give agents text feedback. MCP tools are a table in
-  `packages/mcp/src/tools.ts`, and `server.ts` is only the stdio transport.
+  `packages/mcp/src/tools.ts`, and `server.ts` is only the stdio transport. `editorLink.ts` routes
+  calls to the desktop app's open document after `connect_editor` (protocol in
+  `services/src/platform/agentBridge.ts`; the app's server is `apps/desktop/src/agentBridge.ts`).
 - **Scripting.** SavigScript (`engine/src/script/`) powers behaviors and global handlers.
 
 ## Conventions

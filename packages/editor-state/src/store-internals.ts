@@ -850,6 +850,9 @@ export interface EditorState {
   setDocumentNotes(patch: { notes?: string | null; tags?: string[] | null }): void;
   setSceneNotes(sceneId: string, patch: { notes?: string | null; tags?: string[] | null }): void;
   addMarker(time?: number, label?: string): string | null;
+  /** Roadmap 15 slice 8: replace the document with `next` as one undo step named `label` (an
+   *  agent's edit over the desktop bridge). Selection that no longer resolves is cleared. */
+  applyExternalEdit(next: Project, label: string): void;
   updateMarker(id: string, patch: { time?: number; label?: string }): void;
   removeMarker(id: string): void;
   /** Color swatches (roadmap 12). Each edit is one undo step. `addSwatch` defaults to the selected

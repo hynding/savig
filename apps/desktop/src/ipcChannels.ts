@@ -22,9 +22,11 @@ export const IPC = {
   closeConfirmed: 'savig:close-confirmed',
   setMenu: 'savig:set-menu',
   revealFile: 'savig:reveal-file',
+  agentReply: 'savig:agent-reply',
   // main -> page
   fileOpened: 'savig:file-opened',
   closeRequested: 'savig:close-requested',
   menuCommand: 'savig:menu-command',
   ffmpegProgress: 'savig:ffmpeg-progress',
+  agentRequest: 'savig:agent-request',
 } as const;

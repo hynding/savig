@@ -235,3 +235,31 @@ prints document, scene and object notes, tags and markers; `validate` warns `mar
 The DSL accepts `notes` / `tags` on every object, scene and the doc, and `markers: [{ t, label, id? }]`
 on a scene or a single-scene doc, and decompiles them. MCP: `set_notes`, `add_marker`,
 `update_marker`, `remove_marker`; `find_objects` gains `tag` and `text`.
+
+## Slice 8 design
+
+**Opt-in.** The desktop app runs no server until the user turns on Help > Allow AI Agent
+Connections (remembered in userData; `SAVIG_AGENT_BRIDGE=1` turns it on for one run). Turning it
+off, or quitting, stops the server and removes the info file.
+
+**Transport.** Main serves HTTP on 127.0.0.1 on a random port and writes
+`~/.savig/agent-bridge.json` (`{ version, port, token, pid }`, mode 0600; `SAVIG_AGENT_BRIDGE_FILE`
+overrides the path on both sides). Every request needs `Authorization: Bearer <token>` (compared
+without early exit); requests with an `Origin` header or a non-loopback `Host` are refused, which
+keeps web pages out (CSRF, DNS rebinding). Bodies are capped at 64 MB. The protocol is in
+`services/src/platform/agentBridge.ts`: `GET /v1/document`, `POST /v1/document`
+`{ baseRevision, project, label }` (409 on a stale revision), `POST /v1/undo` / `/v1/redo`
+`{ steps }`, `GET /v1/history`, `GET /v1/ping`.
+
+**Editor side.** Main forwards each call to the page over IPC (`agentPage.ts`, 30 s timeout,
+replies only from the app's own frame). `apps/react/src/ui/agentBridgeHost.ts` answers from the
+store: a revision counter bumps on every document change; an incoming project goes through
+`migrateProject` (the same sanitizers as opening a file) and `applyExternalEdit`, one undo step
+labeled "Agent: <tool and target>". Undo / redo / history use the editor's own History.
+
+**MCP side.** `connect_editor` reads the info file, and from then on `dispatchTool` (server.ts)
+reads the document before each tool call and posts the result back when it changed. If the user
+edited in between, the call re-runs once on the fresh copy. `undo` / `redo` / `history` go to the
+editor. `open_file` / `save_file` are refused while connected (the user saves);
+`disconnect_editor` keeps a local copy. Audio binaries stay in the editor, so the agent's exports
+of a linked document leave audio out.

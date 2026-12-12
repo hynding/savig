@@ -116,4 +116,7 @@ export interface SavigDesktopBridge {
   revealFile(path: string): void;
   /** Native ffmpeg for video export. */
   ffmpeg: DesktopFfmpegBridge;
+  /** Live agent bridge (roadmap 15 slice 8): main forwards each agent request (op + payload) to
+   *  `handler`, whose result (or thrown error) goes back to the agent. Returns an unsubscribe. */
+  onAgentRequest(handler: (op: string, payload: unknown) => Promise<unknown>): () => void;
 }

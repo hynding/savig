@@ -7,6 +7,7 @@ import { useEditor } from './store/store';
 import { openFileAsDocument } from './fileOps';
 import { confirmDiscardChanges } from './confirmReplace';
 import { whenAutosaveRecovered } from './hooks/useAutosave';
+import { createEditorAgentHost } from './agentBridgeHost';
 
 export function startDesktopIntegration(bridge: SavigDesktopBridge, whenRecovered: () => Promise<void> = whenAutosaveRecovered): () => void {
   // Window state: unsaved changes (close prompt + macOS title-bar dot) and the document's path.
@@ -39,7 +40,29 @@ export function startDesktopIntegration(bridge: SavigDesktopBridge, whenRecovere
     });
   });
 
+  // Live agent bridge (roadmap 15 slice 8): main forwards agent requests while the user has
+  // allowed agent connections; agent edits land as named History steps.
+  const agent = createEditorAgentHost();
+  const unsubAgent = bridge.onAgentRequest(async (op, payload) => {
+    switch (op) {
+      case 'getDocument':
+        return agent.getDocument();
+      case 'apply':
+        return agent.apply(payload as Parameters<typeof agent.apply>[0]);
+      case 'undo':
+        return agent.undo(typeof payload === 'number' ? payload : 1);
+      case 'redo':
+        return agent.redo(typeof payload === 'number' ? payload : 1);
+      case 'history':
+        return agent.history();
+      default:
+        throw new Error(`unknown agent request "${op}"`);
+    }
+  });
+
   return () => {
+    unsubAgent();
+    agent.dispose();
     unsubStore();
     unsubOpen();
     unsubClose();

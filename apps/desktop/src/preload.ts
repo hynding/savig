@@ -41,6 +41,13 @@ const bridge: SavigDesktopBridge = {
     close: (job) => ipcRenderer.invoke(IPC.ffmpegClose, job),
     onProgress: (listener) => subscribe<[string, number]>(IPC.ffmpegProgress, listener),
   },
+  onAgentRequest: (handler) =>
+    subscribe<[number, string, unknown]>(IPC.agentRequest, (id, op, payload) => {
+      handler(op, payload).then(
+        (value) => ipcRenderer.send(IPC.agentReply, id, true, value),
+        (e: unknown) => ipcRenderer.send(IPC.agentReply, id, false, e instanceof Error ? e.message : String(e)),
+      );
+    }),
 };
 
 contextBridge.exposeInMainWorld('savigDesktop', bridge);
