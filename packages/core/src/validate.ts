@@ -15,9 +15,31 @@ const KF_EPS = 1e-6;
 
 interface SceneCtx { assetIds: Set<string>; width: number; height: number; duration: number; }
 
+/** Ids must be unique within a scene (or symbol), and parent links must not loop: a repeated id
+ *  makes parent and mask links ambiguous, and a loop never reaches the top (roadmap 15 slice 4). */
+function validateObjectIdentity(objects: SceneObject[], issues: ValidationIssue[], where = ''): void {
+  const counts = new Map<string, number>();
+  for (const o of objects) counts.set(o.id, (counts.get(o.id) ?? 0) + 1);
+  for (const [id, n] of counts) {
+    if (n > 1) issues.push({ severity: 'error', code: 'duplicate-object-id', message: `${n} objects${where} share the id "${id}"; give each a unique id`, objectId: id });
+  }
+  const parentOf = new Map(objects.map((o) => [o.id, o.parentId] as const));
+  for (const o of objects) {
+    const seen = new Set<string>([o.id]);
+    for (let p = o.parentId; p !== undefined; p = parentOf.get(p)) {
+      if (seen.has(p)) {
+        issues.push({ severity: 'error', code: 'parent-cycle', message: `object "${o.id}"${where} is its own ancestor (parent chain loops through "${p}")`, objectId: o.id });
+        break;
+      }
+      seen.add(p);
+    }
+  }
+}
+
 function validateSceneObjects(objects: SceneObject[], ctx: SceneCtx, issues: ValidationIssue[]): void {
   const { assetIds, width, height, duration } = ctx;
   const objectIds = new Set(objects.map((o) => o.id));
+  validateObjectIdentity(objects, issues);
   for (const o of objects) {
     if (!o.isGroup && o.assetId && !assetIds.has(o.assetId)) {
       issues.push({ severity: 'error', code: 'dangling-asset', message: `object "${o.id}" references missing asset "${o.assetId}"`, objectId: o.id });
@@ -533,6 +555,7 @@ export function validateProject(project: Project): ValidationIssue[] {
   }
   for (const a of project.assets) {
     if (a.kind === 'symbol') {
+      validateObjectIdentity(a.objects, issues, ` in symbol "${a.id}"`);
       validateButtonStates(a.objects, a.button === true, `symbol "${a.id}"`, issues);
       validateFrameLayers(a.objects, issues);
       validateMasks(a.objects, issues);

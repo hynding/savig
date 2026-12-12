@@ -24,6 +24,7 @@
       "@savig/engine/geom/boolean-curves": ["packages/engine/src/geom/boolean-curves.ts"],
       "@savig/engine": ["packages/engine/src/index.ts"],
       "@savig/core/node": ["packages/core/src/node.ts"],
+      "@savig/core/schema": ["packages/core/src/schema.ts"],
       "@savig/core": ["packages/core/src/index.ts"],
       "@savig/interaction": ["packages/interaction/src/index.ts"],
       "@savig/editor-state": ["packages/editor-state/src/index.ts"],

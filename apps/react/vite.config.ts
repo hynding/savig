@@ -10,6 +10,7 @@ const alias = {
   '@savig/engine/geom/boolean-curves': r('../../packages/engine/src/geom/boolean-curves.ts'),
   '@savig/engine': r('../../packages/engine/src/index.ts'),
   '@savig/core/node': r('../../packages/core/src/node.ts'),
+  '@savig/core/schema': r('../../packages/core/src/schema.ts'),
   '@savig/core': r('../../packages/core/src/index.ts'),
   '@savig/interaction': r('../../packages/interaction/src/index.ts'),
   '@savig/editor-state': r('../../packages/editor-state/src/index.ts'),

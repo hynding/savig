@@ -1,0 +1,2683 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://savig.dev/schema/project.schema.json",
+  "title": "Savig project (project.json inside a .savig archive)",
+  "$ref": "#/definitions/Project",
+  "definitions": {
+    "Project": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "$ref": "#/definitions/ProjectMeta"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Asset"
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SceneObject"
+          }
+        },
+        "audioClips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AudioClip"
+          }
+        },
+        "camera": {
+          "$ref": "#/definitions/Camera",
+          "description": "Optional animatable view transform over the whole artboard. Absent = identity (parity)."
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Scene"
+          },
+          "description": "Multi-scene sequence (8b). Present ⇒ scenes are authoritative and `objects`/`camera` are empty. Absent ⇒ single-scene project (`objects`/`camera` authoritative) = byte-identical parity."
+        },
+        "motionPresets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/MotionPreset"
+          },
+          "description": "The user's own motion presets (spec 2026-11-15-motion-presets), saved with the project. Absent = none (parity)."
+        },
+        "audioTracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AudioTrack"
+          },
+          "description": "Mixer lanes (multitrack audio). Absent = single implicit lane — parity."
+        },
+        "interactions": {
+          "$ref": "#/definitions/InteractionModel",
+          "description": "M9 interactivity/scripting model (project-level variables + global handlers). Absent = zero interactivity, zero armed listeners, byte-identical behavior (parity)."
+        },
+        "guides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/RulerGuide"
+          },
+          "description": "Ruler guides on the root Stage. Absent = none (parity)."
+        },
+        "libraryFolders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LibraryFolder"
+          },
+          "description": "Library folders (roadmap 11), nestable via `parentId`; items point at one with `folderId`. Absent = a flat library (parity)."
+        },
+        "swatches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Swatch"
+          },
+          "description": "Color swatches (roadmap 12): the project palette. Absent = none (parity)."
+        }
+      },
+      "required": [
+        "meta",
+        "assets",
+        "objects",
+        "audioClips"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectMeta": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "fps": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "durationMode": {
+          "$ref": "#/definitions/DurationMode"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "width",
+        "height",
+        "fps",
+        "duration",
+        "durationMode",
+        "loop",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "DurationMode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "manual"
+      ]
+    },
+    "Asset": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/definitions/SvgAsset"
+        },
+        {
+          "$ref": "#/definitions/AudioAsset"
+        },
+        {
+          "$ref": "#/definitions/VectorAsset"
+        },
+        {
+          "$ref": "#/definitions/SymbolAsset"
+        },
+        {
+          "$ref": "#/definitions/TextAsset"
+        },
+        {
+          "$ref": "#/definitions/ImageAsset"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    },
+    "SvgAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "svg"
+        },
+        "name": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Library folder holding this item (roadmap 11). Absent = library root."
+        },
+        "normalizedContent": {
+          "type": "string",
+          "description": "id-namespaced, sanitized SVG markup."
+        },
+        "viewBox": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "normalizedContent",
+        "viewBox",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "AudioAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "audio"
+        },
+        "name": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Library folder holding this item (roadmap 11). Absent = library root."
+        },
+        "mimeType": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "number",
+          "description": "Source length in seconds, stamped at import time by decoding. Absent on legacy assets."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "mimeType"
+      ],
+      "additionalProperties": false
+    },
+    "VectorAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "vector"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shapeType": {
+          "$ref": "#/definitions/VectorShapeType"
+        },
+        "style": {
+          "$ref": "#/definitions/VectorStyle"
+        },
+        "path": {
+          "$ref": "#/definitions/PathData",
+          "description": "Present iff shapeType === 'path'. Static this slice (node positions do not keyframe)."
+        },
+        "compoundRings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PathData"
+          },
+          "description": "Extra closed rings rendered together with `path` using fill-rule:evenodd — boolean-op results with holes/disjoint pieces (slice 46). Render/export/ transform-only in v1: node-editing and morph operate on the primary `path`."
+        },
+        "primitive": {
+          "$ref": "#/definitions/PrimitiveSpec",
+          "description": "Present iff this path was stamped as a polygon/star and not yet node-edited (slice 35)."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "shapeType",
+        "style"
+      ],
+      "additionalProperties": false
+    },
+    "VectorShapeType": {
+      "type": "string",
+      "enum": [
+        "rect",
+        "ellipse",
+        "path"
+      ]
+    },
+    "VectorStyle": {
+      "type": "object",
+      "properties": {
+        "fill": {
+          "type": "string",
+          "description": "CSS color, or the literal 'none'."
+        },
+        "stroke": {
+          "type": "string",
+          "description": "CSS color, or the literal 'none'."
+        },
+        "strokeWidth": {
+          "type": "number"
+        },
+        "strokeLinecap": {
+          "type": "string",
+          "enum": [
+            "butt",
+            "round",
+            "square"
+          ],
+          "description": "Optional; render default 'butt'."
+        },
+        "strokeLinejoin": {
+          "type": "string",
+          "enum": [
+            "miter",
+            "round",
+            "bevel"
+          ],
+          "description": "Optional; render default 'miter'."
+        },
+        "fillGradient": {
+          "$ref": "#/definitions/Gradient",
+          "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+        },
+        "strokeGradient": {
+          "$ref": "#/definitions/Gradient",
+          "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+        },
+        "strokeDasharray": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+        },
+        "strokeDashoffset": {
+          "type": "number",
+          "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+        },
+        "widthProfile": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WidthStop"
+          },
+          "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+        },
+        "fillSwatch": {
+          "type": "string",
+          "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+        },
+        "strokeSwatch": {
+          "type": "string",
+          "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+        }
+      },
+      "required": [
+        "fill",
+        "stroke",
+        "strokeWidth"
+      ],
+      "additionalProperties": false
+    },
+    "Gradient": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/definitions/LinearGradient"
+        },
+        {
+          "$ref": "#/definitions/RadialGradient"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "LinearGradient": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "linear"
+        },
+        "x1": {
+          "type": "number",
+          "description": "Endpoints in objectBoundingBox units (0..1)."
+        },
+        "y1": {
+          "type": "number"
+        },
+        "x2": {
+          "type": "number"
+        },
+        "y2": {
+          "type": "number"
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "stops"
+      ],
+      "additionalProperties": false
+    },
+    "GradientStop": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number",
+          "description": "0..1 position along the gradient."
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color ('#rgb' / '#rrggbb')."
+        },
+        "opacity": {
+          "type": "number",
+          "description": "0..1; omitted = 1 (fully opaque)."
+        }
+      },
+      "required": [
+        "offset",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "RadialGradient": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "radial"
+        },
+        "cx": {
+          "type": "number",
+          "description": "Center + radius in objectBoundingBox units (0..1)."
+        },
+        "cy": {
+          "type": "number"
+        },
+        "r": {
+          "type": "number"
+        },
+        "fx": {
+          "type": "number",
+          "description": "Optional focal point (defaults to center)."
+        },
+        "fy": {
+          "type": "number"
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "cx",
+        "cy",
+        "r",
+        "stops"
+      ],
+      "additionalProperties": false
+    },
+    "WidthStop": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "w"
+      ],
+      "additionalProperties": false,
+      "description": "One station of a variable-width stroke: `t` is the arc-length fraction 0..1 along the path, `w` multiplies strokeWidth there (0..MAX_WIDTH_SCALE)."
+    },
+    "PathData": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PathNode"
+          }
+        },
+        "closed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "nodes",
+        "closed"
+      ],
+      "additionalProperties": false
+    },
+    "PathNode": {
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "in": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "out": {
+          "$ref": "#/definitions/PathPoint"
+        }
+      },
+      "required": [
+        "anchor"
+      ],
+      "additionalProperties": false
+    },
+    "PathPoint": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "PrimitiveSpec": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "polygon",
+            "star"
+          ]
+        },
+        "cx": {
+          "type": "number"
+        },
+        "cy": {
+          "type": "number"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "sides": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "innerRatio": {
+          "type": "number"
+        },
+        "cornerRadius": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "cx",
+        "cy",
+        "radius",
+        "rotation",
+        "cornerRadius"
+      ],
+      "additionalProperties": false,
+      "description": "Editable parameters of a stamped polygon/star (slice 35). Lives on the vector asset; present until the path is node-edited (which detaches it). cx/cy/radius/ rotation are in the asset's normalized LOCAL frame so a re-edit keeps the centre."
+    },
+    "SymbolAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "symbol"
+        },
+        "name": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Library folder holding this item (roadmap 11). Absent = library root."
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SceneObject"
+          },
+          "description": "The symbol's own scene graph. Reuses SceneObject + the timeline machinery; `parentId` references resolve WITHIN this list (groups inside a symbol work unchanged)."
+        },
+        "width": {
+          "type": "number",
+          "description": "Intrinsic content size (library thumbnail / future clip). Not a hard clip in 47a."
+        },
+        "height": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number",
+          "description": "The symbol's manual timeline-length override (seconds). 0 = AUTO: the effective duration is the intrinsic `objectsMaxKeyframeTime(objects)`. > 0 = the symbol's effective loop/clip length, used by `symbolEffectiveDuration` in the flattenInstances time remap (47c manual-override)."
+        },
+        "clip": {
+          "type": "boolean",
+          "description": "When true, every instance of this symbol clips its rendered content to the [0, width] × [0, height] box in the symbol's local coordinate space (slice 47e). Absent / false = no clip (current behaviour, byte-identical parity)."
+        },
+        "button": {
+          "type": "boolean",
+          "description": "Button symbol (spec 2026-11-19-button-symbols): instances switch between the Up, Over and Down states as the pointer hovers and presses them in interactive players (editor preview, exported HTML). Each top-level object inside picks its states via `buttonStates`. Static renders (SVG/raster/video/Lottie exports, the editor at rest) show the Up state. Absent / false = an ordinary clip symbol (parity)."
+        },
+        "scale9": {
+          "$ref": "#/definitions/Scale9Grid",
+          "description": "9-slice scaling (roadmap 13): guides inset from the symbol's content box. A scaled instance keeps its corners' size, stretches its edges along one axis and its middle both ways. Absent = ordinary scaling (parity)."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "objects",
+        "width",
+        "height",
+        "duration"
+      ],
+      "additionalProperties": false,
+      "description": "A reusable, self-contained animated scene (Flash \"MovieClip\"). Instanced by ordinary SceneObjects whose `assetId` points here — exactly as an SVG-asset object points at an SvgAsset. Editing this definition propagates to every instance (they share it). The instance-composition engine (`flattenInstances`) expands an instance into this scene's objects at compute time, composing the instance transform + opacity (slice 47a)."
+    },
+    "SceneObject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "assetId": {
+          "type": "string"
+        },
+        "zOrder": {
+          "type": "number"
+        },
+        "parentId": {
+          "type": "string"
+        },
+        "isGroup": {
+          "type": "boolean",
+          "description": "True for a group CONTAINER object (slice 45): no asset, its own STATIC transform; children reference it via `parentId`. Skipped by shape rendering — its transform composes onto its children at compute time (a group has no DOM node)."
+        },
+        "hidden": {
+          "type": "boolean",
+          "description": "When true, the object is not rendered on the Stage or in the export."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "When true, the object is non-interactive on the Stage (editor-only; still renders/exports)."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (Flash guide layer, spec 2026-11-15-bitmap-import): shown and editable in the editor but never drawn in any export (SVG/HTML/CSS/raster/GIF/video) or preview. On a group container the whole subtree is a guide. A guide never acts as a mask. Absent = ordinary object (parity)."
+        },
+        "blendMode": {
+          "$ref": "#/definitions/BlendMode",
+          "description": "Blend mode (spec 2026-11-15-blend-modes), static. On a group the whole subtree is composited first and then blended as one. Absent = normal (parity)."
+        },
+        "anchorX": {
+          "type": "number"
+        },
+        "anchorY": {
+          "type": "number"
+        },
+        "base": {
+          "$ref": "#/definitions/Transform2D",
+          "description": "Static values used for a property when it has no keyframes."
+        },
+        "tracks": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "y": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "scaleX": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "scaleY": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "opacity": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "skewX": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "skewY": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "rotationX": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "rotationY": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "width": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "height": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "cornerRadius": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "radiusX": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "radiusY": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "sides": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "starPoints": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "innerRatio": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "primitiveRotation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "textPathOffset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "shapeBase": {
+          "$ref": "#/definitions/ResolvedGeometry",
+          "description": "Static geometry values for vector objects when a geometry property has no keyframes."
+        },
+        "shapeTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShapeKeyframe"
+          },
+          "description": "Present iff this path object is being morphed. The asset's `path` is the static base, used only when this is absent/empty."
+        },
+        "boolean": {
+          "type": "object",
+          "properties": {
+            "op": {
+              "$ref": "#/definitions/BoolOp"
+            },
+            "operandIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "op",
+            "operandIds"
+          ],
+          "additionalProperties": false,
+          "description": "When present, this object is a LIVE boolean node: its rendered path is computed every frame by clipping `operandIds` (root-scene object ids) with `op`. The object's VectorAsset supplies paint only; its `path` is an unused fallback. (Animated-boolean slice 1.)"
+        },
+        "colorTracks": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ColorKeyframe"
+              }
+            },
+            "stroke": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ColorKeyframe"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "description": "Per-property animated colors for vector objects. Absent property -> the asset's static VectorStyle color stands."
+        },
+        "gradientTracks": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/GradientKeyframe"
+              }
+            },
+            "stroke": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/GradientKeyframe"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "description": "Per-property animated gradients for vector objects. Absent property -> the asset's static VectorStyle gradient (or solid paint) stands. A non-empty track governs that property's paint over time."
+        },
+        "dashOffsetTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          },
+          "description": "Animated stroke-dashoffset (pathLength-normalized). A non-empty track overrides the static VectorStyle.strokeDashoffset (self-drawing effect)."
+        },
+        "trim": {
+          "$ref": "#/definitions/TrimPath",
+          "description": "Trim path window (see TrimPath). Absent = untrimmed."
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf object. Only meaningful on a plain leaf (not a group container or symbol instance — see RepeatSpec). Absent = single copy (byte-identical render)."
+        },
+        "motionPath": {
+          "$ref": "#/definitions/MotionPath",
+          "description": "When present with a non-empty progress track, the object follows this guide: x/y come from the path (overriding the x/y tracks), rotation from the tangent when orient is true. Absent -> ordinary transform."
+        },
+        "textPath": {
+          "type": "object",
+          "properties": {
+            "pathObjectId": {
+              "type": "string"
+            },
+            "startOffset": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "pathObjectId",
+            "startOffset"
+          ],
+          "additionalProperties": false,
+          "description": "Text-on-path binding (text-on-path #1): when present, this TEXT object renders along `pathObjectId`'s live world-space geometry via `<textPath>` instead of its own base/tracks transform (motionPath override precedent). `startOffset` is the static base (pathLength- normalized, 0..1 nominal but NOT clamped/wrapped); a non-empty `tracks.textPathOffset` overrides it (track-wins, mirrors every other base/track pair). Resolved by `resolveTextPath` at the project-scope seam — absent = today's plain `<text>`, byte-identical."
+        },
+        "anchorMode": {
+          "$ref": "#/definitions/AnchorMode",
+          "description": "How anchorX/anchorY are interpreted. 'absolute' (default) = user units, as for imported SVGs. 'fraction' = 0..1 of the shape bbox, resolved per-frame so the pivot stays centered while geometry animates. Vector objects use 'fraction'."
+        },
+        "symbolTime": {
+          "$ref": "#/definitions/SymbolTiming",
+          "description": "Per-instance internal-timeline remap (slice 47c). ABSENT = identity (lockstep with the parent timeline — the 47a behaviour, so existing projects and the parity test are byte-unchanged). Only consulted when the object is a symbol instance."
+        },
+        "symbolTimeTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          },
+          "description": "Per-instance TIME-REMAP track (47c keyframed). When present & non-empty it DRIVES the instance's internal clock: at parent time t the internal sample time = interpolate(track, t). `time` = parent-local seconds; `value` = internal-clock seconds. SUPERSEDES the constant symbolTime remap when non-empty. Absent/empty = unchanged (parity)."
+        },
+        "tint": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "color",
+            "amount"
+          ],
+          "additionalProperties": false,
+          "description": "Per-instance tint overlay (slice 47f). When present, all of the instance's rendered content is tinted with `color` at the given `amount` (0..1, where 0 = no tint and 1 = full multiply). Absent = no tint (parity). Only meaningful when the object is a symbol instance."
+        },
+        "freezeFirstFrame": {
+          "type": "boolean",
+          "description": "When true, the instance's internal clock is forced to 0 (first frame) regardless of the parent playhead or any symbolTime/symbolTimeTrack remap (slice 47f). Absent/false = animate normally (parity). Only meaningful for symbol instances."
+        },
+        "frames": {
+          "$ref": "#/definitions/FrameLayer",
+          "description": "Frame-by-frame layer keys (spec 2026-11-07). Only meaningful on an `isGroup` container, which it turns into a frame layer. Absent = ordinary group (parity)."
+        },
+        "frameKeyId": {
+          "type": "string",
+          "description": "The frame-layer key this object belongs to. Only meaningful on a DIRECT child of a frame layer; absent or dangling = always exposed (graceful degradation; validate warns)."
+        },
+        "isMask": {
+          "type": "boolean",
+          "description": "Mask layer (spec 2026-11-13): this object is a MASK. It is never drawn; its rendered area (alpha) reveals every object whose `maskedBy` names it. A leaf, a group (its whole subtree is mask content) or a symbol instance. Absent = ordinary object (parity)."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of an `isMask` object in the SAME object list (root, a Scene, or a symbol's objects) that masks this object — for a group container, its whole subtree. Dangling / not-a-mask / hidden mask = rendered unmasked (graceful; validate warns). Absent = unmasked (parity)."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), on an `isMask` object: 'luminance' = the mask's BRIGHTNESS reveals (white shows, black hides). Absent = alpha (area)."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "Inverted mask: what the mask covers is HIDDEN and everything else shows."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ObjectFilter"
+          },
+          "description": "Filters (spec 2026-11-13-filters): applied in order, each feeding the next, in STAGE space around the object's rendered output (a group/instance: its whole content). Absent/empty = unfiltered (parity)."
+        },
+        "filterTracks": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Keyframe"
+            }
+          },
+          "description": "Animated filter params, keyed `${filterId}.${param}`. A non-empty track wins over the filter's static `params[param]`."
+        },
+        "bone": {
+          "$ref": "#/definitions/BoneSpec",
+          "description": "Bone (spec 2026-11-13-bone-tool): only on an `isGroup` container, which it turns into a bone. The joint is the group's anchor; children (drawings, child bones) move with it; its rotation track is the pose. Absent = ordinary group (parity)."
+        },
+        "skin": {
+          "$ref": "#/definitions/SkinSpec",
+          "description": "Bone skinning (spec 2026-11-14-bone-skinning): only on a PATH vector object, which the listed bones then bend (linear blend skinning). Absent = ordinary drawing (parity)."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (specs 2026-11-16-property-modifiers, 2026-11-16-modifiers-everywhere): wiggle and loop / ping-pong per animatable channel (see `ModifierTarget`), applied by the samplers (`sampleObject`, `sampleFilters`) so every renderer and export plays them. Absent = none (parity)."
+        },
+        "textAnimator": {
+          "$ref": "#/definitions/TextAnimator",
+          "description": "Per-character text animation (spec 2026-11-16-text-animator), only on a TEXT object. Absent = the text draws as one run (parity)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Behavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Fired via the interactive session's `firePointer`/`pointerAt` chain resolution (see `resolveAuthoredChain`/`InteractiveSession` in `script/session.ts`). Absent/empty = no interactivity, parity."
+        },
+        "buttonStates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ButtonState"
+          },
+          "description": "Button states (spec 2026-11-19-button-symbols): only meaningful on an object directly inside a `button` symbol (or a group there, covering its subtree). The states it shows in; with `hit` it also enlarges the clickable area, drawn invisibly when its state is not showing. Absent = Up, Over and Down (`DEFAULT_BUTTON_STATES` in button.ts)."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "assetId",
+        "zOrder",
+        "anchorX",
+        "anchorY",
+        "base",
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "BlendMode": {
+      "type": "string",
+      "enum": [
+        "multiply",
+        "screen",
+        "overlay",
+        "darken",
+        "lighten",
+        "color-dodge",
+        "color-burn",
+        "hard-light",
+        "soft-light",
+        "difference",
+        "exclusion",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity"
+      ],
+      "description": "Blend modes (spec 2026-11-15-blend-modes): how an object's pixels combine with what is drawn beneath it — CSS/SVG `mix-blend-mode`. 'normal' is never stored (absent = normal)."
+    },
+    "Transform2D": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "scaleX": {
+          "type": "number"
+        },
+        "scaleY": {
+          "type": "number"
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "skewX": {
+          "type": "number",
+          "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+        },
+        "skewY": {
+          "type": "number",
+          "description": "Vertical skew in degrees. Absent = 0."
+        },
+        "rotationX": {
+          "type": "number",
+          "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+        },
+        "rotationY": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "scaleX",
+        "scaleY",
+        "rotation",
+        "opacity"
+      ],
+      "additionalProperties": false
+    },
+    "Keyframe": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "description": "Seconds from the start of the timeline."
+        },
+        "value": {
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing"
+        },
+        "rotationMode": {
+          "$ref": "#/definitions/RotationMode",
+          "description": "Only meaningful on the `rotation` track. Defaults to \"shortest\" when omitted."
+        }
+      },
+      "required": [
+        "time",
+        "value",
+        "easing"
+      ],
+      "additionalProperties": false
+    },
+    "Easing": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/EasingName"
+        },
+        {
+          "$ref": "#/definitions/CubicBezierEasing"
+        }
+      ]
+    },
+    "EasingName": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "easeIn",
+        "easeOut",
+        "easeInOut"
+      ]
+    },
+    "CubicBezierEasing": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "cubicBezier"
+        },
+        "p1": {
+          "type": "number"
+        },
+        "p2": {
+          "type": "number"
+        },
+        "p3": {
+          "type": "number"
+        },
+        "p4": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "additionalProperties": false
+    },
+    "RotationMode": {
+      "type": "string",
+      "enum": [
+        "shortest",
+        "raw"
+      ]
+    },
+    "ResolvedGeometry": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "cornerRadius": {
+          "type": "number"
+        },
+        "radiusX": {
+          "type": "number"
+        },
+        "radiusY": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ShapeKeyframe": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number"
+        },
+        "path": {
+          "$ref": "#/definitions/PathData"
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing"
+        },
+        "morph": {
+          "$ref": "#/definitions/MorphMode",
+          "description": "Reconciliation for the transition INTO the next keyframe. Absent = 'corresponded' (index-pad, today's behavior). 'resampled' = arc-length cross-shape morph."
+        },
+        "nodeEasings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Easing"
+          },
+          "description": "Per-node easing into the next keyframe, sparse and aligned 1:1 with path.nodes. Corresponded mode only; a hole/undefined/null falls back to the keyframe `easing`."
+        },
+        "correspondence": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Explicit a-index → b-index node map for the transition INTO the next keyframe. Corresponded mode only; absent = identity (index-pad). Editor keeps it cyclic-order-preserving; engine guards only length/range."
+        }
+      },
+      "required": [
+        "time",
+        "path",
+        "easing"
+      ],
+      "additionalProperties": false,
+      "description": "One shape keyframe: a full PathData snapshot at a time, with easing into the NEXT keyframe. Adjacent keyframes MAY differ in node count (reconciled by `reconcile` in samplePath — index-pad by default, arc-length when morph === 'resampled'). Easing is per-keyframe (not per-node) and defaults to 'linear'."
+    },
+    "MorphMode": {
+      "type": "string",
+      "enum": [
+        "corresponded",
+        "resampled"
+      ],
+      "description": "How a shape-keyframe transition reconciles differing node sets: index-pad ('corresponded', default) or arc-length cross-shape morph ('resampled')."
+    },
+    "BoolOp": {
+      "type": "string",
+      "enum": [
+        "union",
+        "subtract",
+        "intersect",
+        "exclude"
+      ],
+      "description": "Boolean path operation. Defined here (not in geom/boolean) so `SceneObject.boolean` can reference it without a types↔boolean import cycle."
+    },
+    "ColorKeyframe": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "description": "Seconds from the start of the timeline."
+        },
+        "value": {
+          "type": "string",
+          "description": "Hex color ('#rgb' / '#rrggbb'), or 'none'."
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing"
+        }
+      },
+      "required": [
+        "time",
+        "value",
+        "easing"
+      ],
+      "additionalProperties": false
+    },
+    "GradientKeyframe": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "type": "number",
+          "description": "Seconds from the start of the timeline."
+        },
+        "gradient": {
+          "$ref": "#/definitions/Gradient",
+          "description": "A full gradient snapshot (linear or radial) at this keyframe."
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing",
+          "description": "Governs the outbound transition from this keyframe (like ColorKeyframe)."
+        }
+      },
+      "required": [
+        "time",
+        "gradient",
+        "easing"
+      ],
+      "additionalProperties": false
+    },
+    "TrimPath": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "startTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          }
+        },
+        "endTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          }
+        },
+        "offsetTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "end",
+        "offset",
+        "start"
+      ],
+      "description": "Trim path (stroke draw-on window, 0..1 of path length). Absent = untrimmed (byte-identical render). Stroke-only; mutually exclusive with style.strokeDasharray — dash wins at render, the UI gates both ways."
+    },
+    "RepeatSpec": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number"
+        },
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "stagger": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "dx",
+        "dy",
+        "rotate",
+        "scale",
+        "stagger"
+      ],
+      "additionalProperties": false,
+      "description": "Repeater (art-tools #3): N transformed, time-staggered copies of a plain leaf object. Static in v1 (the runtime never creates DOM nodes per frame, so count cannot animate). Absent = single copy (byte-identical render). rotate in degrees; copy k gets translate(k·dx, k·dy) rotate(k·rotate) scale(scale^k) and plays k·stagger seconds late."
+    },
+    "MotionPath": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/definitions/PathData"
+        },
+        "orient": {
+          "type": "boolean"
+        },
+        "progress": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "orient",
+        "progress"
+      ],
+      "additionalProperties": false,
+      "description": "A motion path: the object follows `path` over the timeline, paced by `progress` (a normalized 0..1 arc-length position with per-keyframe easing). Guide coordinates are stage-space (same as base.x/base.y). `orient` rotates the object to the path tangent. Optional on SceneObject; absent or empty `progress` = no follow."
+    },
+    "AnchorMode": {
+      "type": "string",
+      "enum": [
+        "absolute",
+        "fraction"
+      ]
+    },
+    "SymbolTiming": {
+      "type": "object",
+      "properties": {
+        "startOffset": {
+          "type": "number",
+          "description": "Seconds on the PARENT timeline before this instance's internal clock starts (>= 0)."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "true = loop the symbol's internal timeline; false = play once and hold the last frame."
+        },
+        "pingPong": {
+          "type": "boolean",
+          "description": "When looping, bounce (play forward then backward) instead of wrapping. Absent/false = wrap. (47c)"
+        },
+        "playCount": {
+          "type": "number",
+          "description": "When looping, play this many full cycles then hold the final frame. Absent / 0 = loop forever. One cycle = the timeline once (wrap) or there-and-back (ping-pong). (47c)"
+        },
+        "phase": {
+          "type": "number",
+          "description": "Seconds to advance this instance's internal clock at the start, so clones of one symbol desync. Added to the elapsed internal time before looping/clamping. Absent / 0 = start at frame 0. (47c)"
+        },
+        "speed": {
+          "type": "number",
+          "description": "Internal-clock speed multiplier (1 = real-time; must be > 0)."
+        }
+      },
+      "required": [
+        "startOffset",
+        "loop",
+        "speed"
+      ],
+      "additionalProperties": false,
+      "description": "Per-instance internal-timeline remap (slice 47c)."
+    },
+    "FrameLayer": {
+      "type": "object",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FrameKey"
+          },
+          "description": "Sorted by time, unique, never empty (validate enforces)."
+        },
+        "end": {
+          "type": "number",
+          "description": "Exclusive end (seconds) of the LAST key's exposure; > last key time."
+        }
+      },
+      "required": [
+        "keys",
+        "end"
+      ],
+      "additionalProperties": false,
+      "description": "A frame-by-frame layer's keyframes, carried by an `isGroup` container. Key i is exposed on [keys[i].time, keys[i+1].time); the last key on [time, end). Nothing shows before the first key or from `end` on. Exposure is DERIVED from the sorted keys, so spans never overlap."
+    },
+    "FrameKey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "time": {
+          "type": "number",
+          "description": "Seconds, scene/symbol-local (same clock as every other track). Frame-snapped at authoring."
+        },
+        "label": {
+          "type": "string",
+          "description": "Optional frame label (Flash \"frame label\")."
+        },
+        "tween": {
+          "$ref": "#/definitions/ShapeTween",
+          "description": "Shape tween from this key's drawing to the NEXT key's drawing (spec 2026-11-13-shape-tween). The morph itself is baked into the drawings' shape/colour/opacity tracks; this marker lets the editor show, re-bake and remove it. Absent = the drawing holds (parity)."
+        }
+      },
+      "required": [
+        "id",
+        "time"
+      ],
+      "additionalProperties": false,
+      "description": "One keyframe of a frame-by-frame layer (spec 2026-11-07). Its drawing is the set of the layer's direct children whose `frameKeyId` names this key; a key nobody references is a BLANK keyframe."
+    },
+    "ShapeTween": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "shape"
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing"
+        },
+        "created": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShapeHint"
+          },
+          "description": "Shape hints (spec 2026-11-14-shape-hints): correspondence points, in the layer's local space. Absent/empty = automatic pairing."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "A frame key's shape-tween marker. `created` lists objects the tween added to the key for next-key drawings that had no partner (Remove deletes them)."
+    },
+    "ShapeHint": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "b": {
+          "$ref": "#/definitions/PathPoint"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false,
+      "description": "One shape hint: the spot `a` on the start drawing's outline morphs to the spot `b` on the end drawing's outline (each snaps to the nearest point of its outline). Layer-local coordinates."
+    },
+    "ObjectFilter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/definitions/FilterKind"
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "color": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "params"
+      ],
+      "additionalProperties": false,
+      "description": "One entry of an object's filter stack. `params` holds static numeric values (missing ones take FILTER_DEFAULTS); `color` applies to dropShadow/glow; `enabled: false` skips the filter."
+    },
+    "FilterKind": {
+      "type": "string",
+      "enum": [
+        "blur",
+        "dropShadow",
+        "glow",
+        "adjustColor"
+      ],
+      "description": "Filter kinds (spec 2026-11-13-filters)."
+    },
+    "BoneSpec": {
+      "type": "object",
+      "properties": {
+        "length": {
+          "type": "number",
+          "description": "Rest length (> 0)."
+        },
+        "angle": {
+          "type": "number",
+          "description": "Rest direction in degrees (0 = +x, clockwise-positive like rotation)."
+        },
+        "min": {
+          "type": "number",
+          "description": "Joint limits on the bone's rotation (degrees), applied by IK and pose drags."
+        },
+        "max": {
+          "type": "number"
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "IK never rotates a pinned bone (or anything above it)."
+        },
+        "spring": {
+          "$ref": "#/definitions/BoneSpring",
+          "description": "Spring (spec 2026-11-14-bone-springs): follow-through on top of the keyed rotation."
+        }
+      },
+      "required": [
+        "length",
+        "angle"
+      ],
+      "additionalProperties": false,
+      "description": "A bone's rest geometry and joint limits (spec 2026-11-13-bone-tool). The rest tip is anchor + length·(cos, sin)(angle) in the bone's local space."
+    },
+    "BoneSpring": {
+      "type": "object",
+      "properties": {
+        "strength": {
+          "type": "number"
+        },
+        "damping": {
+          "type": "number"
+        },
+        "baked": {
+          "type": "object",
+          "properties": {
+            "fps": {
+              "type": "number"
+            },
+            "offsets": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "required": [
+            "fps",
+            "offsets"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "strength",
+        "damping"
+      ],
+      "additionalProperties": false,
+      "description": "Flash-style bone spring. `strength` 1–100 (0 = off) sets how quickly the bone returns to its keyed angle; `damping` 0–100 how fast the wobble dies. `baked` is DERIVED data — the simulated rotation offset (degrees) per frame from time 0 at `fps`, added to the keyed rotation when sampling — re-simulated by the editor/builders whenever the armature's motion changes."
+    },
+    "SkinSpec": {
+      "type": "object",
+      "properties": {
+        "bones": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "binds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Mat2D"
+          }
+        },
+        "weights": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "bones",
+        "binds",
+        "weights"
+      ],
+      "additionalProperties": false,
+      "description": "Bone skinning (spec 2026-11-14-bone-skinning). `binds[i]` maps path-local coordinates to bone `bones[i]`'s local space at bind time; `weights[n][i]` is node n's weight for that bone (each row sums to 1; a node's handles share its weights)."
+    },
+    "Mat2D": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "description": "A 2D affine matrix [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f."
+    },
+    "PropertyModifier": {
+      "type": "object",
+      "properties": {
+        "wiggle": {
+          "$ref": "#/definitions/Wiggle"
+        },
+        "loop": {
+          "$ref": "#/definitions/LoopMode"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Procedural motion on one numeric property, with no hand-placed keys."
+    },
+    "Wiggle": {
+      "type": "object",
+      "properties": {
+        "amplitude": {
+          "type": "number"
+        },
+        "frequency": {
+          "type": "number"
+        },
+        "seed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "amplitude",
+        "frequency"
+      ],
+      "additionalProperties": false,
+      "description": "Smooth, deterministic random motion added to a property: up to `amplitude` (property units) either side, changing direction about `frequency` times a second. `seed` picks the pattern."
+    },
+    "LoopMode": {
+      "type": "string",
+      "enum": [
+        "cycle",
+        "pingpong"
+      ],
+      "description": "Property modifiers (spec 2026-11-16-property-modifiers). `cycle` repeats the keyed span after the last key; `pingpong` plays it back and forth."
+    },
+    "TextAnimator": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string",
+          "enum": [
+            "char",
+            "word"
+          ]
+        },
+        "start": {
+          "type": "number",
+          "description": "When the first unit starts (seconds)."
+        },
+        "stagger": {
+          "type": "number",
+          "description": "Delay between consecutive units (seconds, >= 0)."
+        },
+        "duration": {
+          "type": "number",
+          "description": "How long each unit takes (seconds, >= 0; 0 = snaps, a typewriter)."
+        },
+        "easing": {
+          "$ref": "#/definitions/EasingName",
+          "description": "Per-unit easing (default easeOut)."
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "reverse",
+            "center",
+            "random"
+          ],
+          "description": "Which unit goes first (default forward). `random` uses `seed`."
+        },
+        "seed": {
+          "type": "number"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "in",
+            "out"
+          ],
+          "description": "'in' (default) animates from `from` to rest; 'out' from rest to `from`."
+        },
+        "from": {
+          "type": "object",
+          "properties": {
+            "opacity": {
+              "type": "number"
+            },
+            "dx": {
+              "type": "number"
+            },
+            "dy": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "The pose a unit animates from (in) or to (out). Missing fields = rest."
+        }
+      },
+      "required": [
+        "by",
+        "start",
+        "stagger",
+        "duration",
+        "from"
+      ],
+      "additionalProperties": false,
+      "description": "Per-character text animation (spec 2026-11-16-text-animator). A TEXT object's letters (or words) animate one after another: each unit eases between `from` and its rest pose (opacity 1, no offset, no rotation) over `duration`, starting `stagger` seconds after the previous unit."
+    },
+    "Behavior": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PointerEventKind"
+            },
+            {
+              "$ref": "#/definitions/GlobalEventKind"
+            }
+          ]
+        },
+        "key": {
+          "type": "string",
+          "description": "keydown/keyup: exact `KeyboardEvent.key` match ('ArrowLeft', ' ', 'a'). Auto-repeat (`event.repeat`) is ignored."
+        },
+        "sceneId": {
+          "type": "string",
+          "description": "sceneStart/sceneEnd: scene id; absent = every scene."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BehaviorAction"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "event",
+        "actions"
+      ],
+      "additionalProperties": false,
+      "description": "One event → actions binding. Lives either on a `SceneObject.behaviors` (pointer events only) or on `InteractionModel.handlers` (global events only; validate rejects the mismatched kind on either side — see spec §3)."
+    },
+    "PointerEventKind": {
+      "type": "string",
+      "enum": [
+        "click",
+        "pointerdown",
+        "pointerup",
+        "hoverEnter",
+        "hoverLeave"
+      ],
+      "description": "Events dispatched on an authored OBJECT (via the interactive session's chain resolution). `hoverEnter`/`hoverLeave` are driven by `pointerAt` chain-diffing, never fired directly."
+    },
+    "GlobalEventKind": {
+      "type": "string",
+      "enum": [
+        "keydown",
+        "keyup",
+        "sceneStart",
+        "sceneEnd",
+        "tick"
+      ],
+      "description": "Events dispatched PROJECT-WIDE (`InteractionModel.handlers`), never on an object."
+    },
+    "BehaviorAction": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "play",
+            "pause",
+            "stop",
+            "seek",
+            "gotoScene",
+            "setVar",
+            "show",
+            "hide",
+            "setOpacity",
+            "setPosition",
+            "setText"
+          ]
+        },
+        "args": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id). Expression args (SavigScript source strings, evaluated at fire time): seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value. targetId absent ⇒ the behavior's own object; project-level handlers MUST name one for object actions."
+        },
+        "if": {
+          "type": "string",
+          "description": "Guard expression; absent = always. Non-boolean or errored guard ⇒ action skipped."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "One imperative step inside a `Behavior`."
+    },
+    "ButtonState": {
+      "type": "string",
+      "enum": [
+        "up",
+        "over",
+        "down",
+        "hit"
+      ],
+      "description": "The four states of a button symbol. `hit` content is never drawn; it only catches the pointer."
+    },
+    "Scale9Grid": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "right": {
+          "type": "number"
+        },
+        "bottom": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number",
+          "description": "The content box the insets are measured in."
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ],
+      "additionalProperties": false,
+      "description": "A 9-slice grid: each guide's distance in from that edge of the symbol's content box (symbol units). The box is stored with the grid (symbol content keeps its authored coordinates, so it rarely starts at 0,0); absent box fields fall back to [0,width] x [0,height]."
+    },
+    "TextAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "text"
+        },
+        "name": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "fontSize": {
+          "type": "number"
+        },
+        "fontFamily": {
+          "type": "string"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "stroke": {
+          "type": "string"
+        },
+        "strokeWidth": {
+          "type": "number"
+        },
+        "textAnchor": {
+          "type": "string",
+          "enum": [
+            "start",
+            "middle",
+            "end"
+          ]
+        },
+        "fillSwatch": {
+          "type": "string",
+          "description": "Global swatch links (roadmap 12), as on `VectorStyle`."
+        },
+        "strokeSwatch": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "content",
+        "fontSize",
+        "fill"
+      ],
+      "additionalProperties": false,
+      "description": "A text asset (M5 slice 9): a `SceneObject` referencing it renders as an SVG `<text>`. Positioned by the object's base transform (text-before-edge baseline, so base.y is the top); animates via the generic transform/opacity tracks (content/style are static in v1)."
+    },
+    "ImageAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "image"
+        },
+        "name": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Library folder holding this item (roadmap 11). Absent = library root."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/gif",
+            "image/webp"
+          ]
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "`data:<mimeType>;base64,<payload>`."
+        },
+        "width": {
+          "type": "number",
+          "description": "Intrinsic (natural) pixel size; the object's local box."
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "mimeType",
+        "dataUrl",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false,
+      "description": "A bitmap image asset (spec 2026-11-15-bitmap-import): a `SceneObject` referencing it renders the picture in a `width` x `height` box at its local origin, positioned/animated like an imported SVG (absolute anchor, generic transform/opacity tracks). The pixels travel INLINE as a base64 `data:` URL so every surface (editor, SVG/HTML export, raster, MCP) renders it with no binary plumbing. Only PNG / JPEG / GIF / WebP are accepted (sanitizeImages enforces it on load)."
+    },
+    "AudioClip": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "assetId": {
+          "type": "string"
+        },
+        "startTime": {
+          "type": "number",
+          "description": "Timeline time (seconds) at which the clip begins."
+        },
+        "inPoint": {
+          "type": "number",
+          "description": "Source in-point (seconds into the audio asset)."
+        },
+        "outPoint": {
+          "type": "number",
+          "description": "Source out-point (seconds into the audio asset)."
+        },
+        "volume": {
+          "type": "number",
+          "description": "0..1 linear gain."
+        },
+        "trackId": {
+          "type": "string"
+        },
+        "fadeIn": {
+          "type": "number",
+          "description": "Fade-in/out lengths in seconds (linear), clamped to clip length. Absent = no fade."
+        },
+        "fadeOut": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "assetId",
+        "startTime",
+        "inPoint",
+        "outPoint",
+        "volume"
+      ],
+      "additionalProperties": false
+    },
+    "Camera": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/definitions/CameraPose"
+        },
+        "tracks": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "y": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "zoom": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Keyframe"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "zoom": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Camera modifiers (spec 2026-11-16-modifiers-everywhere): wiggle (camera shake) and loop per axis, applied by `sampleCamera`. Absent = none (parity)."
+        }
+      },
+      "required": [
+        "base",
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "CameraPose": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "zoom": {
+          "type": "number"
+        },
+        "rotation": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "zoom",
+        "rotation"
+      ],
+      "additionalProperties": false,
+      "description": "Camera pose = what the camera looks at (M5 slice 8a)."
+    },
+    "Scene": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SceneObject"
+          }
+        },
+        "duration": {
+          "type": "number"
+        },
+        "camera": {
+          "$ref": "#/definitions/Camera"
+        },
+        "transitionIn": {
+          "$ref": "#/definitions/Transition"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "objects",
+        "duration"
+      ],
+      "additionalProperties": false,
+      "description": "One shot in a multi-scene sequence. Scenes play in order on the master timeline. `objects` is the scene's own scene-graph (same shape as `Project.objects`); `duration` is the authored on-screen dwell (seconds); `camera` is the per-scene view transform (absent = identity)."
+    },
+    "Transition": {
+      "description": "A transition INTO a scene from the previous one. `cut` = instant (default; absent ⇒ cut). `crossfade`/`dip` are authored in 8b-4; their overlap math is not implemented in 8b-1a.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "cut"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "crossfade"
+            },
+            "duration": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "duration"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "dip"
+            },
+            "duration": {
+              "type": "number"
+            },
+            "color": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "duration",
+            "color"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    },
+    "MotionPreset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/definitions/MotionPresetCategory"
+        },
+        "duration": {
+          "type": "number",
+          "description": "Default duration in seconds."
+        },
+        "tracks": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PresetTrack"
+            },
+            "y": {
+              "$ref": "#/definitions/PresetTrack"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PresetTrack"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PresetTrack"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PresetTrack"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PresetTrack"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "duration",
+        "tracks"
+      ],
+      "additionalProperties": false
+    },
+    "MotionPresetCategory": {
+      "type": "string",
+      "enum": [
+        "entrance",
+        "exit",
+        "emphasis",
+        "custom"
+      ]
+    },
+    "PresetTrack": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/PresetValueMode"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PresetKey"
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "keys"
+      ],
+      "additionalProperties": false
+    },
+    "PresetValueMode": {
+      "type": "string",
+      "enum": [
+        "offset",
+        "factor",
+        "absolute"
+      ],
+      "description": "How a preset value relates to the object's value where the preset starts: `offset` base + v (position, rotation); `factor` base × v (scale, opacity); `absolute` v."
+    },
+    "PresetKey": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number",
+          "description": "0..1 of the preset's duration."
+        },
+        "v": {
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing",
+          "description": "Easing of the segment that starts here (default 'easeInOut')."
+        }
+      },
+      "required": [
+        "t",
+        "v"
+      ],
+      "additionalProperties": false
+    },
+    "AudioTrack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "gain": {
+          "type": "number",
+          "description": "0..1 linear."
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "solo": {
+          "type": "boolean"
+        },
+        "pan": {
+          "type": "number",
+          "description": "-1..1; absent = 0 (center)."
+        },
+        "filter": {
+          "$ref": "#/definitions/AudioFilter"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "gain",
+        "muted",
+        "solo"
+      ],
+      "additionalProperties": false,
+      "description": "A mixer lane. Clips reference a track via `AudioClip.trackId`; a clip with no (or a dangling) trackId plays on the implicit DEFAULT track (gain 1, unmuted, no pan/filter) — legacy parity."
+    },
+    "AudioFilter": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "lowpass",
+            "highpass"
+          ]
+        },
+        "frequency": {
+          "type": "number",
+          "description": "Cutoff Hz."
+        }
+      },
+      "required": [
+        "kind",
+        "frequency"
+      ],
+      "additionalProperties": false,
+      "description": "Per-track effect: one biquad filter (absent = bypass)."
+    },
+    "InteractionModel": {
+      "type": "object",
+      "properties": {
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "initial": {
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "initial"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Declared upfront so reset semantics and validation are well-defined. Variables are DYNAMICALLY typed at runtime — a `setVar` may store a different type; validate does not attempt static type-checking."
+        },
+        "handlers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Behavior"
+          },
+          "description": "Global handlers (keydown/keyup/sceneStart/sceneEnd/tick only)."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Project-level interactivity: declared variables (for well-defined reset semantics) plus global event handlers. Absent ⇒ zero interactivity, byte-identical behavior (parity)."
+    },
+    "RulerGuide": {
+      "type": "object",
+      "properties": {
+        "axis": {
+          "type": "string",
+          "enum": [
+            "x",
+            "y"
+          ]
+        },
+        "pos": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "pos"
+      ],
+      "additionalProperties": false,
+      "description": "A ruler guide (spec 2026-11-19-rulers-guides): axis 'x' is a vertical line at x = pos, axis 'y' a horizontal line at y = pos, in root stage coordinates. Editor-only; never exported."
+    },
+    "LibraryFolder": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parentId": {
+          "type": "string",
+          "description": "Enclosing folder; absent = library root."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A folder in the asset library (roadmap 11)."
+    },
+    "Swatch": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string",
+          "description": "Normalized lowercase '#rrggbb'."
+        },
+        "global": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "color"
+      ],
+      "additionalProperties": false,
+      "description": "A color in the project palette (roadmap 12). A GLOBAL swatch stays linked to the fills and strokes painted from it: changing its color recolors them all."
+    }
+  }
+}

@@ -10,6 +10,7 @@
     "e2e": "playwright test",
     "lint": "eslint .",
     "build:runtime": "pnpm --filter @savig/runtime build:runtime",
+    "build:schema": "node packages/core/scripts/build-schema.mjs",
     "dev": "pnpm --filter @savig/app-react dev",
     "mcp": "pnpm --filter @savig/mcp start",
     "desktop": "pnpm --filter @savig/desktop build && pnpm --filter @savig/desktop start"
@@ -31,6 +32,7 @@
     "jsdom": "^25.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "ts-json-schema-generator": "2.10.0",
     "ts-morph": "^28.0.0",
     "tsx": "^4.22.4",
     "typescript": "^5.5.4",

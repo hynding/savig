@@ -1,0 +1,3796 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://savig.dev/schema/shortdoc.schema.json",
+  "title": "Savig ShortDoc (the declarative JSON DSL compiled by compileShort / load_dsl)",
+  "$ref": "#/definitions/ShortDoc",
+  "definitions": {
+    "ShortDoc": {
+      "type": "object",
+      "properties": {
+        "meta": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "width": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "fps": {
+              "type": "number"
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "duration": {
+              "type": "number"
+            },
+            "durationMode": {
+              "$ref": "#/definitions/DurationMode"
+            }
+          },
+          "additionalProperties": false
+        },
+        "symbols": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortSymbol"
+          },
+          "description": "Library symbols (roadmap 15 slice 2), compiled before any scene so instances can use them."
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortObject"
+          },
+          "description": "Single-scene object list. Mutually exclusive with `scenes`."
+        },
+        "camera": {
+          "$ref": "#/definitions/ShortCamera",
+          "description": "Optional animatable camera (slice 8a): a view transform over the whole short."
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortScene"
+          },
+          "description": "Multi-scene sequence. Mutually exclusive with `objects`."
+        },
+        "audio": {
+          "$ref": "#/definitions/ShortAudio",
+          "description": "Multitrack audio (project-level, regardless of `scenes`)."
+        },
+        "interactions": {
+          "$ref": "#/definitions/ShortInteractions",
+          "description": "M9 interactivity/scripting: declared variables + global handlers (project-level, regardless of `scenes`)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "DurationMode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "manual"
+      ]
+    },
+    "ShortSymbol": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "button": {
+          "type": "boolean",
+          "description": "A button symbol (Up/Over/Down/Hit states; see set_button_states)."
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortObject"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "objects"
+      ],
+      "additionalProperties": false,
+      "description": "A reusable library symbol: drawn once, placed many times with `type: 'instance'`. Editing it changes every instance. A symbol may hold instances of symbols listed BEFORE it."
+    },
+    "ShortObject": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/definitions/ShortRect"
+        },
+        {
+          "$ref": "#/definitions/ShortEllipse"
+        },
+        {
+          "$ref": "#/definitions/ShortPath"
+        },
+        {
+          "$ref": "#/definitions/ShortText"
+        },
+        {
+          "$ref": "#/definitions/ShortImage"
+        },
+        {
+          "$ref": "#/definitions/ShortFrames"
+        },
+        {
+          "$ref": "#/definitions/ShortBone"
+        },
+        {
+          "$ref": "#/definitions/ShortGroup"
+        },
+        {
+          "$ref": "#/definitions/ShortInstance"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "ShortShape": {
+      "description": "A single drawable leaf — what a frame-by-frame key can hold.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/definitions/ShortRect"
+        },
+        {
+          "$ref": "#/definitions/ShortEllipse"
+        },
+        {
+          "$ref": "#/definitions/ShortPath"
+        },
+        {
+          "$ref": "#/definitions/ShortText"
+        },
+        {
+          "$ref": "#/definitions/ShortImage"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "ShortRect": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "rect"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "Gradient": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/definitions/LinearGradient"
+        },
+        {
+          "$ref": "#/definitions/RadialGradient"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "type"
+      }
+    },
+    "LinearGradient": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "linear"
+        },
+        "x1": {
+          "type": "number",
+          "description": "Endpoints in objectBoundingBox units (0..1)."
+        },
+        "y1": {
+          "type": "number"
+        },
+        "x2": {
+          "type": "number"
+        },
+        "y2": {
+          "type": "number"
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "stops"
+      ],
+      "additionalProperties": false
+    },
+    "GradientStop": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "type": "number",
+          "description": "0..1 position along the gradient."
+        },
+        "color": {
+          "type": "string",
+          "description": "Hex color ('#rgb' / '#rrggbb')."
+        },
+        "opacity": {
+          "type": "number",
+          "description": "0..1; omitted = 1 (fully opaque)."
+        }
+      },
+      "required": [
+        "offset",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "RadialGradient": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "radial"
+        },
+        "cx": {
+          "type": "number",
+          "description": "Center + radius in objectBoundingBox units (0..1)."
+        },
+        "cy": {
+          "type": "number"
+        },
+        "r": {
+          "type": "number"
+        },
+        "fx": {
+          "type": "number",
+          "description": "Optional focal point (defaults to center)."
+        },
+        "fy": {
+          "type": "number"
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "cx",
+        "cy",
+        "r",
+        "stops"
+      ],
+      "additionalProperties": false
+    },
+    "WidthStop": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "t",
+        "w"
+      ],
+      "additionalProperties": false,
+      "description": "One station of a variable-width stroke: `t` is the arc-length fraction 0..1 along the path, `w` multiplies strokeWidth there (0..MAX_WIDTH_SCALE)."
+    },
+    "AnchorMode": {
+      "type": "string",
+      "enum": [
+        "absolute",
+        "fraction"
+      ]
+    },
+    "ShortAnimate": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "y": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "scaleX": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "scaleY": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "opacity": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "skewX": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "skewY": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "rotationX": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "rotationY": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "width": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "height": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "cornerRadius": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "radiusX": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "radiusY": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "sides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "starPoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "innerRatio": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "primitiveRotation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        },
+        "textPathOffset": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortKeyframe"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Per-property animation tracks (`x`, `y`, `scaleX`, `scaleY`, `rotation`, `opacity`, geometry…)."
+    },
+    "ShortKeyframe": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "type": "number",
+          "description": "Time in seconds."
+        },
+        "value": {
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/definitions/Easing"
+        }
+      },
+      "required": [
+        "t",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "Easing": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/EasingName"
+        },
+        {
+          "$ref": "#/definitions/CubicBezierEasing"
+        }
+      ]
+    },
+    "EasingName": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "easeIn",
+        "easeOut",
+        "easeInOut"
+      ]
+    },
+    "CubicBezierEasing": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "cubicBezier"
+        },
+        "p1": {
+          "type": "number"
+        },
+        "p2": {
+          "type": "number"
+        },
+        "p3": {
+          "type": "number"
+        },
+        "p4": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "additionalProperties": false
+    },
+    "ShortTrim": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "animate": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "end": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "offset": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "description": "Trim path (stroke draw-on window, 0..1 of path length): static base values plus optional per-property (`start`/`end`/`offset`) keyframe tracks. Mirrors `ShortCamera`'s base+animate shape."
+    },
+    "RepeatSpec": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number"
+        },
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "stagger": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "dx",
+        "dy",
+        "rotate",
+        "scale",
+        "stagger"
+      ],
+      "additionalProperties": false,
+      "description": "Repeater (art-tools #3): N transformed, time-staggered copies of a plain leaf object. Static in v1 (the runtime never creates DOM nodes per frame, so count cannot animate). Absent = single copy (byte-identical render). rotate in degrees; copy k gets translate(k·dx, k·dy) rotate(k·rotate) scale(scale^k) and plays k·stagger seconds late."
+    },
+    "ShortBehavior": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PointerEventKind"
+            },
+            {
+              "$ref": "#/definitions/GlobalEventKind"
+            }
+          ]
+        },
+        "key": {
+          "type": "string"
+        },
+        "sceneId": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "play",
+                  "pause",
+                  "stop",
+                  "seek",
+                  "gotoScene",
+                  "setVar",
+                  "show",
+                  "hide",
+                  "setOpacity",
+                  "setPosition",
+                  "setText"
+                ]
+              },
+              "args": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "if": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "event",
+        "actions"
+      ],
+      "additionalProperties": false,
+      "description": "One event → actions binding, DSL-facing (mirrors `Behavior` 1:1 — see engine/types.ts). Lives either on a `ShortObjectCommon.behaviors` entry (pointer events only) or on `ShortDoc.interactions.handlers` (global events only). `id` is optional in (a fresh one is minted when absent) and always emitted on decompile."
+    },
+    "PointerEventKind": {
+      "type": "string",
+      "enum": [
+        "click",
+        "pointerdown",
+        "pointerup",
+        "hoverEnter",
+        "hoverLeave"
+      ],
+      "description": "Events dispatched on an authored OBJECT (via the interactive session's chain resolution). `hoverEnter`/`hoverLeave` are driven by `pointerAt` chain-diffing, never fired directly."
+    },
+    "GlobalEventKind": {
+      "type": "string",
+      "enum": [
+        "keydown",
+        "keyup",
+        "sceneStart",
+        "sceneEnd",
+        "tick"
+      ],
+      "description": "Events dispatched PROJECT-WIDE (`InteractionModel.handlers`), never on an object."
+    },
+    "BlendMode": {
+      "type": "string",
+      "enum": [
+        "multiply",
+        "screen",
+        "overlay",
+        "darken",
+        "lighten",
+        "color-dodge",
+        "color-burn",
+        "hard-light",
+        "soft-light",
+        "difference",
+        "exclusion",
+        "hue",
+        "saturation",
+        "color",
+        "luminosity"
+      ],
+      "description": "Blend modes (spec 2026-11-15-blend-modes): how an object's pixels combine with what is drawn beneath it — CSS/SVG `mix-blend-mode`. 'normal' is never stored (absent = normal)."
+    },
+    "PropertyModifier": {
+      "type": "object",
+      "properties": {
+        "wiggle": {
+          "$ref": "#/definitions/Wiggle"
+        },
+        "loop": {
+          "$ref": "#/definitions/LoopMode"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Procedural motion on one numeric property, with no hand-placed keys."
+    },
+    "Wiggle": {
+      "type": "object",
+      "properties": {
+        "amplitude": {
+          "type": "number"
+        },
+        "frequency": {
+          "type": "number"
+        },
+        "seed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "amplitude",
+        "frequency"
+      ],
+      "additionalProperties": false,
+      "description": "Smooth, deterministic random motion added to a property: up to `amplitude` (property units) either side, changing direction about `frequency` times a second. `seed` picks the pattern."
+    },
+    "LoopMode": {
+      "type": "string",
+      "enum": [
+        "cycle",
+        "pingpong"
+      ],
+      "description": "Property modifiers (spec 2026-11-16-property-modifiers). `cycle` repeats the keyed span after the last key; `pingpong` plays it back and forth."
+    },
+    "ShortFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "blur": {
+          "type": "number"
+        },
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "strength": {
+          "type": "number"
+        },
+        "brightness": {
+          "type": "number"
+        },
+        "contrast": {
+          "type": "number"
+        },
+        "saturation": {
+          "type": "number"
+        },
+        "hue": {
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/definitions/FilterKind"
+        },
+        "id": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "animate": {
+          "type": "object",
+          "properties": {
+            "blur": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "dx": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "dy": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "opacity": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "strength": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "brightness": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "contrast": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "saturation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "hue": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "One filter, DSL-facing: kind + flat static params (omitted = default), optional static color, `enabled: false` to keep it but skip it, and per-param keyframe tracks in `animate`. E.g. `{ kind: 'glow', color: '#ffcc00', blur: 8, animate: { strength: [{ t: 0, value: 0 }, { t: 1, value: 2 }] } }`."
+    },
+    "FilterKind": {
+      "type": "string",
+      "enum": [
+        "blur",
+        "dropShadow",
+        "glow",
+        "adjustColor"
+      ],
+      "description": "Filter kinds (spec 2026-11-13-filters)."
+    },
+    "ShortEllipse": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "ellipse"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "ShortPath": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "path"
+        },
+        "path": {
+          "$ref": "#/definitions/PathData"
+        }
+      },
+      "required": [
+        "type",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "PathData": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PathNode"
+          }
+        },
+        "closed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "nodes",
+        "closed"
+      ],
+      "additionalProperties": false
+    },
+    "PathNode": {
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "in": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "out": {
+          "$ref": "#/definitions/PathPoint"
+        }
+      },
+      "required": [
+        "anchor"
+      ],
+      "additionalProperties": false
+    },
+    "PathPoint": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "ShortText": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "content": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "fontSize": {
+          "type": "number"
+        },
+        "fontFamily": {
+          "type": "string"
+        },
+        "textAnchor": {
+          "type": "string",
+          "enum": [
+            "start",
+            "middle",
+            "end"
+          ]
+        },
+        "textAnimation": {
+          "$ref": "#/definitions/TextAnimationInput",
+          "description": "Per-character animation (spec 2026-11-16-text-animator): a full animator, or `preset` (typewriter, fadeUp, dropIn, wordsUp, scatter, fadeOut) plus overrides."
+        }
+      },
+      "required": [
+        "type",
+        "content",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "TextAnimationInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "char",
+            "word"
+          ]
+        },
+        "start": {
+          "type": "number",
+          "description": "When the first unit starts (seconds)."
+        },
+        "stagger": {
+          "type": "number",
+          "description": "Delay between consecutive units (seconds, >= 0)."
+        },
+        "duration": {
+          "type": "number",
+          "description": "How long each unit takes (seconds, >= 0; 0 = snaps, a typewriter)."
+        },
+        "easing": {
+          "$ref": "#/definitions/EasingName",
+          "description": "Per-unit easing (default easeOut)."
+        },
+        "order": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "reverse",
+            "center",
+            "random"
+          ],
+          "description": "Which unit goes first (default forward). `random` uses `seed`."
+        },
+        "seed": {
+          "type": "number"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "in",
+            "out"
+          ],
+          "description": "'in' (default) animates from `from` to rest; 'out' from rest to `from`."
+        },
+        "from": {
+          "type": "object",
+          "properties": {
+            "opacity": {
+              "type": "number"
+            },
+            "dx": {
+              "type": "number"
+            },
+            "dy": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "The pose a unit animates from (in) or to (out). Missing fields = rest."
+        }
+      }
+    },
+    "ShortImage": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "image"
+        },
+        "src": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "src",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "A bitmap image (spec 2026-11-15-bitmap-import): `src` is a base64 PNG/JPEG/GIF/WebP data URL; (x, y) is the top-left; width/height default to the natural size (one given keeps the aspect)."
+    },
+    "ShortFrames": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "frames"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "time": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "objects": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/ShortShape"
+                }
+              },
+              "tween": {
+                "$ref": "#/definitions/ShortTween"
+              }
+            },
+            "required": [
+              "time",
+              "objects"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers: a frame layer can be a mask (an animated, hand-drawn mask) or be masked."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance"
+        },
+        "maskInvert": {
+          "type": "boolean"
+        },
+        "maskedBy": {
+          "type": "string"
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters on the whole layer (applied to every drawing)."
+        }
+      },
+      "required": [
+        "type",
+        "keys"
+      ],
+      "additionalProperties": false,
+      "description": "A frame-by-frame layer (spec 2026-11-07 §DSL): a run of keys, each showing its own drawing from its `time` until the next key (the last one until `end`). Key objects are in the layer's local space — the layer sits at (x, y), default 0,0 = artboard space. `end` defaults to one frame past the last key. Groups inside a key are out of DSL scope (as at the top level)."
+    },
+    "ShortTween": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "shape"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "easing": {
+              "$ref": "#/definitions/Easing"
+            },
+            "hints": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShapeHint"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "description": "Shape tween on a frames key (spec 2026-11-13-shape-tween): the key's drawing morphs into the next key's drawing. `'shape'` = linear; `{ easing }` picks the easing; `hints` (spec 2026-11-14-shape-hints) pin spots: `{ a: {x,y}, b: {x,y} }` in layer space — the start outline's point nearest `a` morphs to the end outline's point nearest `b`."
+    },
+    "ShapeHint": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "b": {
+          "$ref": "#/definitions/PathPoint"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "additionalProperties": false,
+      "description": "One shape hint: the spot `a` on the start drawing's outline morphs to the spot `b` on the end drawing's outline (each snaps to the nearest point of its outline). Layer-local coordinates."
+    },
+    "ShortBone": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "bone"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "length": {
+          "type": "number"
+        },
+        "angle": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "spring": {
+          "type": "object",
+          "properties": {
+            "strength": {
+              "type": "number"
+            },
+            "damping": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "strength"
+          ],
+          "additionalProperties": false,
+          "description": "Spring follow-through (0–100 each; damping defaults to 30) — baked when the short compiles."
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "oneOf": [
+              {
+                "$ref": "#/definitions/ShortBone"
+              },
+              {
+                "$ref": "#/definitions/ShortRect"
+              },
+              {
+                "$ref": "#/definitions/ShortEllipse"
+              },
+              {
+                "$ref": "#/definitions/ShortPath"
+              },
+              {
+                "$ref": "#/definitions/ShortText"
+              },
+              {
+                "$ref": "#/definitions/ShortImage"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "type"
+            }
+          }
+        }
+      },
+      "required": [
+        "type",
+        "length"
+      ],
+      "additionalProperties": false,
+      "description": "A bone (spec 2026-11-13-bone-tool §Agent parity): a nested armature tree. `x`/`y` is the joint in the parent bone's space — artboard space at rest — and a child bone without `x`/`y` starts at its parent's tip. `children` are child bones and the drawings attached to this bone, written in REST-pose coordinates (they follow the bone once it rotates). `animate.rotation` is the pose (degrees away from rest, keyed over time); `base.rotation` a static pose."
+    },
+    "ShortGroup": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "group"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortObject"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ],
+      "additionalProperties": false,
+      "description": "A group (roadmap 15 slice 2): `children` are written in the group's own space (artboard space while the group is untransformed). The pivot defaults to the children's bounding-box centre; `anchor` ({ x, y } absolute) overrides it. `base` / `animate` move the whole group."
+    },
+    "ShortInstance": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "fill": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "stroke": {
+              "type": "string",
+              "description": "CSS color, or the literal 'none'."
+            },
+            "strokeWidth": {
+              "type": "number"
+            },
+            "strokeLinecap": {
+              "type": "string",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ],
+              "description": "Optional; render default 'butt'."
+            },
+            "strokeLinejoin": {
+              "type": "string",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ],
+              "description": "Optional; render default 'miter'."
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, fill is painted with this gradient (overrides `fill` + any fill color track)."
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/Gradient",
+              "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "strokeDasharray": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke."
+            },
+            "strokeDashoffset": {
+              "type": "number",
+              "description": "Static dash phase in pathLength-normalized units. Absent = 0."
+            },
+            "widthProfile": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/WidthStop"
+              },
+              "description": "Variable-width stroke (spec 2026-11-18-variable-width), path shapes only: stations along the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width."
+            },
+            "fillSwatch": {
+              "type": "string",
+              "description": "Global swatch link (roadmap 12): the id of the project swatch this fill was painted from. The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch recolors every live link. Editor/agent bookkeeping only, never rendered."
+            },
+            "strokeSwatch": {
+              "type": "string",
+              "description": "Global swatch link for `stroke` (see `fillSwatch`)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "scaleX": {
+              "type": "number"
+            },
+            "scaleY": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            },
+            "opacity": {
+              "type": "number"
+            },
+            "skewX": {
+              "type": "number",
+              "description": "Horizontal skew in degrees (Flash Free Transform skew), applied about the anchor after rotation and before scale. Absent = 0 (older projects; keeps documents byte-stable)."
+            },
+            "skewY": {
+              "type": "number",
+              "description": "Vertical skew in degrees. Absent = 0."
+            },
+            "rotationX": {
+              "type": "number",
+              "description": "3D rotation (spec 2026-11-18-3d-rotation): degrees about the object's own horizontal axis (tips the top away) and vertical axis (turns it like a door), drawn as an orthographic projection about the anchor, after scale and before skew. Absent = 0 (byte-stable)."
+            },
+            "rotationY": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Static transform overrides applied after creation (rotation/scale/opacity/…)."
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "mode": {
+              "$ref": "#/definitions/AnchorMode"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false,
+          "description": "Rotation/scale pivot override. `mode` omitted keeps the builder default ('fraction' for vector shapes — x/y are then 0..1 of the shape bbox — 'absolute' for text). Lets a doc rotate a limb from its joint (`{ x: 0.5, y: 0 }` = top-centre) instead of the bbox centre."
+        },
+        "animate": {
+          "$ref": "#/definitions/ShortAnimate"
+        },
+        "trim": {
+          "$ref": "#/definitions/ShortTrim"
+        },
+        "repeat": {
+          "$ref": "#/definitions/RepeatSpec",
+          "description": "Repeater (art-tools #3): N transformed, time-staggered copies of this leaf. Absent = single copy. Mirrors `SceneObject.repeat` exactly (static spec, no keyframe sub-shape)."
+        },
+        "behaviors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          },
+          "description": "Pointer-event behaviors (M9 interactivity/scripting). Compiled via `addBehavior` right after the object is created, in array order."
+        },
+        "mask": {
+          "type": "boolean",
+          "description": "Mask layers (spec 2026-11-13): this object is a MASK — never drawn; its filled area reveals every object whose `maskedBy` names it."
+        },
+        "maskType": {
+          "type": "string",
+          "const": "luminance",
+          "description": "Mask modes (spec 2026-11-14-mask-modes), with `mask: true`: 'luminance' = the mask's brightness reveals (white shows, black hides) instead of its area."
+        },
+        "maskInvert": {
+          "type": "boolean",
+          "description": "With `mask: true`: inverted — the mask HIDES what it covers and shows everything else."
+        },
+        "maskedBy": {
+          "type": "string",
+          "description": "Id of a `mask: true` object (anywhere in the same doc's object list) that masks this one."
+        },
+        "guide": {
+          "type": "boolean",
+          "description": "Guide (spec 2026-11-15-bitmap-import): shown in the editor, left out of every export."
+        },
+        "blend": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BlendMode"
+            },
+            {
+              "type": "string",
+              "const": "normal"
+            }
+          ],
+          "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimStart": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimEnd": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "trimOffset": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "motionProgress": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fill": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "stroke": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "fillGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "strokeGradient": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "shape": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/PropertyModifier"
+          },
+          "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortFilter"
+          },
+          "description": "Filters & color effects (spec 2026-11-13-filters), applied in order."
+        },
+        "skin": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it becomes a path). Bound against the armature at REST, after the whole doc is built; needs an `id`. Written in rest-pose coordinates, like attached drawings."
+        },
+        "type": {
+          "type": "string",
+          "const": "instance"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "symbol"
+      ],
+      "additionalProperties": false,
+      "description": "An instance of a `doc.symbols` entry (roadmap 15 slice 2). With `x`/`y` the symbol content's centre lands there; otherwise `base.x`/`base.y` offset it from where the content was drawn. The pivot is the content's centre unless `anchor` ({ x, y } absolute) says otherwise."
+    },
+    "ShortCamera": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "zoom": {
+              "type": "number"
+            },
+            "rotation": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "animate": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "y": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "zoom": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "rotation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "zoom": {
+              "$ref": "#/definitions/PropertyModifier"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyModifier"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Camera modifiers (spec 2026-11-16-modifiers-everywhere): wiggle (shake) / loop per axis."
+        }
+      },
+      "additionalProperties": false
+    },
+    "ShortScene": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortObject"
+          }
+        },
+        "camera": {
+          "$ref": "#/definitions/ShortCamera"
+        },
+        "transitionIn": {
+          "$ref": "#/definitions/Transition"
+        }
+      },
+      "required": [
+        "duration",
+        "objects"
+      ],
+      "additionalProperties": false
+    },
+    "Transition": {
+      "description": "A transition INTO a scene from the previous one. `cut` = instant (default; absent ⇒ cut). `crossfade`/`dip` are authored in 8b-4; their overlap math is not implemented in 8b-1a.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "cut"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "crossfade"
+            },
+            "duration": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "duration"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "dip"
+            },
+            "duration": {
+              "type": "number"
+            },
+            "color": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "duration",
+            "color"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    },
+    "ShortAudio": {
+      "type": "object",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "gain": {
+                "type": "number"
+              },
+              "pan": {
+                "type": "number"
+              },
+              "filter": {
+                "$ref": "#/definitions/AudioFilter"
+              },
+              "clips": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/ShortAudioClip"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortAudioClip"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Multitrack audio (project-level — a single master-timeline mixer, not scene-scoped). A track's `clips` are nested (assigned that track's id); top-level `clips` play on the implicit default lane (no `trackId`)."
+    },
+    "AudioFilter": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "lowpass",
+            "highpass"
+          ]
+        },
+        "frequency": {
+          "type": "number",
+          "description": "Cutoff Hz."
+        }
+      },
+      "required": [
+        "kind",
+        "frequency"
+      ],
+      "additionalProperties": false,
+      "description": "Per-track effect: one biquad filter (absent = bypass)."
+    },
+    "ShortAudioClip": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "asset": {
+          "type": "string"
+        },
+        "at": {
+          "type": "number"
+        },
+        "in": {
+          "type": "number"
+        },
+        "out": {
+          "type": "number"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "fadeIn": {
+          "type": "number"
+        },
+        "fadeOut": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "asset",
+        "at",
+        "in",
+        "out"
+      ],
+      "additionalProperties": false,
+      "description": "One audio clip: `at`/`in`/`out` map onto `AudioClip.startTime`/`inPoint`/`outPoint` (the builder's own field names — see `addAudioClip`). Short, DSL-facing names since these appear once per clip, possibly many times per document."
+    },
+    "ShortInteractions": {
+      "type": "object",
+      "properties": {
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "initial": {
+                "$ref": "#/definitions/Value"
+              }
+            },
+            "required": [
+              "name",
+              "initial"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "handlers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortBehavior"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Project-level interactivity (M9): declared variables + global handlers. Mirrors `InteractionModel` — compiled AFTER objects/scenes/audio, regardless of `doc.scenes` (project-wide, not scene-scoped — the audio precedent)."
+    },
+    "Value": {
+      "type": [
+        "number",
+        "string",
+        "boolean"
+      ]
+    }
+  }
+}

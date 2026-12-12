@@ -716,7 +716,9 @@ function decompileBehaviors(behaviors: Behavior[]): ShortBehavior[] {
 
 /** True when `o` sits (at any depth) inside a frame-by-frame layer. */
 function inFrameLayer(o: SceneObject, byId: Map<string, SceneObject>): boolean {
-  for (let p = o.parentId ? byId.get(o.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined) {
+  const seen = new Set<string>(); // a looping parent chain (validate's parent-cycle) must not hang
+  for (let p = o.parentId ? byId.get(o.parentId) : undefined; p && !seen.has(p.id); p = p.parentId ? byId.get(p.parentId) : undefined) {
+    seen.add(p.id);
     if (p.frames) return true;
   }
   return false;

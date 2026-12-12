@@ -21,6 +21,7 @@ pnpm e2e e2e/foo.spec.ts --project=react --trace off   # one spec
 pnpm typecheck               # tsc --noEmit
 pnpm lint                    # eslint .
 pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.generated.ts
+pnpm build:schema            # regenerate packages/core/src/schema/*.schema.json
 pnpm mcp                     # MCP server on stdio
 pnpm desktop                 # build + launch the Electron app (apps/desktop)
 pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first
@@ -79,6 +80,9 @@ Key places:
 - **Runtime source is generated.** After changing anything the runtime imports from the engine, run
   `pnpm build:runtime` and commit `runtimeSource.generated.ts`. Never edit it by hand. Demo bundles
   in `apps/react/public/` are also generated.
+- **Schemas are generated.** `packages/core/src/schema/` is built from `Project`
+  (`engine/src/types.ts`) and `ShortDoc` (`core/src/dsl.ts`). After changing either, run
+  `pnpm build:schema` and commit the result; a unit test fails while they're stale.
 - **Agent parity.** A feature ships in the editor *and* for agents: a `@savig/core` builder,
   `describe` / `validate` coverage where relevant, DSL support where it fits, and an MCP tool.
   Features usually land as an editor PR followed by an agents PR.

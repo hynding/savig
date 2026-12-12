@@ -103,6 +103,12 @@ tools return a text description and a thumbnail so the agent can see its work. I
 reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL), and
 keeps a named undo history (`undo`, `redo`, `history`).
 
+JSON Schemas for the DSL and the project file live in `packages/core/src/schema/`
+(`shortdoc.schema.json`, `project.schema.json`). `checkShortDoc` / `checkProjectJson` (`@savig/core/schema`) turn a
+failed check into short, pointed messages such as
+`objects[1]: unknown field "fill"; it goes inside "style" (style.fill)`, and `load_dsl` refuses a
+doc that fails it.
+
 The repo's `.mcp.json` registers it for Claude Code automatically. For other clients, point
 them at:
 
