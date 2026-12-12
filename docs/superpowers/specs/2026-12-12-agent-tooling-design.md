@@ -129,3 +129,29 @@ snapped to whole frames.
 
 **MCP.** `render_frame`, `render_gif` and the new `render_contact_sheet` take `scene` (id or
 index) and `region`. None of them change the document, so they add no undo steps.
+
+## Slice 4 design
+
+**Schemas.** `packages/core/src/schema/shortdoc.schema.json` (type `ShortDoc`) and
+`project.schema.json` (type `Project`, a `.savig`'s `project.json` after migration) are generated
+from the TypeScript types by `ts-json-schema-generator` (`pnpm build:schema`,
+`packages/core/scripts/`). A test regenerates them and fails if the committed files are stale.
+Tagged unions (objects by `type`, assets by `kind`, transitions, gradients) are rewritten to
+`oneOf` + `discriminator`, so the validator checks only the branch the tag names. Interfaces are
+closed (`additionalProperties: false`), so a misspelt field is an error.
+
+**Pointed errors.** `checkShortDoc(doc)` / `checkProjectJson(project)` (`@savig/core/schema`, a separate entry so the editor bundle never loads Ajv)
+return `{ path, message }` with readable paths (`objects[2].style.fill`). Messages: unknown field
+with a "did you mean" (edit distance) or "it goes inside style" (the field belongs to a sibling
+object property); unknown tag with the closest valid one and the list; missing field; wrong type
+with the value received; and one line per `anyOf` listing the accepted values (easings, blend
+modes, events). At most 25 issues by default.
+
+**Where it runs.** `load_dsl` checks the doc first and loads nothing on failure. `open_file`
+lists up to 10 schema problems after validation. `compileShort` itself is unchanged, so
+programmatic callers keep their current behavior.
+
+**Validate.** New error codes: `duplicate-object-id` (two objects in a scene or symbol share an
+id) and `parent-cycle` (a parent chain loops). The sugar-caddy files hit both: a group and a
+drawing share ids like `sweet-tee:upperL`, and the drawing names itself as its parent. That made
+`decompileProject` loop forever. The DSL's `inFrameLayer` walk now has a cycle guard.

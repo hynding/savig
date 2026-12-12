@@ -2,13 +2,18 @@
   "name": "@savig/core",
   "version": "0.0.0",
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./node": "./src/node.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./schema": "./src/schema.ts"
+  },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@savig/engine": "workspace:*",
-    "@savig/services": "workspace:*",
     "@savig/interaction": "workspace:*",
     "@savig/runtime": "workspace:*",
-    "@resvg/resvg-js": "^2.6.2",
+    "@savig/services": "workspace:*",
+    "ajv": "^8.20.0",
     "gifenc": "^1.0.3"
   }
 }

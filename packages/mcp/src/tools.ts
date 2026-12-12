@@ -123,6 +123,7 @@ import {
   unbindSkin,
   type ShortDoc,
 } from '@savig/core';
+import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
 import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject } from '@savig/core/node';
 import { toBase64 } from './base64';
@@ -505,7 +506,9 @@ const documentTools: ToolDef[] = [
       session.filePath = path;
       if (Object.keys(file.binaries).length) session.binaries = file.binaries;
       else delete session.binaries;
-      return edited(session, `Opened ${path}.\n${validationText(session.project)}`);
+      const schema = checkProjectJson(JSON.parse(JSON.stringify(session.project)), 10);
+      const schemaNote = schema.length ? `\nSchema problems (first ${schema.length}):\n${formatSchemaIssues(schema)}` : '';
+      return edited(session, `Opened ${path}.\n${validationText(session.project)}${schemaNote}`);
     },
   },
   {
@@ -700,6 +703,11 @@ export const tools: ToolDef[] = [
       'Any object or frame layer may carry `blend: "multiply"` (or screen, overlay, darken, lighten, color-dodge, color-burn, hard-light, soft-light, difference, exclusion, hue, saturation, color, luminosity) — how it combines with what is beneath (set_blend_mode also takes group ids; a group blends as one).',
     inputSchema: obj({ doc: { type: 'object' } }, ['doc']),
     run(session, args) {
+      // Schema first (roadmap 15 slice 4): a malformed doc fails with pointed errors, unloaded.
+      const problems = checkShortDoc(args.doc);
+      if (problems.length) {
+        return { isError: true, content: [text(`load_dsl: the doc doesn't match the ShortDoc schema; nothing was loaded.\n${formatSchemaIssues(problems)}`)] };
+      }
       session.project = compileShort(args.doc as ShortDoc);
       detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
