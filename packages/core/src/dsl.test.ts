@@ -100,11 +100,11 @@ describe('core/dsl round-trip', () => {
     expect(path2!.kind === 'vector' && path2!.path).toEqual(path1!.kind === 'vector' ? path1!.path : undefined);
   });
 
-  it('skips non-DSL objects (groups) on decompile', () => {
+  it('decompiles a group container as a group (roadmap 15 slice 2)', () => {
     const p = compileShort(doc);
     const withGroup = { ...p, objects: [...p.objects, { ...p.objects[0], id: 'g', isGroup: true, assetId: '' }] };
     const back = decompileProject(withGroup);
-    expect(back.objects!.map((o) => o.id)).toEqual(['box', 'dot']); // group skipped
+    expect(back.objects!.map((o) => `${o.type}:${o.id}`)).toEqual(['rect:box', 'group:g', 'ellipse:dot']);
   });
 });
 

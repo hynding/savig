@@ -4,6 +4,7 @@
  * Zustand store wraps the same engine for humans; this is the programmatic API. See the
  * M5 (Agent Authoring) design spec. v1 = slice 1: id-addressed builders + describe + validate. */
 export { createIdFactory } from './ids';
+export { groupObjects, ungroupObjects, createSymbol, placeInstance, withSymbol, type CreateSymbolOpts } from './groups';
 export { findObjects, renameObject, updateObject, setStyle, duplicateObjects, arrangeObject, type ObjectRow, type FindQuery, type ObjectPatch, type StylePatch } from './objects';
 export { addRect, addEllipse, addPath, addText, setKeyframe, setTrim, setTrimKeyframe, setRepeat, setBaseTransform, setAnchor, removeObjects, outlineStrokePath, blendPaths, addAudioTrack, addAudioClip, setClipFades, setTrackEffect, addBehavior, updateBehavior, removeBehavior, setVariable, removeVariable } from './build';
 export { describeProject } from './describe';

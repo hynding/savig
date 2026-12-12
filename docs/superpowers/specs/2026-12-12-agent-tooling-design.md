@@ -73,3 +73,36 @@ use `find_objects`.
 
 No model or file-format change, so no `CURRENT_VERSION` bump. The editor already has all these
 edits, so this slice is agent-only.
+
+## Slice 2 design
+
+**Builders** (`@savig/core` `groups.ts`) mirror the editor's `groupSymbolSlice`, so a document built
+headlessly behaves the same when a person opens it:
+
+- `groupObjects(project, ids, { id, name })` puts top-level objects in a new group anchored at
+  their time-0 bounding-box centre (`sceneContentAABB`), stacked where the top-most member was.
+  Objects on a frame-by-frame key and objects already in a group are refused.
+- `ungroupObjects(project, groupIds)` bakes the group's time-0 transform into each child
+  (`bakeGroupIntoChild`) and reparents it to the first surviving ancestor. A group's own keyframes
+  are dropped, as in the editor. Frame layers and bones are refused.
+- `createSymbol(project, ids, { symbolId, instanceId, name, button })` moves members and their
+  subtrees into a new `SymbolAsset` and leaves an identity instance anchored at the content centre.
+- `placeInstance(project, symbolId, { id, name, x, y, insideSymbolId })` puts the content's centre
+  at x/y (or where the content was drawn) and refuses a symbol that would contain itself.
+- `withSymbol(project, symbolId, fn)` is the symbol counterpart of `withScene`: `fn` sees the
+  symbol's objects, and the result is written back into the symbol.
+
+**MCP.** `Session.editingSymbolId` scopes every object tool. A `scoped(session, fn)` helper picks
+`withSymbol` or `withScene` and replaces the old direct `withScene` calls. New tools: `group`,
+`ungroup`, `create_symbol`, `place_instance`, `edit_symbol` and `exit_symbol`. Selecting or
+adding a scene, `new_short`, `load_*` and `open_file` all leave the symbol. Undo keeps the
+session inside the symbol unless the restored document no longer has it. Edit replies say when
+the session is inside a symbol.
+
+**DSL.** `{ type: 'group', children }`, `{ type: 'instance', symbol, x?, y? }` and a top-level
+`symbols: [{ id, name?, button?, objects }]`, compiled before any scene so every scene shares the
+library. A symbol may place symbols listed before it. Decompile writes groups with an explicit
+`anchor`, writes an instance's `anchor` only when it isn't the content centre, and orders
+symbols so each comes after the symbols it uses. Per-instance timing (time remap, loop mode,
+phase) and button member states aren't in the DSL yet. Before this slice, decompile skipped
+groups and wrote their children flat. Now it writes the group.
