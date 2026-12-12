@@ -27,6 +27,7 @@ function makeBridge() {
     closeConfirmed: vi.fn(),
     setMenu: vi.fn(),
     onMenuCommand: vi.fn(() => () => {}),
+    onAgentRequest: vi.fn(() => () => {}),
     writeRecovery: vi.fn().mockResolvedValue(undefined),
     readRecovery: vi.fn().mockResolvedValue(null),
     revealFile: vi.fn(),

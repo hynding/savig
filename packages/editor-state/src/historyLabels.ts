@@ -50,6 +50,8 @@ const colorLabel = (p: unknown) => (p === 'stroke' ? 'Stroke color' : 'Fill colo
 const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> = {
   commit: DEFAULT_HISTORY_LABEL,
   commitActiveScene: DEFAULT_HISTORY_LABEL,
+  // The bridge names the step itself (withHistoryLabel), and the outermost label wins.
+  applyExternalEdit: (_next, label) => (typeof label === 'string' ? label : DEFAULT_HISTORY_LABEL),
   addAsset: 'Import',
   addObject: 'Add object',
   setProperty: (prop) => transformLabel([String(prop)]),

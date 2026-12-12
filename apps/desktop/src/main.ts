@@ -22,6 +22,8 @@ import type { DesktopMenuSection } from '../../../packages/services/src/platform
 import { DEFAULT_SIZE, MIN_SIZE, parseWindowState, restorableBounds } from './windowState';
 import type { WindowState } from './windowState';
 import { IPC } from './ipcChannels';
+import { readBridgeSetting, startAgentBridge, writeBridgeSetting, type RunningAgentBridge } from './agentBridge';
+import { pageAgentHost } from './agentPage';
 
 const devUrl = process.env.SAVIG_DESKTOP_DEV_URL || undefined;
 const rendererDir = path.join(__dirname, 'renderer');
@@ -126,8 +128,34 @@ function rebuildMenu(): void {
     },
     openRecent: (filePath) => void documents?.openPath(filePath),
     clearRecent: () => documents?.clearRecentFiles(),
+    agentBridge: { enabled: agentBridgeWanted, toggle: () => void setAgentBridge(!agentBridgeWanted) },
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+// --- Live agent bridge (roadmap 15 slice 8): off unless the user allows it ---
+const bridgeSettingFile = (): string => path.join(app.getPath('userData'), 'agent-bridge.json');
+let agentBridgeWanted = false;
+let agentBridge: RunningAgentBridge | null = null;
+let agentHost: ReturnType<typeof pageAgentHost> | null = null;
+
+async function setAgentBridge(on: boolean, remember = true): Promise<void> {
+  agentBridgeWanted = on;
+  if (remember) writeBridgeSetting(bridgeSettingFile(), on);
+  if (on && !agentBridge) {
+    agentHost ??= pageAgentHost(() => BrowserWindow.getAllWindows()[0], devUrl);
+    try {
+      agentBridge = await startAgentBridge(agentHost);
+    } catch (e) {
+      agentBridgeWanted = false;
+      console.error('agent bridge failed to start', e);
+    }
+  } else if (!on && agentBridge) {
+    const running = agentBridge;
+    agentBridge = null;
+    await running.stop();
+  }
+  rebuildMenu();
 }
 
 function createWindow(): BrowserWindow {
@@ -181,12 +209,19 @@ function onReady(): void {
   // The editor needs no camera, microphone, location or notifications: refuse every request.
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   createWindow();
+  // SAVIG_AGENT_BRIDGE=1 turns the bridge on for this run without changing the saved choice.
+  if (process.env.SAVIG_AGENT_BRIDGE === '1') void setAgentBridge(true, false);
+  else if (readBridgeSetting(bridgeSettingFile())) void setAgentBridge(true, false);
   const launchFile = findDocumentArg(process.argv);
   for (const file of [...earlyOpens.splice(0), ...(launchFile ? [launchFile] : [])]) void documents.openPath(file);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 }
+
+app.on('will-quit', () => {
+  void agentBridge?.stop();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

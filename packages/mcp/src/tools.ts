@@ -172,6 +172,8 @@ export interface Session {
   /** When set, object tools edit inside this library symbol instead of the current scene
    *  (edit_symbol / exit_symbol; roadmap 15 slice 2). */
   editingSymbolId?: string;
+  /** Set by connect_editor (roadmap 15 slice 8): tools edit the desktop app's open document. */
+  editor?: import('./editorLink').EditorLink;
 }
 
 /** Run `fn` on the objects the session is editing: inside the symbol being edited, otherwise the
@@ -224,7 +226,7 @@ function currentSceneTime(session: Session): number {
 }
 
 /** Mutating-tool result: a status line + the current describe + a fresh thumbnail. */
-function edited(session: Session, status: string): ToolResult {
+export function edited(session: Session, status: string): ToolResult {
   // Sprung bones (spec 2026-11-14-bone-springs) follow the keyed motion: re-bake after every edit.
   session.project = bakeProjectSprings(session.project);
   const where = session.editingSymbolId ? `\n(Editing inside symbol "${session.editingSymbolId}"; exit_symbol to go back.)` : '';
@@ -317,7 +319,7 @@ function restore(session: Session, e: HistoryEntry, withFile = true): void {
 }
 
 /** The history name for a call: the tool plus the object(s) or file it targeted. */
-function historyLabel(name: string, a: Record<string, unknown>): string {
+export function historyLabel(name: string, a: Record<string, unknown>): string {
   const target =
     typeof a.objectId === 'string' ? a.objectId
       : typeof a.instanceId === 'string' ? a.instanceId
@@ -495,6 +497,30 @@ function notesPatch(a: Record<string, unknown>): NotesPatch {
   if (a.notes === undefined && a.tags === undefined) throw new Error('Give notes and/or tags (null or "" / [] clears).');
   return { notes: a.notes as string | null | undefined, tags: a.tags as string[] | null | undefined };
 }
+
+/** Live editor link (roadmap 15 slice 8). These two are async and run in editorLink.ts
+ *  (dispatchTool); the entries here only list them. */
+const editorLinkTools: ToolDef[] = [
+  {
+    name: 'connect_editor',
+    description:
+      'Work on the document open in the Savig desktop app instead of a private copy. The user must first turn on Help > Allow AI Agent Connections in the app. ' +
+      'While connected, every tool reads the current document from the app and each edit lands there as one named History step ("Agent: …") the user can see and undo; ' +
+      'undo / redo / history act on the app\'s History; open_file / save_file are refused (the user saves). Optional bridgeFile: path of the bridge info file (default ~/.savig/agent-bridge.json).',
+    inputSchema: obj({ bridgeFile: str }),
+    run() {
+      return { isError: true, content: [text('connect_editor runs only through the MCP server.')] };
+    },
+  },
+  {
+    name: 'disconnect_editor',
+    description: 'Stop editing the desktop app\'s document; the session keeps a local copy to keep working on or save_file.',
+    inputSchema: obj({}),
+    run() {
+      return { isError: true, content: [text('disconnect_editor runs only through the MCP server.')] };
+    },
+  },
+];
 
 const notesTools: ToolDef[] = [
   {
@@ -856,6 +882,7 @@ export const tools: ToolDef[] = [
   ...groupTools,
   ...characterTools,
   ...notesTools,
+  ...editorLinkTools,
   {
     name: 'new_short',
     description: 'Start a new, empty animated short (resets the working project). Sets artboard size and fps.',

@@ -299,6 +299,13 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     const history = redoHistory(get().history);
     set({ history, historyLabels: redoHistory(syncedLabels(get())), ...clearStaleSelection(history, get().editPath, get().selectedSceneId, get().selectedObjectIds, get().selectedAudioTrackId) });
   },
+  applyExternalEdit(next, _label) {
+    // Roadmap 15 slice 8: an agent's edit arrives as a whole project and becomes ONE named step.
+    if (next === get().history.present) return;
+    get().commit(next); // labeled by historyLabels (applyExternalEdit -> its label)
+    const s = get();
+    set(clearStaleSelection(s.history, s.editPath, s.selectedSceneId, s.selectedObjectIds, s.selectedAudioTrackId));
+  },
   jumpToHistory(index) {
     const history = jumpHistory(get().history, index);
     if (history === get().history) return;

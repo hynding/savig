@@ -5,7 +5,8 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createProject } from '@savig/engine';
-import { runTool, tools, type Session } from './tools';
+import { tools, type Session } from './tools';
+import { dispatchTool } from './editorLink';
 
 export function createSavigMcpServer(): { server: Server; session: Session } {
   const session: Session = { project: createProject() };
@@ -17,8 +18,9 @@ export function createSavigMcpServer(): { server: Server; session: Session } {
 
   server.setRequestHandler(CallToolRequestSchema, async (req): Promise<CallToolResult> => {
     try {
-      // runTool records a named undo step for every call that changes the document.
-      return runTool(session, req.params.name, (req.params.arguments ?? {}) as Record<string, unknown>) as CallToolResult;
+      // runTool records a named undo step for every call that changes the document; with
+      // connect_editor the edit goes to the desktop app's History instead (editorLink.ts).
+      return (await dispatchTool(session, req.params.name, (req.params.arguments ?? {}) as Record<string, unknown>)) as CallToolResult;
     } catch (e) {
       return { content: [{ type: 'text', text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
     }

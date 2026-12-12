@@ -124,6 +124,15 @@ them at:
 node_modules/.bin/tsx packages/mcp/src/main.ts    # or: pnpm mcp
 ```
 
+### Live editing in the desktop app
+
+By default the MCP server works on its own copy of a document. To let an agent edit the document
+open in the desktop app, turn on **Help > Allow AI Agent Connections** in the app, then have the
+agent call `connect_editor`. Each agent edit then shows up in the app's History panel as one step
+named "Agent: …", which you can undo like any other. The app listens only on 127.0.0.1, with a
+random port and a token kept in `~/.savig/agent-bridge.json` (readable only by you), and stops
+listening when you turn the option off or quit.
+
 ### Command line
 
 `pnpm savig <command> <file>` works on a `.savig`, a ShortDoc `.json` or a project `.json`:

@@ -13,6 +13,8 @@ export interface MenuContext {
   runCommand(id: string): void;
   openRecent(filePath: string): void;
   clearRecent(): void;
+  /** Help > Allow AI Agent Connections (roadmap 15 slice 8). */
+  agentBridge?: { enabled: boolean; toggle(): void };
 }
 
 const MAX_SECTIONS = 12;
@@ -85,6 +87,18 @@ export function buildMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[
       submenu: [
         { label: 'Keyboard Shortcuts', click: () => ctx.runCommand('view.shortcuts') },
         { label: 'Command Palette', click: () => ctx.runCommand('view.commandPalette') },
+        ...(ctx.agentBridge
+          ? [
+              { type: 'separator' as const },
+              {
+                label: 'Allow AI Agent Connections',
+                type: 'checkbox' as const,
+                checked: ctx.agentBridge.enabled,
+                toolTip: 'Lets an AI agent on this computer (the Savig MCP server) edit the open document',
+                click: () => ctx.agentBridge!.toggle(),
+              },
+            ]
+          : []),
         { type: 'separator' },
         { role: 'toggleDevTools' },
       ],
