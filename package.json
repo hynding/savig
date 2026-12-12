@@ -13,6 +13,7 @@
     "build:schema": "node packages/core/scripts/build-schema.mjs",
     "dev": "pnpm --filter @savig/app-react dev",
     "mcp": "pnpm --filter @savig/mcp start",
+    "savig": "node packages/cli/bin/savig.mjs",
     "desktop": "pnpm --filter @savig/desktop build && pnpm --filter @savig/desktop start"
   },
   "devDependencies": {

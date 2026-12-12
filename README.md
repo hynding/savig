@@ -116,6 +116,19 @@ them at:
 node_modules/.bin/tsx packages/mcp/src/main.ts    # or: pnpm mcp
 ```
 
+### Command line
+
+`pnpm savig <command> <file>` works on a `.savig`, a ShortDoc `.json` or a project `.json`:
+
+```sh
+pnpm savig validate hero.json            # schema + model checks; exit 1 on errors (--json for tools)
+pnpm savig describe hero.savig
+pnpm savig sheet hero.savig -o sheet.png --count 12 --scene 2
+pnpm savig render hero.savig -o frame.png --time 1.5 --region 100,50,200,200
+pnpm savig gif hero.savig -o hero.gif --fps 12
+pnpm savig export hero.json --format savig -o hero.savig   # also html, svg, css-svg, static-svg, lottie, sprite-sheet
+```
+
 ## Repository layout
 
 A pnpm workspace. Packages are consumed as TypeScript source (no build step); path aliases live in
@@ -131,6 +144,7 @@ A pnpm workspace. Packages are consumed as TypeScript source (no build step); pa
 | `packages/runtime` | The standalone player embedded in exports; `runtimeSource.generated.ts` is its bundled source. |
 | `packages/core` | Headless authoring API for agents, plus `core/node` rendering. |
 | `packages/mcp` | The MCP server. |
+| `packages/cli` | The `savig` command line. |
 | `packages/theme` | Shared CSS tokens. |
 | `apps/react` | The editor UI. |
 | `apps/desktop` | The Electron desktop app: the React editor served from `app://`, with native features behind a preload bridge. |

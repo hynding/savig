@@ -188,6 +188,22 @@ importers:
         specifier: ^5.4.0
         version: 5.4.21(@types/node@26.0.1)
 
+  packages/cli:
+    dependencies:
+      '@savig/core':
+        specifier: workspace:*
+        version: link:../core
+      '@savig/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@savig/services':
+        specifier: workspace:*
+        version: link:../services
+    devDependencies:
+      tsx:
+        specifier: ^4.22.4
+        version: 4.22.4
+
   packages/core:
     dependencies:
       '@resvg/resvg-js':
