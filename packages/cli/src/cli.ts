@@ -14,10 +14,20 @@ import {
   renderFramePng,
   renderGif,
   renderSpriteSheet,
+  migrateFile,
   type Region,
 } from '@savig/core/node';
-import type { Project } from '@savig/engine';
-import { exportLottie, exportProject, loadSavig, migrateProject, saveSavig, type AssetBinaries } from '@savig/services';
+import { FORMAT_VERSION, SAVIG_VERSION, type Project } from '@savig/engine';
+import {
+  describeVersionReport,
+  exportLottie,
+  exportProject,
+  loadSavig,
+  migrateProjectWithReport,
+  saveSavig,
+  type AssetBinaries,
+  type VersionReport,
+} from '@savig/services';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 
 export interface CliIO {
@@ -46,6 +56,11 @@ Commands:
                                html (zip with index.html + runtime), svg (SMIL), css-svg,
                                static-svg, lottie (.json), sprite-sheet (zip: png + atlas),
                                savig (compile a ShortDoc to a .savig).
+  migrate <file> [-o out]      Upgrade a .savig or project .json to file format ${FORMAT_VERSION}.
+                               In place unless -o; an upgrade across a major keeps the
+                               old file as name.vNN.savig. --check only reports, and
+                               exits 1 when the file needs upgrading. --json for data.
+  version                      Print the Savig and file format versions (also --version).
 
 Preview options (render, sheet, gif):
   --scene <id|index>           Only that scene, timed from its own start.
@@ -67,6 +82,8 @@ const OPTIONS = {
   background: { type: 'string' },
   format: { type: 'string' },
   json: { type: 'boolean' },
+  check: { type: 'boolean' },
+  version: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 } as const;
 
@@ -79,6 +96,8 @@ interface Loaded {
   kind: 'savig' | 'shortdoc' | 'project-json';
   /** Schema problems in the input (ShortDoc or project JSON). */
   schema: SchemaIssue[];
+  /** For a .savig or project .json: its file format and what loading did to it. */
+  versionReport?: VersionReport;
 }
 
 function isProjectJson(v: unknown): boolean {
@@ -99,7 +118,10 @@ function load(path: string, strict: boolean): Loaded {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     try {
       const file = loadSavig(bytes);
-      return { project: file.project, binaries: file.binaries, kind: 'savig', schema: checkProjectJson(JSON.parse(JSON.stringify(file.project))) };
+      return {
+        project: file.project, binaries: file.binaries, kind: 'savig', schema: checkProjectJson(JSON.parse(JSON.stringify(file.project))),
+        ...(file.versionReport ? { versionReport: file.versionReport } : {}),
+      };
     } catch (e) {
       throw new InputError(`${path} is not a readable .savig: ${(e as Error).message}`);
     }
@@ -111,13 +133,14 @@ function load(path: string, strict: boolean): Loaded {
     throw new InputError(`${path} is neither a .savig nor JSON: ${(e as Error).message}`);
   }
   if (isProjectJson(data)) {
-    let project: Project;
+    let migrated: { project: Project; report: VersionReport };
     try {
-      project = migrateProject(data);
+      migrated = migrateProjectWithReport(data);
     } catch (e) {
       throw new InputError(`${path}: ${(e as Error).message}`);
     }
-    return { project, binaries: {}, kind: 'project-json', schema: checkProjectJson(JSON.parse(JSON.stringify(project))) };
+    const { project, report } = migrated;
+    return { project, binaries: {}, kind: 'project-json', schema: checkProjectJson(JSON.parse(JSON.stringify(project))), versionReport: report };
   }
   const schema = checkShortDoc(data);
   if (schema.length) {
@@ -182,8 +205,24 @@ const FORMATS = ['html', 'svg', 'css-svg', 'static-svg', 'lottie', 'sprite-sheet
 function runCommand(command: string, file: string, opts: Opts, io: CliIO): number {
   switch (command) {
     case 'describe': {
-      io.out(`${describeProject(load(file, true).project)}\n`);
+      const { project, versionReport } = load(file, true);
+      const note = versionReport ? describeVersionReport(versionReport) : null;
+      if (note) io.out(`${note}\n\n`);
+      io.out(`${describeProject(project)}\n`);
       return 0;
+    }
+    case 'migrate': {
+      let result;
+      try {
+        result = migrateFile(file, { ...(opts.output ? { output: opts.output } : {}), ...(opts.check ? { check: true } : {}) });
+      } catch (e) {
+        throw new InputError((e as Error).message);
+      }
+      if (opts.json) {
+        const { report, path, kind, needsUpgrade, wrote, backup } = result;
+        io.out(`${JSON.stringify({ path, kind, ...report, needsUpgrade, ...(wrote ? { wrote } : {}), ...(backup ? { backup } : {}) }, null, 2)}\n`);
+      } else io.out(`${result.message}\n`);
+      return opts.check && result.needsUpgrade ? 1 : 0;
     }
     case 'validate': {
       const { project, schema, kind } = load(file, false);
@@ -295,6 +334,10 @@ export function runCli(argv: string[], io: CliIO): number {
   }
   const opts = parsed.values as Opts;
   const [command, file, ...extra] = parsed.positionals;
+  if (opts.version || command === 'version') {
+    io.out(`Savig ${SAVIG_VERSION} (file format ${FORMAT_VERSION})\n`);
+    return 0;
+  }
   if (opts.help || !command || command === 'help') {
     io.out(USAGE);
     return 0;

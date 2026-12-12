@@ -2,13 +2,13 @@
  *  a stateful `Session` (the in-progress Project), independent of the MCP transport, so it's
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
-import { bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
+import { FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
 import type { TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
-import { loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
+import { describeVersionReport, loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
 import {
   addImage,
   addImageSequence,
@@ -144,7 +144,7 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile } from '@savig/core/node';
 import { toBase64 } from './base64';
 
 /** A frame key argument: `keyId` (string) or a `time` inside the key's span; null when neither. */
@@ -712,7 +712,28 @@ const documentTools: ToolDef[] = [
       else delete session.binaries;
       const schema = checkProjectJson(JSON.parse(JSON.stringify(session.project)), 10);
       const schemaNote = schema.length ? `\nSchema problems (first ${schema.length}):\n${formatSchemaIssues(schema)}` : '';
-      return edited(session, `Opened ${path}.\n${validationText(session.project)}${schemaNote}`);
+      const versionNote = file.versionReport ? describeVersionReport(file.versionReport) : null;
+      return edited(session, `Opened ${path}.${versionNote ? ` ${versionNote}` : ''}\n${validationText(session.project)}${schemaNote}`);
+    },
+  },
+  {
+    name: 'migrate_file',
+    description:
+      `Upgrade a .savig or project .json on disk to this Savig's file format (${FORMAT_VERSION}; Savig ${SAVIG_VERSION}) without opening it. ` +
+      'In place unless output is given; an in-place upgrade across a major format keeps the old file as name.vNN.savig. ' +
+      'check: true only reports the file\'s format and whether it needs upgrading. A file from a newer major is refused; one from a newer minor is left alone in place. ' +
+      'Does not touch the working project.',
+    inputSchema: obj({ path: str, output: str, check: bool }, ['path']),
+    run(_session, a) {
+      try {
+        const r = migrateFile(resolvePath(a.path as string), {
+          ...(typeof a.output === 'string' && a.output ? { output: resolvePath(a.output) } : {}),
+          ...(a.check === true ? { check: true } : {}),
+        });
+        return { content: [text(r.message)] };
+      } catch (e) {
+        return { isError: true, content: [text(`migrate_file: ${(e as Error).message}`)] };
+      }
     },
   },
   {
