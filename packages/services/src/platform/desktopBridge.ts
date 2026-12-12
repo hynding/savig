@@ -12,6 +12,8 @@ export interface DesktopFileFilter {
 export interface DesktopSavedFile {
   name: string;
   path: string;
+  /** saveFileTo with `backupAs`: where the copy of the old file went, when one was made. */
+  backupPath?: string;
 }
 
 export interface DesktopOpenedFile extends DesktopSavedFile {
@@ -91,7 +93,7 @@ export interface SavigDesktopBridge {
   /** Native modal confirm on the app window. */
   confirm(options: DesktopConfirmOptions): Promise<boolean>;
   /** Writes to a path the user already chose this session (Save in place). Rejects any other path. */
-  saveFileTo(options: { path: string; bytes: Uint8Array }): Promise<DesktopSavedFile>;
+  saveFileTo(options: { path: string; bytes: Uint8Array; backupAs?: string }): Promise<DesktopSavedFile>;
   /** Native "Do you want to save the changes to <name>?" with Save / Don't Save / Cancel. */
   askToSaveChanges(options: { name: string }): Promise<SaveChangesAnswer>;
   /** Tells the window whether the document has unsaved changes (close prompt, macOS dot). */

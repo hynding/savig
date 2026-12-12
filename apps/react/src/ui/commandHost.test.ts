@@ -14,6 +14,7 @@ function makeOverlay(): OverlayApi {
   return {
     openPalette: vi.fn(),
     openShortcuts: vi.fn(),
+    openAbout: vi.fn(),
     openTemplates: vi.fn(),
     openExportVideo: vi.fn(),
     openGettingStarted: vi.fn(),

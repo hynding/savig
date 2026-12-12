@@ -200,6 +200,13 @@ export interface DocumentFile {
   name: string;
   /** Absolute path, where the platform knows it (desktop). */
   path?: string;
+  /** The file format the file was in when opened or saved, and the Savig version that wrote it
+   *  (spec 2026-12-12-semver-versioning), where known. Shown in About. */
+  format?: string;
+  savedWith?: string;
+  /** Set when opening upgraded the file across a major format (from this format): the first
+   *  in-place save keeps a copy of the old file (desktop), then the field goes. */
+  upgradedFrom?: string;
 }
 
 export interface EditorState {

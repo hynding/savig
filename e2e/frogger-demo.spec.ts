@@ -31,6 +31,12 @@ async function openFrogger(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Open' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(frog(page)).toHaveCount(1);
+  // The demo predates semver (format 7), so opening it says it was upgraded. Dismiss the notice:
+  // it sits over the Stage.
+  const notice = page.getByRole('status').getByText(/^Upgraded from file format 7\.0\.0/);
+  await expect(notice).toBeVisible();
+  await page.getByRole('status').getByRole('button', { name: 'Dismiss' }).click();
+  await expect(notice).toHaveCount(0);
 }
 
 test('opens via the real Open flow and shows the full interaction model in the Inspector', async ({ page }) => {

@@ -8,6 +8,7 @@ import { useEditor } from './store/store';
 export interface OverlayApi {
   openPalette: () => void;
   openShortcuts: () => void;
+  openAbout: () => void;
   openTemplates: () => void;
   openExportVideo: (opts?: { format?: 'gif' | 'sprites' }) => void;
   openGettingStarted: () => void;
@@ -30,6 +31,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     exportLottie: () => void fileOps.exportLottie(),
     openPalette: overlay.openPalette,
     openShortcuts: overlay.openShortcuts,
+    openAbout: overlay.openAbout,
     openTemplates: overlay.openTemplates,
     openExportVideo: overlay.openExportVideo,
     openGettingStarted: overlay.openGettingStarted,

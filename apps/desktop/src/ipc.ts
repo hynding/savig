@@ -1,12 +1,13 @@
 // IPC handlers behind window.savigDesktop and the document lifecycle of the window: native
 // dialogs, Save in place, files the OS hands the app, recent files and the close prompt. File
 // work happens here, so the page never names a path the user did not pick or open.
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
-import { isBytes, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
+import { isBytes, sanitizeBackupName, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
 import { isAllowedNavigation } from './protocol';
 import { IPC } from './ipcChannels';
 import { addRecent, GrantedPaths, parseRecent, removeRecent } from './documents';
@@ -123,12 +124,26 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
 
   ipcMain.handle(IPC.saveFileTo, async (event, options: unknown) => {
     senderWindow(event);
-    const o = (options ?? {}) as { path?: unknown; bytes?: unknown };
+    const o = (options ?? {}) as { path?: unknown; bytes?: unknown; backupAs?: unknown };
     if (typeof o.path !== 'string' || !granted.has(o.path)) throw new Error('saveFileTo: not a file this session opened or saved');
     if (!isBytes(o.bytes) || o.bytes.byteLength > MAX_BYTES) throw new Error('saveFileTo: bytes must be a Uint8Array');
+    // One-time copy of the file as it was (a format upgrade): never overwrites an existing backup.
+    const backupName = sanitizeBackupName(o.backupAs);
+    let backupPath: string | undefined;
+    if (backupName) {
+      const target = path.join(path.dirname(o.path), backupName);
+      if (target !== o.path) {
+        try {
+          await copyFile(o.path, target, fsConstants.COPYFILE_EXCL);
+          backupPath = target;
+        } catch {
+          // Already there, or the original is gone: save anyway.
+        }
+      }
+    }
     await writeFile(o.path, o.bytes);
     remember(o.path);
-    return { name: path.basename(o.path), path: o.path };
+    return { name: path.basename(o.path), path: o.path, ...(backupPath ? { backupPath } : {}) };
   });
 
   ipcMain.handle(IPC.openFile, async (event, options: unknown) => {

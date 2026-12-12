@@ -50,10 +50,10 @@ export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
     (info ??= bridge.ffmpeg.info().catch(() => ({ available: false, h264: null, vp9: false, aac: false, opus: false })));
   return {
     kind: 'desktop',
-    async saveFile({ bytes, suggestedName, path, purpose }) {
+    async saveFile({ bytes, suggestedName, path, purpose, backupAs }) {
       if (path) {
         try {
-          return await bridge.saveFileTo({ path, bytes });
+          return await bridge.saveFileTo({ path, bytes, ...(backupAs ? { backupAs } : {}) });
         } catch {
           // The file moved, became read-only, or isn't one this session may write: ask instead.
         }

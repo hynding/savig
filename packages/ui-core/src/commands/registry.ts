@@ -233,6 +233,7 @@ export const COMMANDS: Command[] = [
   { id: 'view.frame', title: 'Toggle stage frame', category: 'View', keywords: ['artboard', 'bounds', 'stage', 'size'], run: (c) => c.state.toggleFrame() },
   { id: 'view.commandPalette', title: 'Command palette', category: 'View', chord: { mod: true, key: 'k' }, preventDefault: true, run: (c) => c.host.openPalette() },
   { id: 'view.shortcuts', title: 'Keyboard shortcuts', category: 'View', chord: { shift: true, key: '?' }, run: (c) => c.host.openShortcuts() },
+  { id: 'help.about', title: 'About Savig', category: 'View', keywords: ['help', 'version', 'format', 'semver'], run: (c) => c.host.openAbout() },
   { id: 'help.gettingStarted', title: 'Getting started', category: 'View', keywords: ['help', 'onboarding', 'checklist', 'tutorial'], run: (c) => c.host.openGettingStarted() },
 
   // --- File ---

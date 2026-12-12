@@ -18,12 +18,18 @@ export interface SaveFileRequest {
   /** Write straight to this file without asking (Save in place). Hosts that can't (the web)
    *  ignore it and ask as usual. */
   path?: string;
+  /** With `path`: before overwriting it, copy the existing file to this name in the same folder,
+   *  unless that name exists already (the one-time backup after a format upgrade). A bare
+   *  `*.savig` file name; hosts that can't (the web) ignore it. */
+  backupAs?: string;
 }
 
 export interface SavedFile {
   name: string;
   /** Absolute path where the platform knows it (desktop). */
   path?: string;
+  /** Set when `backupAs` made a copy: its absolute path. */
+  backupPath?: string;
 }
 
 export interface OpenFileRequest {

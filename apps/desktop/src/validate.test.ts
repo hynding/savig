@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBytes, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
+import { isBytes, sanitizeBackupName, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
 
 describe('sanitizeFilters', () => {
   it('keeps well-formed filters', () => {
@@ -34,5 +34,16 @@ describe('isBytes / sanitizeConfirm', () => {
     expect(sanitizeConfirm({ message: 'Replace?' })).toEqual({ message: 'Replace?', detail: '', confirmLabel: 'OK', cancelLabel: 'Cancel' });
     expect(sanitizeConfirm(null).message).toBe('Are you sure?');
     expect(sanitizeConfirm({ message: 'x', confirmLabel: 'y'.repeat(100) }).confirmLabel).toHaveLength(40);
+  });
+});
+
+describe('sanitizeBackupName', () => {
+  it('keeps a bare .savig file name', () => {
+    expect(sanitizeBackupName('Film.v12.savig')).toBe('Film.v12.savig');
+  });
+  it('refuses folders, other extensions, dot-files and non-strings', () => {
+    for (const bad of ['../Film.savig', 'a/b.savig', 'a\\b.savig', 'Film.txt', '.savig', '.hidden.savig', 'C:Film.savig', 7, null, `${'x'.repeat(220)}.savig`]) {
+      expect(sanitizeBackupName(bad)).toBeNull();
+    }
   });
 });

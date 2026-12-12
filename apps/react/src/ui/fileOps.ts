@@ -5,15 +5,17 @@ import {
   exportLottie as buildLottie,
   exportProject as buildExportBundle,
   importSvg,
+  describeVersionReport,
   loadProjectOrSvg,
   platformHost,
   saveSavig,
+  upgradeBackupName,
 } from '@savig/services';
 import type { PickedFile } from '@savig/services';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { renderAnimatedSvgDocument } from '@savig/services/export/animatedSvg';
 import { renderCssSvgDocument } from '@savig/services/export/cssSvg';
-import { createProject, createSceneObject } from '@savig/engine';
+import { FORMAT_VERSION, SAVIG_VERSION, createProject, createSceneObject } from '@savig/engine';
 import { useEditor } from './store/store';
 import { confirmDiscardChanges, confirmReplaceProject } from './confirmReplace';
 
@@ -39,9 +41,21 @@ export async function saveProject(opts: { saveAs?: boolean } = {}): Promise<bool
     const bytes = saveSavig({ project, binaries: s.binaries });
     const suggestedName = s.documentFile?.name ?? `${project.meta.name}.savig`;
     const path = opts.saveAs ? undefined : s.documentFile?.path;
-    const saved = await platformHost().saveFile({ bytes, suggestedName, mimeType: 'application/zip', purpose: 'document', ...(path ? { path } : {}) });
+    // Saving over a file that opening upgraded across a major keeps a copy of the old one once.
+    const upgradedFrom = path ? s.documentFile?.upgradedFrom : undefined;
+    const backupAs = upgradedFrom ? upgradeBackupName(suggestedName, upgradedFrom) : undefined;
+    const saved = await platformHost().saveFile({
+      bytes, suggestedName, mimeType: 'application/zip', purpose: 'document', ...(path ? { path } : {}), ...(backupAs ? { backupAs } : {}),
+    });
     if (!saved) return false;
-    useEditor.getState().markDocumentSaved({ name: saved.name, ...(saved.path ? { path: saved.path } : {}) }, project);
+    useEditor.getState().markDocumentSaved(
+      { name: saved.name, ...(saved.path ? { path: saved.path } : {}), format: FORMAT_VERSION, savedWith: SAVIG_VERSION },
+      project,
+    );
+    if (saved.backupPath) {
+      const name = saved.backupPath.split(/[\\/]/).pop() ?? saved.backupPath;
+      useEditor.getState().pushToast('info', `Kept a copy of the format ${upgradedFrom} file as ${name}.`);
+    }
     return true;
   } catch (err) {
     useEditor.getState().pushToast('error', `Save failed: ${(err as Error).message}`);
@@ -88,8 +102,20 @@ function loadPickedFile(picked: PickedFile): void {
   if (opened.kind === 'project') {
     // An animated SVG with an embedded project opens as a new, unsaved document; a .savig is
     // the document itself.
-    const file = /\.savig$/i.test(picked.name) ? { name: picked.name, ...(picked.path ? { path: picked.path } : {}) } : undefined;
+    const report = opened.file.versionReport;
+    const upgradedMajor = report && report.status === 'upgraded' && report.fileFormat.split('.')[0] !== report.format.split('.')[0];
+    const file = /\.savig$/i.test(picked.name)
+      ? {
+          name: picked.name,
+          ...(picked.path ? { path: picked.path } : {}),
+          ...(report ? { format: report.fileFormat } : {}),
+          ...(report?.savedWith ? { savedWith: report.savedWith } : {}),
+          ...(upgradedMajor ? { upgradedFrom: report.fileFormat } : {}),
+        }
+      : undefined;
     useEditor.getState().setProject(opened.file.project, opened.file.binaries, file);
+    const notice = report ? describeVersionReport(report) : null;
+    if (notice) useEditor.getState().pushToast('info', notice);
     return;
   }
   const { asset, warnings } = importSvg(opened.source, picked.name);

@@ -8,6 +8,7 @@ export * from './viewmodels/commandPalette';
 export * from './viewmodels/shortcutsSheet';
 export * from './viewmodels/gettingStarted';
 export * from './viewmodels/documentTitle';
+export * from './viewmodels/about';
 export * from './viewmodels/nativeMenu';
 export * from './viewmodels/inspector';
 export * from './viewmodels/timeline';

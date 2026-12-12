@@ -104,7 +104,7 @@ describe('findMatchingCommand', () => {
     const host = {
       newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {}, exportSvg: () => {},
       exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {},
-      openPalette: () => {}, openShortcuts: () => {}, openTemplates: () => calls.push('openTemplates'), openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
+      openPalette: () => {}, openShortcuts: () => {}, openAbout: () => {}, openTemplates: () => calls.push('openTemplates'), openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
     };
     const cmd = COMMANDS.find((c) => c.id === 'file.templates')!;
@@ -117,7 +117,7 @@ describe('findMatchingCommand', () => {
     const host = {
       newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {}, exportSvg: () => {},
       exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {},
-      openPalette: () => {}, openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: (o?: unknown) => calls.push(o), openGettingStarted: () => {}, closeOverlay: () => {},
+      openPalette: () => {}, openShortcuts: () => {}, openAbout: () => {}, openTemplates: () => {}, openExportVideo: (o?: unknown) => calls.push(o), openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
     };
     COMMANDS.find((c) => c.id === 'file.exportGif')!.run({ state: store.getState(), host });
@@ -130,7 +130,7 @@ describe('findMatchingCommand', () => {
     const calls: string[] = [];
     const host = {
       newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
-      exportSvg: () => calls.push('exportSvg'), exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {}, openPalette: () => {}, openShortcuts: () => {},
+      exportSvg: () => calls.push('exportSvg'), exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {}, openPalette: () => {}, openShortcuts: () => {}, openAbout: () => {},
       openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
     };
@@ -143,7 +143,7 @@ describe('findMatchingCommand', () => {
     const host = {
       newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => {}, exportAnimatedSvg: () => calls.push('exportAnimatedSvg'), exportCssSvg: () => {}, exportLottie: () => {}, openPalette: () => {},
-      openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
+      openShortcuts: () => {}, openAbout: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
     };
     COMMANDS.find((c) => c.id === 'file.exportAnimatedSvg')!.run({ state: store.getState(), host });
@@ -155,7 +155,7 @@ describe('findMatchingCommand', () => {
     const host = {
       newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => {}, exportAnimatedSvg: () => {}, exportCssSvg: () => calls.push('exportCssSvg'), exportLottie: () => {}, openPalette: () => {},
-      openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
+      openShortcuts: () => {}, openAbout: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
     };
     COMMANDS.find((c) => c.id === 'file.exportCssSvg')!.run({ state: store.getState(), host });
@@ -454,7 +454,7 @@ describe('arrange.toggleGuide (spec 2026-11-15-bitmap-import)', () => {
     const host = {
       newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
       exportSvg: () => {}, exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => calls.push('exportLottie'), openPalette: () => {},
-      openShortcuts: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
+      openShortcuts: () => {}, openAbout: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
       saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
     };
     COMMANDS.find((c) => c.id === 'file.exportLottie')!.run({ state: store.getState(), host });

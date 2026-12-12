@@ -64,6 +64,8 @@ export interface CommandHost {
   openExportVideo(opts?: { format?: 'gif' | 'sprites' }): void;
   openPalette(): void;
   openShortcuts(): void;
+  /** Help > About: the app and file format versions (spec 2026-12-12-semver-versioning). */
+  openAbout(): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;
