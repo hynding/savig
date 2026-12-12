@@ -43,3 +43,11 @@ export function sanitizeConfirm(input: unknown): Required<DesktopConfirmOptions>
     cancelLabel: text(o.cancelLabel, 'Cancel').slice(0, 40),
   };
 }
+
+/** A backup file name for saveFileTo: a bare `*.savig` name (no folders, no dot-files), or null. */
+export function sanitizeBackupName(input: unknown): string | null {
+  if (typeof input !== 'string' || input.length > 200) return null;
+  if (!/^[^/\\:*?"<>|]+\.savig$/i.test(input) || input.startsWith('.')) return null;
+  if ([...input].some((c) => c.charCodeAt(0) < 0x20)) return null;
+  return input;
+}

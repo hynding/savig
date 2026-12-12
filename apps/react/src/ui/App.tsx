@@ -31,6 +31,7 @@ import { SceneStrip } from './components/SceneStrip/SceneStrip';
 import { ToastHost } from './components/Toast/Toast';
 import { CommandPalette } from './components/CommandPalette/CommandPalette';
 import { ShortcutsSheet } from './components/ShortcutsSheet/ShortcutsSheet';
+import { AboutDialog } from './components/AboutDialog/AboutDialog';
 import { TemplateGallery } from './components/TemplateGallery/TemplateGallery';
 import { GettingStarted } from './components/GettingStarted/GettingStarted';
 import { ExportVideoDialog, type ExportFormat } from './components/ExportVideoDialog/ExportVideoDialog';
@@ -40,7 +41,7 @@ import { cloudConfig } from './cloud/env';
 import { useCloudSession } from './cloud/useCloudSession';
 import { setCommandCapabilities } from '@savig/ui-core';
 
-type Overlay = 'palette' | 'shortcuts' | 'templates' | 'exportVideo' | 'cloud' | null;
+type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | null;
 
 // Env-derived and static for the session's lifetime (module scope, not per-render) — registers
 // the capability the `file.saveToCloud` / `file.openFromCloud` / `account.signInOut` commands
@@ -81,6 +82,7 @@ export function App() {
       makeCommandHost({
         openPalette: () => setOverlay('palette'),
         openShortcuts: () => setOverlay('shortcuts'),
+        openAbout: () => setOverlay('about'),
         openTemplates: () => setOverlay('templates'),
         openExportVideo: (opts) => {
           setExportFormat(opts?.format ?? 'mp4');
@@ -160,6 +162,7 @@ export function App() {
       </section>
       {overlay === 'palette' && <CommandPalette host={host} onClose={() => setOverlay(null)} />}
       {overlay === 'shortcuts' && <ShortcutsSheet onClose={() => setOverlay(null)} />}
+      {overlay === 'about' && <AboutDialog onClose={() => setOverlay(null)} />}
       {overlay === 'templates' && <TemplateGallery onClose={() => setOverlay(null)} />}
       {overlay === 'exportVideo' && <ExportVideoDialog initialFormat={exportFormat} onClose={() => setOverlay(null)} />}
       {overlay === 'cloud' && <CloudDialog onClose={() => setOverlay(null)} />}

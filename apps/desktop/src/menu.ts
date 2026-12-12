@@ -87,6 +87,7 @@ export function buildMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[
       submenu: [
         { label: 'Keyboard Shortcuts', click: () => ctx.runCommand('view.shortcuts') },
         { label: 'Command Palette', click: () => ctx.runCommand('view.commandPalette') },
+        { label: 'About Savig', click: () => ctx.runCommand('help.about') },
         ...(ctx.agentBridge
           ? [
               { type: 'separator' as const },

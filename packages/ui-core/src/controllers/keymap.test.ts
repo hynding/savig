@@ -27,6 +27,7 @@ const makeStubHost = () => {
     exportAnimatedSvg: () => calls.push('exportAnimatedSvg'), exportCssSvg: () => {}, exportLottie: () => {},
     openPalette: () => calls.push('openPalette'),
     openShortcuts: () => calls.push('openShortcuts'),
+    openAbout: () => calls.push('openAbout'),
     openTemplates: () => calls.push('openTemplates'),
     openExportVideo: () => calls.push('openExportVideo'),
     openGettingStarted: () => calls.push('openGettingStarted'),

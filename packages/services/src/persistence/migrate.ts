@@ -153,6 +153,13 @@ export function describeVersionReport(report: VersionReport): string | null {
   return null;
 }
 
+/** The one-time backup name for a file upgraded from `fileFormat`: `Film.savig` -> `Film.v12.savig`. */
+export function upgradeBackupName(fileName: string, fileFormat: string): string {
+  const major = fileFormat.split('.')[0];
+  const base = fileName.replace(/\.savig$/i, '');
+  return `${base}.v${major}.savig`;
+}
+
 function newerMessage(fileFormat: SemVer, savedWith: string | undefined): string {
   const what = savedWith
     ? `This file was saved by Savig ${savedWith} (file format ${formatSemver(fileFormat)}).`

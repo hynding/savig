@@ -119,7 +119,7 @@ describe('openProject', () => {
     stubPicker('p.savig', saveSavig({ project, binaries: {} }));
     await openProject();
     expect(useEditor.getState().history.present.meta.name).toBe('ZipOpen');
-    expect(useEditor.getState().documentFile).toEqual({ name: 'p.savig' });
+    expect(useEditor.getState().documentFile).toEqual({ name: 'p.savig', format: '13.0.0', savedWith: '1.0.0' });
     expect(selectDocumentDirty(useEditor.getState())).toBe(false);
   });
 
@@ -157,7 +157,7 @@ describe('saveProject', () => {
 
     vi.spyOn(webPlatformHost, 'saveFile').mockResolvedValueOnce({ name: 'Mine.savig', path: '/x/Mine.savig' });
     await saveProject();
-    expect(useEditor.getState().documentFile).toEqual({ name: 'Mine.savig', path: '/x/Mine.savig' });
+    expect(useEditor.getState().documentFile).toEqual({ name: 'Mine.savig', path: '/x/Mine.savig', format: '13.0.0', savedWith: '1.0.0' });
     expect(selectDocumentDirty(useEditor.getState())).toBe(false);
   });
 
