@@ -90,3 +90,18 @@ export function withScene<T extends { project: Project }>(
   else delete merged.motionPresets;
   return { ...r, project: merged };
 }
+
+/** A project that plays ONE scene on its own (roadmap 15 slice 3): the scene by id or 0-based
+ *  index, with no transition in and no audio, so renders cover exactly that shot from its time 0.
+ *  For preview renders only; the result is not meant to be saved. */
+export function isolateScene(project: Project, scene: string | number): Project {
+  if (!project.scenes) throw new Error('savig/core: this project has one scene; render it without a scene');
+  const found = typeof scene === 'number' ? project.scenes[scene] : project.scenes.find((s) => s.id === scene);
+  if (!found) {
+    const list = project.scenes.map((s, i) => `${i}: ${s.id} "${s.name}"`).join(', ');
+    throw new Error(`savig/core: no scene ${typeof scene === 'number' ? `at index ${scene}` : `"${scene}"`} (scenes: ${list})`);
+  }
+  const only: Scene = { ...found };
+  delete only.transitionIn;
+  return { ...project, scenes: [only], audioClips: [] };
+}

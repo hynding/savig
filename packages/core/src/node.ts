@@ -1,5 +1,6 @@
 // @savig/core/node — Node-only rasterization surface (native deps).
-export { renderFrameSvg, renderFramePng, renderFrameRgba, renderThumbnail, renderFrames, type RasterOpts } from './node/render';
+export { renderFrameSvg, renderFramePng, renderFrameRgba, renderThumbnail, renderFrames, regionViewBox, type RasterOpts, type Region } from './node/render';
+export { renderContactSheet, contactSheetTimes, CONTACT_SHEET_MAX, type ContactSheet, type ContactSheetOpts } from './node/contactSheet';
 export { renderGif, type GifOpts } from './node/gif';
 export { renderSpriteSheet, encodePng, type SpriteSheetRenderOpts, type SpriteSheetRender } from './node/spriteSheet';
 export { renderAnimatedSvgNode, renderCssSvgNode } from './node/animatedSvg';

@@ -61,7 +61,7 @@ export { templates, getTemplate, type Template } from './templates';
 // Lottie JSON (spec 2026-11-15-lottie-export): pure, so it lives here rather than in core/node.
 export { exportLottie, type LottieAnimation, type LottieExportResult } from '@savig/services';
 
-export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransition, withScene } from './scenes';
+export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransition, withScene, isolateScene } from './scenes';
 
 // Re-export the engine's project constructor + core types so a caller imports everything from here.
 export { createProject } from '@savig/engine';

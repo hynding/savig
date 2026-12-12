@@ -95,7 +95,8 @@ sprite sheets and animated SVG in Node.
 
 `@savig/mcp` wraps it as a stdio [Model Context Protocol](https://modelcontextprotocol.io) server
 with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, scenes, audio,
-behaviors, lip sync, `render_frame`, `render_gif`, `export_svg`, `export_lottie`, and more). Most
+behaviors, lip sync, `render_frame`, `render_gif`, `render_contact_sheet`, `export_svg`,
+`export_lottie`, and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), builds groups and

@@ -106,3 +106,26 @@ library. A symbol may place symbols listed before it. Decompile writes groups wi
 symbols so each comes after the symbols it uses. Per-instance timing (time remap, loop mode,
 phase) and button member states aren't in the DSL yet. Before this slice, decompile skipped
 groups and wrote their children flat. Now it writes the group.
+
+## Slice 3 design
+
+**Bare-Node renders.** `runtime/src/frame.ts` used `CSS.escape` for scene groups, gradient defs and
+text-path defs. Node has no global `CSS`, so every multi-scene render failed outside the browser.
+The runtime now has `cssEscape`, which uses `CSS.escape` when the platform has it and otherwise
+the CSSOM serialization algorithm. `runtimeSource.generated.ts` is regenerated.
+
+**One scene.** `isolateScene(project, idOrIndex)` (`@savig/core`) returns a preview project that
+plays just that scene from its own time 0: no transition in, no audio. It's for renders only.
+
+**Region.** `RasterOpts.region` / `GifOpts.region` (`{ x, y, width, height }` in artboard units)
+becomes the export's viewBox, so the output zooms in on that part of the artboard.
+
+**Contact sheet.** `renderContactSheet(project, { count | times, columns, cellWidth, region,
+background })` (`@savig/core/node`) rasterizes each moment with `renderFramePng`, then lays the
+rasters out as `<image>` cells with a time and frame label in a wrapper SVG that resvg renders
+once. Wrapping rasters avoids the def-id collisions that blocked stitching frame SVGs. Default
+moments are `count` (9, at most 48) frames spread evenly from the first frame to the last,
+snapped to whole frames.
+
+**MCP.** `render_frame`, `render_gif` and the new `render_contact_sheet` take `scene` (id or
+index) and `region`. None of them change the document, so they add no undo steps.

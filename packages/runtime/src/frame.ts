@@ -27,6 +27,26 @@ import {
 } from '@savig/engine';
 import type { ButtonState, Camera, FilterPrimitive, Gradient, InstanceLeaf, Project, TextUnitAttrs } from '@savig/engine';
 
+/** `CSS.escape` where the platform has it (browsers), else the CSSOM serialization algorithm. Bare
+ *  Node (headless renders through jsdom, the MCP server, the CLI) has no global `CSS`, which used
+ *  to break multi-scene, gradient and text-path renders there (roadmap 15 slice 3). */
+export function cssEscape(value: string): string {
+  const g = globalThis as { CSS?: { escape?: (s: string) => string } };
+  if (typeof g.CSS?.escape === 'function') return g.CSS.escape(value);
+  let out = '';
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    const ch = value.charAt(i);
+    if (code === 0) out += '\uFFFD';
+    else if ((code >= 0x01 && code <= 0x1f) || code === 0x7f || (i === 0 && code >= 0x30 && code <= 0x39) || (i === 1 && code >= 0x30 && code <= 0x39 && value.charCodeAt(0) === 0x2d)) {
+      out += `\\${code.toString(16)} `;
+    } else if (i === 0 && value.length === 1 && code === 0x2d) out += `\\${ch}`;
+    else if (code >= 0x80 || code === 0x2d || code === 0x5f || (code >= 0x30 && code <= 0x39) || (code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) out += ch;
+    else out += `\\${ch}`;
+  }
+  return out;
+}
+
 export interface FrameItem {
   objectId: string;
   transform: string;
@@ -271,7 +291,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 function applyGradientToElement(node: Element, id: string, g: Gradient): void {
   const owner = (node as SVGElement).ownerSVGElement;
   const root = owner ?? (node.getRootNode() as Document | null);
-  const def = root && 'querySelector' in root ? root.querySelector(`#${CSS.escape(id)}`) : null;
+  const def = root && 'querySelector' in root ? root.querySelector(`#${cssEscape(id)}`) : null;
   if (!def) return; // defensive: never throw mid-frame if the def is missing
   for (const [attr, value] of Object.entries(gradientAttrs(g))) {
     def.setAttribute(attr, value);
@@ -364,7 +384,7 @@ export function applyFrameToNodes(nodes: Map<string, Element>, items: FrameItem[
       const owner = (node as SVGElement).ownerSVGElement;
       const root = owner ?? (node.getRootNode() as Document | null);
       const def = root && 'querySelector' in root
-        ? root.querySelector(`#${CSS.escape(`savig-textpath-${item.objectId}`)}`)
+        ? root.querySelector(`#${cssEscape(`savig-textpath-${item.objectId}`)}`)
         : null;
       if (def) def.setAttribute('d', item.textPathD);
       if (item.textPathStartOffset !== undefined) {
@@ -394,7 +414,7 @@ function setGroupState(g: Element, display: boolean, opacity: number | null): vo
 
 // Apply scene `sceneId`'s camera at `localTime` to the [data-savig-camera] group inside its scene group.
 function applySceneGroupCamera(root: ParentNode, project: Project, sceneId: string, camera: Camera | undefined, localTime: number): void {
-  const group = root.querySelector(`[data-savig-scene="${CSS.escape(sceneId)}"]`);
+  const group = root.querySelector(`[data-savig-scene="${cssEscape(sceneId)}"]`);
   const camEl = group ? group.querySelector('[data-savig-camera]') : null;
   if (!camEl) return;
   const t = computeSceneCameraTransform(camera, project.meta.width, project.meta.height, localTime);
