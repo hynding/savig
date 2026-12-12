@@ -155,3 +155,24 @@ programmatic callers keep their current behavior.
 id) and `parent-cycle` (a parent chain loops). The sugar-caddy files hit both: a group and a
 drawing share ids like `sweet-tee:upperL`, and the drawing names itself as its parent. That made
 `decompileProject` loop forever. The DSL's `inFrameLayer` walk now has a cycle guard.
+
+## Slice 5 design
+
+**Package.** `packages/cli` (`@savig/cli`) sits at the top layer beside `packages/mcp`.
+`src/cli.ts` exports `runCli(argv, io)`, which returns the exit code, so it can be tested without
+a process. `src/main.ts` wires it to the process, and `bin/savig.mjs` runs it through tsx because
+workspace packages are consumed as source. Run it from the repo with `pnpm savig <command>`.
+
+**Inputs.** A `.savig` (zip magic), a project `.json` (has `meta.version` and `assets`; migrated
+like a file) or a ShortDoc `.json` (schema-checked, then compiled). Every command except
+`validate` refuses a doc that fails its schema, with the pointed errors from slice 4.
+
+**Commands.** `describe`, `validate [--json]` (schema issues plus `validateProject`; exit 1 on
+any error), `dsl [-o]`, `render -o` (`--time`, `--width`), `sheet -o` (`--count` or `--times`,
+`--columns`, `--cell-width`), `gif -o` (`--fps`, `--width`) and `export -o --format
+html|svg|css-svg|static-svg|lottie|sprite-sheet|savig`. The previews take `--scene`,
+`--region x,y,w,h` and `--background`. Lottie warnings go to stderr. Video stays in the editor
+and the desktop app, since it needs ffmpeg.
+
+**Exit codes.** 0 for success, 1 for bad input or validation errors, 2 for a usage mistake (the
+message points to `savig help`).

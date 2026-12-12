@@ -1,0 +1,13 @@
+{
+  "name": "@savig/cli",
+  "version": "0.0.0",
+  "type": "module",
+  "bin": { "savig": "./bin/savig.mjs" },
+  "scripts": { "start": "tsx src/main.ts" },
+  "dependencies": {
+    "@savig/core": "workspace:*",
+    "@savig/engine": "workspace:*",
+    "@savig/services": "workspace:*"
+  },
+  "devDependencies": { "tsx": "^4.22.4" }
+}

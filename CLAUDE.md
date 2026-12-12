@@ -23,6 +23,7 @@ pnpm lint                    # eslint .
 pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.generated.ts
 pnpm build:schema            # regenerate packages/core/src/schema/*.schema.json
 pnpm mcp                     # MCP server on stdio
+pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, export
 pnpm desktop                 # build + launch the Electron app (apps/desktop)
 pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first
 pnpm --filter @savig/desktop dist:dir    # package the desktop app unpacked (release/<os>-unpacked)
@@ -35,7 +36,7 @@ A change is ready when `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm e2e`
 
 Dependencies point down this list; nothing lower imports anything higher.
 
-- `apps/desktop` (Electron shell around the React build), `apps/react` (editor UI), `apps/svelte` (PoC), `packages/mcp` (MCP server)
+- `apps/desktop` (Electron shell around the React build), `apps/react` (editor UI), `apps/svelte` (PoC), `packages/mcp` (MCP server), `packages/cli` (`savig` CLI)
 - `packages/ui-core`: framework-neutral commands, controllers and view-models
 - `packages/editor-state`: the vanilla Zustand store (`store.ts` + `slices/`)
 - `packages/core`: headless builders, DSL, describe, validate; `core/node` renders in Node

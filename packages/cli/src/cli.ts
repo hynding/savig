@@ -1,0 +1,315 @@
+/** The `savig` command line (roadmap 15 slice 5, spec 2026-12-12-agent-tooling): headless
+ *  describe / validate / render / export for batch jobs and checks. Thin over `@savig/core` and
+ *  `@savig/services`, the same code the editor and the MCP server use. `runCli` takes argv and
+ *  output sinks and returns the exit code, so it is unit-testable without a process. */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, extname, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { compileShort, decompileProject, describeProject, isolateScene, validateProject, type ShortDoc } from '@savig/core';
+import { checkProjectJson, checkShortDoc, formatSchemaIssues, type SchemaIssue } from '@savig/core/schema';
+import {
+  renderAnimatedSvgNode,
+  renderContactSheet,
+  renderCssSvgNode,
+  renderFramePng,
+  renderGif,
+  renderSpriteSheet,
+  type Region,
+} from '@savig/core/node';
+import type { Project } from '@savig/engine';
+import { exportLottie, exportProject, loadSavig, migrateProject, saveSavig, type AssetBinaries } from '@savig/services';
+import { renderProjectDocument } from '@savig/services/export/renderDocument';
+
+export interface CliIO {
+  out(s: string): void;
+  err(s: string): void;
+}
+
+/** A mistake in how the command was called: exit code 2. */
+class UsageError extends Error {}
+/** The input is not usable (unreadable, fails its schema): exit code 1. */
+class InputError extends Error {}
+
+export const USAGE = `savig <command> <file> [options]
+
+Files: a .savig, a ShortDoc .json (the DSL), or a project .json.
+
+Commands:
+  describe <file>              Summarize the project: scenes, objects, animated tracks.
+  validate <file> [--json]     Check the schema and the model. Exit 1 when there are errors.
+  dsl <file> [-o doc.json]     Write the project as a ShortDoc (stdout without -o).
+  render <file> -o out.png     One frame. --time s (default 0), --width px (default 960).
+  sheet <file> -o out.png      Contact sheet. --count n (default 9) or --times 0,0.5,1;
+                               --columns n, --cell-width px (default 200).
+  gif <file> -o out.gif        Animated GIF. --fps n, --width px (default 480).
+  export <file> -o out --format <format>
+                               html (zip with index.html + runtime), svg (SMIL), css-svg,
+                               static-svg, lottie (.json), sprite-sheet (zip: png + atlas),
+                               savig (compile a ShortDoc to a .savig).
+
+Preview options (render, sheet, gif):
+  --scene <id|index>           Only that scene, timed from its own start.
+  --region x,y,w,h             Zoom in on part of the artboard (artboard units).
+  --background <color>         Paint behind the frame (default white).
+`;
+
+const OPTIONS = {
+  output: { type: 'string', short: 'o' },
+  time: { type: 'string' },
+  width: { type: 'string' },
+  count: { type: 'string' },
+  times: { type: 'string' },
+  columns: { type: 'string' },
+  'cell-width': { type: 'string' },
+  fps: { type: 'string' },
+  scene: { type: 'string' },
+  region: { type: 'string' },
+  background: { type: 'string' },
+  format: { type: 'string' },
+  json: { type: 'boolean' },
+  help: { type: 'boolean', short: 'h' },
+} as const;
+
+type Opts = { [K in keyof typeof OPTIONS]?: (typeof OPTIONS)[K]['type'] extends 'boolean' ? boolean : string };
+
+interface Loaded {
+  project: Project;
+  binaries: AssetBinaries;
+  /** How the input was read: a ShortDoc is compiled, a project file is migrated. */
+  kind: 'savig' | 'shortdoc' | 'project-json';
+  /** Schema problems in the input (ShortDoc or project JSON). */
+  schema: SchemaIssue[];
+}
+
+function isProjectJson(v: unknown): boolean {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  const meta = o.meta as Record<string, unknown> | undefined;
+  return !!meta && typeof meta.version === 'number' && Array.isArray(o.assets);
+}
+
+/** Read a .savig, a ShortDoc .json or a project .json. With `strict`, schema problems stop here. */
+function load(path: string, strict: boolean): Loaded {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(readFileSync(path));
+  } catch (e) {
+    throw new InputError(`cannot read ${path}: ${(e as Error).message}`);
+  }
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    try {
+      const file = loadSavig(bytes);
+      return { project: file.project, binaries: file.binaries, kind: 'savig', schema: checkProjectJson(JSON.parse(JSON.stringify(file.project))) };
+    } catch (e) {
+      throw new InputError(`${path} is not a readable .savig: ${(e as Error).message}`);
+    }
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) {
+    throw new InputError(`${path} is neither a .savig nor JSON: ${(e as Error).message}`);
+  }
+  if (isProjectJson(data)) {
+    let project: Project;
+    try {
+      project = migrateProject(data);
+    } catch (e) {
+      throw new InputError(`${path}: ${(e as Error).message}`);
+    }
+    return { project, binaries: {}, kind: 'project-json', schema: checkProjectJson(JSON.parse(JSON.stringify(project))) };
+  }
+  const schema = checkShortDoc(data);
+  if (schema.length) {
+    if (strict) throw new InputError(`${path} doesn't match the ShortDoc schema:\n${formatSchemaIssues(schema)}`);
+    // validate still reports the model checks when the doc compiles despite schema problems.
+    try {
+      return { project: compileShort(data as ShortDoc), binaries: {}, kind: 'shortdoc', schema };
+    } catch {
+      throw new InputError(`${path} doesn't match the ShortDoc schema:\n${formatSchemaIssues(schema)}`);
+    }
+  }
+  return { project: compileShortSafe(data), binaries: {}, kind: 'shortdoc', schema };
+}
+
+function compileShortSafe(data: unknown): Project {
+  try {
+    return compileShort(data as ShortDoc);
+  } catch (e) {
+    throw new InputError((e as Error).message);
+  }
+}
+
+function num(opts: Opts, key: keyof Opts, fallback?: number): number | undefined {
+  const raw = opts[key];
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  if (typeof raw !== 'string' || raw.trim() === '' || !Number.isFinite(n)) throw new UsageError(`--${key} must be a number (got "${String(raw)}")`);
+  return n;
+}
+
+function region(opts: Opts): Region | undefined {
+  if (opts.region === undefined) return undefined;
+  const parts = opts.region.split(',').map((p) => Number(p.trim()));
+  if (parts.length !== 4 || !parts.every(Number.isFinite)) throw new UsageError('--region must be x,y,width,height (four numbers)');
+  const [x, y, width, height] = parts;
+  return { x, y, width, height };
+}
+
+function preview(project: Project, opts: Opts): Project {
+  if (opts.scene === undefined) return project;
+  const scene = /^\d+$/.test(opts.scene) ? Number(opts.scene) : opts.scene;
+  try {
+    return isolateScene(project, scene);
+  } catch (e) {
+    throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
+  }
+}
+
+function needOutput(opts: Opts, what: string): string {
+  if (!opts.output) throw new UsageError(`${what} needs -o <file>`);
+  return resolve(opts.output);
+}
+
+function write(path: string, data: Uint8Array | string, io: CliIO): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, data);
+  io.out(`Wrote ${path} (${typeof data === 'string' ? Buffer.byteLength(data) : data.length} bytes)\n`);
+}
+
+const FORMATS = ['html', 'svg', 'css-svg', 'static-svg', 'lottie', 'sprite-sheet', 'savig'] as const;
+
+function runCommand(command: string, file: string, opts: Opts, io: CliIO): number {
+  switch (command) {
+    case 'describe': {
+      io.out(`${describeProject(load(file, true).project)}\n`);
+      return 0;
+    }
+    case 'validate': {
+      const { project, schema, kind } = load(file, false);
+      const model = validateProject(project);
+      const issues = [
+        ...schema.map((i) => ({ severity: 'error' as const, code: 'schema', message: `${i.path}: ${i.message}` })),
+        ...model.map((i) => ({ severity: i.severity, code: i.code, message: i.message })),
+      ];
+      const errors = issues.filter((i) => i.severity === 'error').length;
+      if (opts.json) io.out(`${JSON.stringify({ file, kind, errors, warnings: issues.length - errors, issues }, null, 2)}\n`);
+      else {
+        for (const i of issues) io.out(`[${i.severity}] ${i.code}: ${i.message}\n`);
+        io.out(`${errors} error${errors === 1 ? '' : 's'}, ${issues.length - errors} warning${issues.length - errors === 1 ? '' : 's'} in ${file}\n`);
+      }
+      return errors ? 1 : 0;
+    }
+    case 'dsl': {
+      const doc = `${JSON.stringify(decompileProject(load(file, true).project), null, 2)}\n`;
+      if (opts.output) write(resolve(opts.output), doc, io);
+      else io.out(doc);
+      return 0;
+    }
+    case 'render': {
+      const out = needOutput(opts, 'render');
+      const project = preview(load(file, true).project, opts);
+      const png = renderFramePng(project, num(opts, 'time', 0)!, { width: num(opts, 'width', 960), region: region(opts), background: opts.background });
+      write(out, png, io);
+      return 0;
+    }
+    case 'sheet': {
+      const out = needOutput(opts, 'sheet');
+      const project = preview(load(file, true).project, opts);
+      const times = opts.times?.split(',').map((t) => {
+        const n = Number(t.trim());
+        if (!Number.isFinite(n)) throw new UsageError('--times must be comma-separated seconds, e.g. 0,0.5,1');
+        return n;
+      });
+      try {
+        const sheet = renderContactSheet(project, {
+          count: num(opts, 'count'),
+          times,
+          columns: num(opts, 'columns'),
+          cellWidth: num(opts, 'cell-width'),
+          region: region(opts),
+          background: opts.background,
+        });
+        write(out, sheet.png, io);
+        io.out(`${sheet.times.length} frames at ${sheet.times.map((t) => `${t}s`).join(', ')}\n`);
+      } catch (e) {
+        throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
+      }
+      return 0;
+    }
+    case 'gif': {
+      const out = needOutput(opts, 'gif');
+      const project = preview(load(file, true).project, opts);
+      write(out, renderGif(project, { fps: num(opts, 'fps'), width: num(opts, 'width', 480), region: region(opts), background: opts.background }), io);
+      return 0;
+    }
+    case 'export': {
+      const format = opts.format as (typeof FORMATS)[number] | undefined;
+      if (!format || !FORMATS.includes(format)) throw new UsageError(`export needs --format ${FORMATS.join('|')}`);
+      const out = needOutput(opts, 'export');
+      const { project, binaries } = load(file, true);
+      switch (format) {
+        case 'html':
+          write(out, exportProject(project, binaries), io);
+          break;
+        case 'svg':
+          write(out, renderAnimatedSvgNode(project), io);
+          break;
+        case 'css-svg':
+          write(out, renderCssSvgNode(project), io);
+          break;
+        case 'static-svg':
+          write(out, renderProjectDocument(project), io);
+          break;
+        case 'lottie': {
+          const { animation, warnings } = exportLottie(project);
+          write(out, JSON.stringify(animation), io);
+          for (const w of warnings) io.err(`warning: ${w}\n`);
+          break;
+        }
+        case 'sprite-sheet':
+          try {
+            write(out, renderSpriteSheet(project, { fps: num(opts, 'fps') ?? project.meta.fps, frameWidth: num(opts, 'width', 128)!, columns: num(opts, 'columns') }).zip(), io);
+          } catch (e) {
+            throw new UsageError((e as Error).message);
+          }
+          break;
+        case 'savig':
+          write(out.toLowerCase().endsWith('.savig') ? out : `${out}.savig`, saveSavig({ project, binaries }), io);
+          break;
+      }
+      return 0;
+    }
+    default:
+      throw new UsageError(`unknown command "${command}"`);
+  }
+}
+
+export function runCli(argv: string[], io: CliIO): number {
+  let parsed;
+  try {
+    parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
+  } catch (e) {
+    io.err(`savig: ${(e as Error).message}\n\n${USAGE}`);
+    return 2;
+  }
+  const opts = parsed.values as Opts;
+  const [command, file, ...extra] = parsed.positionals;
+  if (opts.help || !command || command === 'help') {
+    io.out(USAGE);
+    return 0;
+  }
+  try {
+    if (!file) throw new UsageError(`${command} needs a file`);
+    if (extra.length) throw new UsageError(`unexpected argument "${extra[0]}"`);
+    if (extname(file) === '') throw new UsageError(`"${file}" has no extension; give a .savig or .json file`);
+    return runCommand(command, resolve(file), opts, io);
+  } catch (e) {
+    if (e instanceof UsageError) {
+      io.err(`savig: ${e.message}\n\nRun "savig help" for usage.\n`);
+      return 2;
+    }
+    io.err(`savig: ${(e as Error).message}\n`);
+    return 1;
+  }
+}
