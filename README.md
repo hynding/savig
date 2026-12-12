@@ -94,9 +94,12 @@ and `validate`, templates and macros. `@savig/core/node` adds rendering to PNG (
 sprite sheets and animated SVG in Node.
 
 `@savig/mcp` wraps it as a stdio [Model Context Protocol](https://modelcontextprotocol.io) server
-with about 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, scenes, audio,
+with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, scenes, audio,
 behaviors, lip sync, `render_frame`, `render_gif`, `export_svg`, `export_lottie`, and more). Most
-tools return a text description and a thumbnail so the agent can see its work.
+tools return a text description and a thumbnail so the agent can see its work. It opens and saves
+`.savig` files (`open_file`, `save_file`), edits what is already there (`find_objects`,
+`update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), and keeps a named
+undo history (`undo`, `redo`, `history`).
 
 The repo's `.mcp.json` registers it for Claude Code automatically. For other clients, point
 them at:

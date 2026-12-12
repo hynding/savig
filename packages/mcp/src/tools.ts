@@ -6,7 +6,9 @@ import { bakeProjectSprings, createProject, naturalCompare, resolveTimeline } fr
 import type { TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve as resolvePath } from 'node:path';
+import { loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
 import {
   addImage,
   addImageSequence,
@@ -77,6 +79,12 @@ import {
   templates,
   getTemplate,
   withScene,
+  findObjects,
+  updateObject,
+  setStyle,
+  duplicateObjects,
+  arrangeObject,
+  removeObjects,
   addScene,
   removeScene,
   reorderScene,
@@ -126,7 +134,27 @@ const FILTER_HELP =
 export interface Session {
   project: Project;
   currentSceneId?: string;
+  /** Binary payloads (audio) of the opened .savig, written back on save. Absent = none. */
+  binaries?: AssetBinaries;
+  /** The .savig this session was opened from or last saved to; save_file's default path. */
+  filePath?: string;
+  /** Named undo stack (roadmap 15 slice 1): one entry per tool call that changed the document. */
+  history?: HistoryEntry[];
+  /** Redo stack: entries undone since the last edit, most recent last. */
+  future?: HistoryEntry[];
 }
+
+/** A document state with the name of the tool call that LEFT it (undo restores it). */
+export interface HistoryEntry {
+  label: string;
+  project: Project;
+  currentSceneId?: string;
+  binaries?: AssetBinaries;
+  filePath?: string;
+}
+
+/** Undo depth: the oldest entries drop off past this. */
+export const HISTORY_LIMIT = 100;
 
 type Content =
   | { type: 'text'; text: string }
@@ -218,13 +246,284 @@ function addInScene(session: Session, a: Record<string, unknown>, build: (p: Pro
   return { id: r.id, where: a.layerId === undefined ? '' : ` on layer "${a.layerId as string}" at ${a.time as number}s` };
 }
 
+/** Forget the file binding: the document no longer comes from (or saves to) a .savig. */
+function detachFile(session: Session): void {
+  delete session.filePath;
+  delete session.binaries;
+}
+
+function snapshot(session: Session, label: string): HistoryEntry {
+  const e: HistoryEntry = { label, project: session.project };
+  if (session.currentSceneId !== undefined) e.currentSceneId = session.currentSceneId;
+  if (session.binaries !== undefined) e.binaries = session.binaries;
+  if (session.filePath !== undefined) e.filePath = session.filePath;
+  return e;
+}
+
+function restore(session: Session, e: HistoryEntry): void {
+  session.project = e.project;
+  session.currentSceneId = e.currentSceneId;
+  session.binaries = e.binaries;
+  session.filePath = e.filePath;
+  if (e.currentSceneId === undefined) delete session.currentSceneId;
+  if (e.binaries === undefined) delete session.binaries;
+  if (e.filePath === undefined) delete session.filePath;
+}
+
+/** The history name for a call: the tool plus the object(s) or file it targeted. */
+function historyLabel(name: string, a: Record<string, unknown>): string {
+  const target =
+    typeof a.objectId === 'string' ? a.objectId
+      : typeof a.instanceId === 'string' ? a.instanceId
+        : Array.isArray(a.ids) ? (a.ids as unknown[]).filter((x) => typeof x === 'string').join(', ')
+          : Array.isArray(a.objectIds) ? (a.objectIds as unknown[]).filter((x) => typeof x === 'string').join(', ')
+            : typeof a.id === 'string' ? a.id
+              : typeof a.path === 'string' ? a.path
+                : '';
+  return target ? `${name} ${target}` : name;
+}
+
+const HISTORY_TOOLS = new Set(['undo', 'redo', 'history']);
+
+/** Run a tool by name, recording a named undo step when it changed the document. The MCP server
+ *  calls this (not `tool.run`) so every edit can be undone; errors leave history untouched. */
+export function runTool(session: Session, name: string, args: Record<string, unknown>): ToolResult {
+  const tool = tools.find((t) => t.name === name);
+  if (!tool) return { content: [text(`Unknown tool: ${name}`)], isError: true };
+  if (HISTORY_TOOLS.has(name)) return tool.run(session, args);
+  const before = snapshot(session, historyLabel(name, args));
+  let result: ToolResult;
+  try {
+    result = tool.run(session, args);
+  } catch (e) {
+    restore(session, before); // a throwing tool must not leave a half-applied edit
+    throw e;
+  }
+  if (result.isError) {
+    restore(session, before);
+    return result;
+  }
+  if (session.project !== before.project || session.filePath !== before.filePath) {
+    const history = [...(session.history ?? []), before];
+    session.history = history.length > HISTORY_LIMIT ? history.slice(history.length - HISTORY_LIMIT) : history;
+    session.future = [];
+  }
+  return result;
+}
+
+/** Resolve the save/open path the agent gave (relative = the server's working folder). */
+function savigPath(p: string): string {
+  const abs = resolvePath(p);
+  return abs.toLowerCase().endsWith('.savig') ? abs : `${abs}.savig`;
+}
+
+function objectRows(rows: ReturnType<typeof findObjects>): string {
+  if (rows.length === 0) return 'No matching objects.';
+  return rows
+    .map((r) => `${r.id} "${r.name}" (${r.kind}) z=${r.zOrder}${r.parentId ? ` parent=${r.parentId}` : ''}${r.hidden ? ' hidden' : ''}${r.locked ? ' locked' : ''}`)
+    .join('\n');
+}
+
+const ARRANGE_OPS = ['front', 'forward', 'backward', 'back'] as const;
+
+/** Documents and editing existing objects (roadmap 15 slice 1). */
+const documentTools: ToolDef[] = [
+  {
+    name: 'open_file',
+    description:
+      'Open a .savig file from disk as the working project (replaces it; undo brings the previous one back). ' +
+      'The file is upgraded from older versions and checked exactly as the editor does. Relative paths are from the server\'s working folder. ' +
+      'save_file later writes back to the same path by default.',
+    inputSchema: obj({ path: str }, ['path']),
+    run(session, a) {
+      const path = resolvePath(a.path as string);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(readFileSync(path));
+      } catch (e) {
+        return { isError: true, content: [text(`open_file: cannot read ${path}: ${(e as Error).message}`)] };
+      }
+      let file;
+      try {
+        file = loadSavig(bytes);
+      } catch (e) {
+        return { isError: true, content: [text(`open_file: ${path} is not a readable .savig: ${(e as Error).message}`)] };
+      }
+      session.project = file.project;
+      session.currentSceneId = file.project.scenes?.[0]?.id;
+      session.filePath = path;
+      if (Object.keys(file.binaries).length) session.binaries = file.binaries;
+      else delete session.binaries;
+      return edited(session, `Opened ${path}.\n${validationText(session.project)}`);
+    },
+  },
+  {
+    name: 'save_file',
+    description:
+      'Save the working project as a .savig file the editor and desktop app open. path defaults to the file it was opened from or last saved to; ' +
+      '".savig" is added when missing and missing folders are created. An existing file at the path is replaced.',
+    inputSchema: obj({ path: str }),
+    run(session, a) {
+      const given = typeof a.path === 'string' && a.path ? a.path : session.filePath;
+      if (!given) return { isError: true, content: [text('save_file: give a path (this project was not opened from a file).')] };
+      const path = savigPath(given);
+      const bytes = saveSavig({ project: session.project, binaries: session.binaries ?? {} });
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, bytes);
+      session.filePath = path;
+      const issues = validateProject(session.project).filter((i) => i.severity === 'error');
+      const warn = issues.length ? `\nNote: ${issues.length} validation error(s); run validate.` : '';
+      return { content: [text(`Saved ${bytes.length} bytes to ${path}.${warn}`)] };
+    },
+  },
+  {
+    name: 'find_objects',
+    description:
+      'List objects in the current scene, back to front, as `id "name" (kind) z=… parent=…`. Filter by name (case-insensitive substring of the name or id), ' +
+      'kind (vector, text, image, svg, symbol, group, frames, bone) or parentId (direct children of a group, frame layer or bone).',
+    inputSchema: obj({ name: str, kind: str, parentId: str }),
+    run(session, a) {
+      const rows = withScene(session.project, session.currentSceneId, (p) => ({ project: p, rows: findObjects(p, { name: a.name as string | undefined, kind: a.kind as string | undefined, parentId: a.parentId as string | undefined }) })).rows;
+      return { content: [text(objectRows(rows))] };
+    },
+  },
+  {
+    name: 'update_object',
+    description:
+      'Change an existing object: name, hidden, locked, and its static base transform (x, y, rotation in degrees, scaleX, scaleY, opacity 0..1). ' +
+      'A property that has keyframes keeps following them; use set_keyframe for those (the reply says which were shadowed).',
+    inputSchema: obj({ objectId: str, name: str, hidden: bool, locked: bool, x: num, y: num, rotation: num, scaleX: num, scaleY: num, opacity: num }, ['objectId']),
+    run(session, a) {
+      const { objectId, ...patch } = a;
+      let shadowed: string[] = [];
+      session.project = withScene(session.project, session.currentSceneId, (p) => {
+        const r = updateObject(p, objectId as string, patch);
+        shadowed = r.shadowed;
+        return r;
+      }).project;
+      const note = shadowed.length ? ` Note: ${shadowed.join(', ')} ${shadowed.length === 1 ? 'has' : 'have'} keyframes, which still win; key them with set_keyframe.` : '';
+      return edited(session, `Updated "${objectId as string}".${note}`);
+    },
+  },
+  {
+    name: 'set_style',
+    description:
+      'Restyle an existing shape or text: fill, stroke (CSS colors or "none"), strokeWidth, strokeLinecap (butt/round/square), strokeLinejoin (miter/round/bevel); ' +
+      'text also takes fontSize, fontFamily, textAnchor (start/middle/end) and content. A new fill/stroke replaces that paint\'s gradient.',
+    inputSchema: obj({
+      objectId: str, fill: str, stroke: str, strokeWidth: num,
+      strokeLinecap: { type: 'string', enum: ['butt', 'round', 'square'] }, strokeLinejoin: { type: 'string', enum: ['miter', 'round', 'bevel'] },
+      fontSize: num, fontFamily: str, textAnchor: { type: 'string', enum: ['start', 'middle', 'end'] }, content: str,
+    }, ['objectId']),
+    run(session, a) {
+      const { objectId, ...patch } = a;
+      let animated: string[] = [];
+      session.project = withScene(session.project, session.currentSceneId, (p) => {
+        const r = setStyle(p, objectId as string, patch);
+        animated = r.animated;
+        return r;
+      }).project;
+      const note = animated.length ? ` Note: ${animated.join(', ')} ${animated.length === 1 ? 'is' : 'are'} animated by a color track, which still wins over time.` : '';
+      return edited(session, `Restyled "${objectId as string}".${note}`);
+    },
+  },
+  {
+    name: 'duplicate_objects',
+    description:
+      'Duplicate objects; a group, frame layer or bone brings its contents. Copies are named "<name> copy", offset by `offset` px (default 10) and stacked on top. ' +
+      'Returns the new ids in the same order.',
+    inputSchema: obj({ ids: { type: 'array', items: str }, offset: num }, ['ids']),
+    run(session, a) {
+      let made: string[] = [];
+      session.project = withScene(session.project, session.currentSceneId, (p) => {
+        const r = duplicateObjects(p, a.ids as string[], { offset: a.offset as number | undefined });
+        made = r.ids;
+        return r;
+      }).project;
+      return edited(session, `Duplicated: ${(a.ids as string[]).map((id, i) => `${id} → ${made[i]}`).join(', ')}.`);
+    },
+  },
+  {
+    name: 'delete_objects',
+    description: 'Delete objects from the current scene. A group, frame layer or bone takes its contents with it; assets nothing else uses are removed too.',
+    inputSchema: obj({ ids: { type: 'array', items: str } }, ['ids']),
+    run(session, a) {
+      const ids = a.ids as string[];
+      session.project = withScene(session.project, session.currentSceneId, (p) => {
+        const missing = ids.filter((id) => !p.objects.some((o) => o.id === id));
+        if (missing.length) throw new Error(`No object ${missing.map((m) => `"${m}"`).join(', ')}. Use find_objects to see the ids.`);
+        return { project: removeObjects(p, ids) };
+      }).project;
+      return edited(session, `Deleted ${ids.join(', ')}.`);
+    },
+  },
+  {
+    name: 'arrange',
+    description: 'Restack an object: front, forward (one step up), backward (one step down) or back.',
+    inputSchema: obj({ objectId: str, op: { type: 'string', enum: [...ARRANGE_OPS] } }, ['objectId', 'op']),
+    run(session, a) {
+      if (!ARRANGE_OPS.includes(a.op as (typeof ARRANGE_OPS)[number])) return { isError: true, content: [text(`arrange: op must be one of ${ARRANGE_OPS.join(', ')}`)] };
+      session.project = withScene(session.project, session.currentSceneId, (p) => ({ project: arrangeObject(p, a.objectId as string, a.op as (typeof ARRANGE_OPS)[number]) })).project;
+      return edited(session, `Moved "${a.objectId as string}" ${a.op as string}.`);
+    },
+  },
+  {
+    name: 'undo',
+    description: 'Undo the last change (or the last `steps` changes). Every tool call that changed the document is one step; see history.',
+    inputSchema: obj({ steps: num }),
+    run(session, a) {
+      const steps = Math.max(1, Math.floor((a.steps as number | undefined) ?? 1));
+      const undone: string[] = [];
+      for (let i = 0; i < steps && session.history?.length; i++) {
+        const prev = session.history.pop()!;
+        session.future = [...(session.future ?? []), snapshot(session, prev.label)];
+        restore(session, prev);
+        undone.push(prev.label);
+      }
+      if (!undone.length) return { isError: true, content: [text('undo: nothing to undo.')] };
+      return edited(session, `Undid: ${undone.join('; ')}.`);
+    },
+  },
+  {
+    name: 'redo',
+    description: 'Redo the last undone change (or `steps` of them). Any new edit clears the redo list.',
+    inputSchema: obj({ steps: num }),
+    run(session, a) {
+      const steps = Math.max(1, Math.floor((a.steps as number | undefined) ?? 1));
+      const redone: string[] = [];
+      for (let i = 0; i < steps && session.future?.length; i++) {
+        const next = session.future.pop()!;
+        session.history = [...(session.history ?? []), snapshot(session, next.label)];
+        restore(session, next);
+        redone.push(next.label);
+      }
+      if (!redone.length) return { isError: true, content: [text('redo: nothing to redo.')] };
+      return edited(session, `Redid: ${redone.join('; ')}.`);
+    },
+  },
+  {
+    name: 'history',
+    description: 'List the named changes you can undo (oldest first) and redo.',
+    inputSchema: obj({}),
+    run(session) {
+      const h = session.history ?? [];
+      const f = session.future ?? [];
+      const lines = [h.length ? `Undo (oldest first):\n${h.map((e, i) => `${i + 1}. ${e.label}`).join('\n')}` : 'Nothing to undo.'];
+      if (f.length) lines.push(`Redo (next first):\n${[...f].reverse().map((e, i) => `${i + 1}. ${e.label}`).join('\n')}`);
+      return { content: [text(lines.join('\n\n'))] };
+    },
+  },
+];
+
 export const tools: ToolDef[] = [
+  ...documentTools,
   {
     name: 'new_short',
     description: 'Start a new, empty animated short (resets the working project). Sets artboard size and fps.',
     inputSchema: obj({ name: str, width: num, height: num, fps: num, loop: { type: 'boolean' } }),
     run(session, args) {
       session.project = createProject(args as Partial<Project['meta']>);
+      detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
       return edited(session, 'Started a new short.');
     },
@@ -247,6 +546,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ doc: { type: 'object' } }, ['doc']),
     run(session, args) {
       session.project = compileShort(args.doc as ShortDoc);
+      detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
       return edited(session, `Loaded DSL.\n${validationText(session.project)}`);
     },
@@ -1658,6 +1958,7 @@ export const tools: ToolDef[] = [
       const t = getTemplate(a.id as string);
       if (!t) return { content: [text(`Unknown template: ${a.id}. Use list_templates.`)], isError: true };
       session.project = t.build();
+      detachFile(session);
       session.currentSceneId = session.project.scenes?.[0]?.id;
       return edited(session, `Loaded template "${t.id}" (${t.title}).`);
     },
