@@ -77,9 +77,15 @@ Key places:
 
 - **Optional fields keep parity.** New model fields are optional, and "absent" must render and
   export byte-identically to before. Code comments call this "parity"; preserve it.
-- **File format.** Saving a model change that older builds would misread needs a bump of
-  `CURRENT_VERSION` in `services/src/persistence/migrate.ts` (currently 12) with a migration note,
-  and a `sanitize*.ts` in `services/src/persistence/` so malformed or hostile files load safely.
+- **Versions.** The app is `SAVIG_VERSION` and the file format `FORMAT_VERSION`, both semver in
+  `engine/src/version.ts` (spec `2026-12-12-semver-versioning-design.md`). Bump the app with
+  `pnpm version:set x.y.z`, which also updates the root and desktop `package.json`.
+- **File format.** A model change that older builds of the same major can ignore bumps the format
+  minor; one they would misread bumps the major (`meta.version` mirrors it, so pre-semver builds
+  refuse). Either way, add a step to `formatMigrations` in `services/src/persistence/migrate.ts`
+  (its last `to` must equal `FORMAT_VERSION`), and a `sanitize*.ts` in `services/src/persistence/`
+  so malformed or hostile files load safely. Saves stamp `meta.format` / `meta.savedWith` through
+  `stampFormat`; loads report what they did through `migrateProjectWithReport`.
 - **Runtime source is generated.** After changing anything the runtime imports from the engine, run
   `pnpm build:runtime` and commit `runtimeSource.generated.ts`. Never edit it by hand. Demo bundles
   in `apps/react/public/` are also generated.

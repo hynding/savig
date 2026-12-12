@@ -7,6 +7,7 @@ import { computeFrame } from '@savig/runtime/frame';
 import type { FrameItem } from '@savig/runtime/frame';
 import { stableJson } from '../json';
 import { bytesToBase64 } from '../bytes';
+import { stampFormat } from '../persistence/migrate';
 import type { AssetBinaries } from './buildBundle';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -91,7 +92,7 @@ export function embedProjectMetadata(doc: Document, project: Project, binaries?:
   }
   const meta = doc.createElementNS(SVG_NS, 'metadata');
   meta.setAttribute('data-savig-source', 'project');
-  meta.textContent = stableJson({ audio, project });
+  meta.textContent = stableJson({ audio, project: stampFormat(project) });
   doc.documentElement.insertBefore(meta, doc.documentElement.firstChild);
 }
 

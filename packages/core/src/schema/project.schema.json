@@ -129,7 +129,16 @@
           "type": "boolean"
         },
         "version": {
-          "type": "number"
+          "type": "number",
+          "description": "File format major (the whole-number line that predates semver). Mirrors the major of `format`, so builds from before semver still refuse files they cannot read."
+        },
+        "format": {
+          "type": "string",
+          "description": "Semver file format (`FORMAT_VERSION`), stamped by every save. Absent in files saved before semver (format 12 and older) and on in-memory projects."
+        },
+        "savedWith": {
+          "type": "string",
+          "description": "The Savig app version (`SAVIG_VERSION`) that saved the file. Stamped with `format`."
         }
       },
       "required": [

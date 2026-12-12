@@ -35,7 +35,12 @@ export class SavigLoadError extends Error {
 }
 
 export class UnsupportedVersionError extends Error {
-  constructor(message: string) {
+  /** The file's format (semver) and the Savig version that saved it, when known. */
+  constructor(
+    message: string,
+    readonly fileFormat?: string,
+    readonly savedWith?: string,
+  ) {
     super(message);
     this.name = 'UnsupportedVersionError';
   }

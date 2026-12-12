@@ -1,6 +1,6 @@
 {
   "name": "@savig/desktop",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Savig desktop app: the same editor in an Electron shell with native file handling.",
   "main": "dist/main.cjs",

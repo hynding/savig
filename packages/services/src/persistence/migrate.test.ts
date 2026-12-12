@@ -1,7 +1,7 @@
 import { describe, expect, it, test } from 'vitest';
-import { createProject, createSceneObject, createSymbolAsset } from '@savig/engine';
+import { FORMAT_VERSION, SAVIG_VERSION, compareSemver, createProject, createSceneObject, createSymbolAsset, parseSemver } from '@savig/engine';
 import { SavigLoadError, UnsupportedVersionError } from '../errors';
-import { CURRENT_VERSION, migrateProject } from './migrate';
+import { CURRENT_VERSION, describeVersionReport, formatMigrations, migrateProject, migrateProjectWithReport, stampFormat } from './migrate';
 import v4fixture from './__fixtures__/project-v4.json';
 
 describe('migrateProject', () => {
@@ -28,7 +28,7 @@ describe('v1 -> v2 migration', () => {
     v1.meta.version = 1; // simulate an M1-era file
     const migrated = migrateProject(v1);
     expect(migrated.meta.version).toBe(CURRENT_VERSION);
-    expect(CURRENT_VERSION).toBe(12);
+    expect(CURRENT_VERSION).toBe(13);
     expect(migrated.objects).toEqual(v1.objects);
     expect(migrated.assets).toEqual(v1.assets);
     expect(migrated.audioClips).toEqual(v1.audioClips);
@@ -63,8 +63,8 @@ describe('migration v4 -> current (8b-1a)', () => {
     expect(migrated.objects[0].id).toBe('o1');
   });
 
-  test('CURRENT_VERSION is 12', () => {
-    expect(CURRENT_VERSION).toBe(12);
+  test('CURRENT_VERSION is 13', () => {
+    expect(CURRENT_VERSION).toBe(13);
   });
 });
 
@@ -151,5 +151,74 @@ describe('migration v8 -> v9 (mask layers)', () => {
     const doc = createProject();
     doc.objects.push(createSceneObject('a', { id: 'o' }));
     expect(migrateProject(doc).objects).toBe(doc.objects);
+  });
+});
+
+describe('semver file format (13.0.0)', () => {
+  const at = (version: number, extra: Record<string, unknown> = {}) => {
+    const p = createProject();
+    return { ...p, meta: { ...p.meta, version, ...extra } };
+  };
+
+  it('the migration list is ordered and ends at FORMAT_VERSION', () => {
+    const tos = formatMigrations.map((m) => parseSemver(m.to)!);
+    for (let i = 1; i < tos.length; i++) expect(compareSemver(tos[i - 1], tos[i])).toBeLessThan(0);
+    expect(formatMigrations.at(-1)!.to).toBe(FORMAT_VERSION);
+  });
+
+  it('a pre-semver file reads as N.0.0 and reports every step it ran', () => {
+    const { project, report } = migrateProjectWithReport(at(10));
+    expect(report).toEqual({ fileFormat: '10.0.0', format: FORMAT_VERSION, status: 'upgraded', steps: ['11.0.0', '12.0.0', '13.0.0'] });
+    expect(project.meta.version).toBe(13);
+    expect('format' in project.meta).toBe(false);
+  });
+
+  it('a current file reports current, keeps savedWith in the report and strips the stamps from the project', () => {
+    const { project, report } = migrateProjectWithReport(at(13, { format: '13.0.0', savedWith: '1.0.0' }));
+    expect(report).toEqual({ fileFormat: '13.0.0', savedWith: '1.0.0', format: FORMAT_VERSION, status: 'current', steps: [] });
+    expect('format' in project.meta || 'savedWith' in project.meta).toBe(false);
+  });
+
+  it('a newer minor of the same major opens and says so; a newer patch is just current', () => {
+    expect(migrateProjectWithReport(at(13, { format: '13.4.0', savedWith: '1.6.0' })).report.status).toBe('newer-minor');
+    expect(migrateProjectWithReport(at(13, { format: '13.0.9' })).report.status).toBe('current');
+  });
+
+  it('a newer major is refused with the saving version in the message and on the error', () => {
+    const doc = at(14, { format: '14.1.0', savedWith: '2.3.0' });
+    let err: unknown;
+    try {
+      migrateProject(doc);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeInstanceOf(UnsupportedVersionError);
+    const e = err as UnsupportedVersionError;
+    expect(e.fileFormat).toBe('14.1.0');
+    expect(e.savedWith).toBe('2.3.0');
+    expect(e.message).toContain('saved by Savig 2.3.0');
+    expect(e.message).toContain(`(${SAVIG_VERSION}) opens format 13 and older`);
+  });
+
+  it('meta.version is authoritative: a format whose major disagrees, or that is not semver, is ignored', () => {
+    expect(migrateProjectWithReport(at(12, { format: '13.5.0' })).report.fileFormat).toBe('12.0.0');
+    expect(migrateProjectWithReport(at(13, { format: 'thirteen', savedWith: 7 })).report).toMatchObject({ fileFormat: '13.0.0', status: 'current' });
+    expect(migrateProjectWithReport(at(13, { savedWith: 7 })).report.savedWith).toBeUndefined();
+    expect(() => migrateProject(at(99, { format: '13.0.0' }))).toThrow(UnsupportedVersionError);
+  });
+
+  it('refuses non-integer and non-positive versions', () => {
+    for (const v of [0, -1, 12.5, Number.NaN]) expect(() => migrateProject(at(v))).toThrow(SavigLoadError);
+  });
+
+  it('stampFormat writes the format, the app version and the mirrored major', () => {
+    const stamped = stampFormat(createProject());
+    expect(stamped.meta).toMatchObject({ version: 13, format: FORMAT_VERSION, savedWith: SAVIG_VERSION });
+  });
+
+  it('describeVersionReport has a line for upgrades and newer minors only', () => {
+    expect(describeVersionReport(migrateProjectWithReport(at(12)).report)).toContain('Upgraded from file format 12.0.0 to 13.0.0');
+    expect(describeVersionReport(migrateProjectWithReport(at(13, { format: '13.2.0', savedWith: '1.4.0' })).report)).toContain('saved by Savig 1.4.0');
+    expect(describeVersionReport(migrateProjectWithReport(at(13)).report)).toBeNull();
   });
 });

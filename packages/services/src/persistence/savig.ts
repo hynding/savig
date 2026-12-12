@@ -3,11 +3,13 @@ import type { Project } from '@savig/engine';
 import { SavigLoadError } from '../errors';
 import { stableJson } from '../json';
 import type { AssetBinaries } from '../export/buildBundle';
-import { migrateProject } from './migrate';
+import { migrateProjectWithReport, stampFormat, type VersionReport } from './migrate';
 
 export interface SavigFile {
   project: Project;
   binaries: AssetBinaries;
+  /** Set by loads: the file's format and what migrateProjectWithReport did to it. */
+  versionReport?: VersionReport;
 }
 
 const PROJECT_ENTRY = 'project.json';
@@ -15,7 +17,7 @@ const ASSET_PREFIX = 'assets/';
 
 export function saveSavig(file: SavigFile): Uint8Array {
   const entries: Record<string, Uint8Array> = {
-    [PROJECT_ENTRY]: strToU8(stableJson(file.project)),
+    [PROJECT_ENTRY]: strToU8(stableJson(stampFormat(file.project))),
   };
   for (const id of Object.keys(file.binaries).sort()) {
     entries[`${ASSET_PREFIX}${id}`] = file.binaries[id];
@@ -42,12 +44,12 @@ export function loadSavig(bytes: Uint8Array): SavigFile {
   }
   // migrateProject throws SavigLoadError / UnsupportedVersionError, which
   // propagate unwrapped so callers can distinguish them.
-  const project = migrateProject(raw);
+  const { project, report } = migrateProjectWithReport(raw);
 
   const binaries: AssetBinaries = {};
   for (const path of Object.keys(unzipped)) {
     if (path.startsWith(ASSET_PREFIX)) binaries[path.slice(ASSET_PREFIX.length)] = unzipped[path];
   }
 
-  return { project, binaries };
+  return { project, binaries, versionReport: report };
 }

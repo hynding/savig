@@ -6,6 +6,7 @@ import { renderAnimatedSvgDocument } from './animatedSvg';
 import { base64ToBytes } from '../bytes';
 
 import { gradientProject, movingRectProject, pathMorphProject, setDipTransition, textWithLiteralProject, trimProject, withSecondScene } from './exportFixtures.testutil';
+import { stampFormat } from '../persistence/migrate';
 
 const parseDoc = (markup: string) => new DOMParser().parseFromString(markup, 'image/svg+xml');
 
@@ -237,7 +238,8 @@ describe('embedded project metadata', () => {
     expect(meta.length).toBe(1);
     expect(doc.documentElement.firstElementChild).toBe(meta[0]);
     const payload = JSON.parse(meta[0].textContent ?? '');
-    expect(payload.project).toEqual(JSON.parse(JSON.stringify(project)));
+    // The embed is a file, so it carries the format stamps a .savig save adds.
+    expect(payload.project).toEqual(JSON.parse(JSON.stringify(stampFormat(project))));
     expect(payload.audio).toEqual({});
   });
 

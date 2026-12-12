@@ -1,7 +1,7 @@
 {
   "name": "savig",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p apps/desktop",
@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "build:runtime": "pnpm --filter @savig/runtime build:runtime",
     "build:schema": "node packages/core/scripts/build-schema.mjs",
+    "version:set": "node scripts/set-version.mjs",
     "dev": "pnpm --filter @savig/app-react dev",
     "mcp": "pnpm --filter @savig/mcp start",
     "savig": "node packages/cli/bin/savig.mjs",

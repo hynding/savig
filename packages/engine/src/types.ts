@@ -770,7 +770,14 @@ export interface ProjectMeta {
   duration: number;
   durationMode: DurationMode;
   loop: boolean;
+  /** File format major (the whole-number line that predates semver). Mirrors the major of
+   *  `format`, so builds from before semver still refuse files they cannot read. */
   version: number;
+  /** Semver file format (`FORMAT_VERSION`), stamped by every save. Absent in files saved
+   *  before semver (format 12 and older) and on in-memory projects. */
+  format?: string;
+  /** The Savig app version (`SAVIG_VERSION`) that saved the file. Stamped with `format`. */
+  savedWith?: string;
 }
 
 export type CameraAxis = 'x' | 'y' | 'zoom' | 'rotation';
