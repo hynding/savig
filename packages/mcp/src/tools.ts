@@ -23,6 +23,7 @@ import {
   paintBucket,
   erase,
   setBlendMode,
+  setDepth,
   setSkew,
   setRotation3D,
   setWidthProfile,
@@ -1929,6 +1930,30 @@ export const tools: ToolDef[] = [
       const mode = a.mode as string;
       session.project = scoped(session, (p) => ({ project: setBlendMode(p, a.ids as string[], mode as never) })).project;
       return edited(session, `Blend mode ${mode} on ${(a.ids as string[]).join(', ')}.`);
+    },
+  },
+  {
+    name: 'set_depth',
+    description:
+      'Camera depth and attach to camera (parallax): `depth` puts objects, groups or frame layers that many px behind (+) or in ' +
+      'front of (-) the camera\'s focal plane, so camera pans and zooms parallax them (1000 = pans at half speed, -500 = double, ' +
+      'range -900..100000; null clears it). `attach: true` keeps them fixed on the artboard while the camera moves (HUD, captions); ' +
+      'false detaches. Everything inside a group follows its depth unless it sets its own. Static. Works in the main timeline or a ' +
+      'scene (not inside a symbol) and needs a camera (set_camera / camera keys) to show: at the camera\'s rest pose nothing moves.',
+    inputSchema: obj({ ids: { type: 'array', items: str }, depth: { type: ['number', 'null'] }, attach: { type: 'boolean' } }, ['ids']),
+    run(session, a) {
+      if (session.editingSymbolId) throw new Error('set_depth works in the main timeline or a scene, not inside a symbol (exit_symbol first)');
+      const ids = a.ids as string[];
+      const input = {
+        ...(a.depth !== undefined ? { depth: a.depth as number | null } : {}),
+        ...(a.attach !== undefined ? { attachToCamera: a.attach as boolean } : {}),
+      };
+      session.project = scoped(session, (p) => ({ project: setDepth(p, ids, input) })).project;
+      const what = [
+        a.depth === null ? 'depth cleared' : a.depth !== undefined ? `depth ${a.depth}` : '',
+        a.attach === true ? 'attached to camera' : a.attach === false ? 'detached from camera' : '',
+      ].filter(Boolean).join(', ');
+      return edited(session, `${what[0].toUpperCase()}${what.slice(1)} on ${ids.join(', ')}.`);
     },
   },
   {

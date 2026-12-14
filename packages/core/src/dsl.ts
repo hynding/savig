@@ -30,6 +30,7 @@ import { addFilter, setFilterKeyframe } from './filters';
 import { addBone, attachToBone, bindSkin } from './bones';
 import { addImage, setGuide } from './images';
 import { setBlendMode } from './blend';
+import { setDepth } from './cameraDepth';
 import { setCameraModifier, setModifier } from './modifiers';
 import { addDataTable, bindAudioDriver, bindDataDriver } from './drivers';
 import { setTextAnimation, type TextAnimationInput } from './textAnimator';
@@ -96,6 +97,12 @@ interface ShortObjectCommon {
   /** Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings,
    *  as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal. */
   blend?: BlendMode | 'normal';
+  /** Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the
+   *  camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at
+   *  double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols. */
+  depth?: number;
+  /** Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption). */
+  attachToCamera?: boolean;
   /** Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with
    *  no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`.
    *  Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`). */
@@ -216,6 +223,9 @@ export interface ShortFrames {
   maskedBy?: string;
   /** Filters on the whole layer (applied to every drawing). */
   filters?: ShortFilter[];
+  /** Camera depth / attach to camera for the whole layer (roadmap 16). */
+  depth?: number;
+  attachToCamera?: boolean;
   /** Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported. */
   notes?: string;
   tags?: string[];
@@ -267,6 +277,10 @@ function applyMaskFields(project: Project, id: string, o: MaskFields): Project {
   project = applyNotesFields(project, id, o);
   if (o.guide) project = setGuide(project, [id]);
   if (o.blend !== undefined && o.blend !== 'normal') project = setBlendMode(project, [id], o.blend);
+  if (o.depth !== undefined || o.attachToCamera) {
+    if (o.attachToCamera !== undefined && typeof o.attachToCamera !== 'boolean') throw new Error('compileShort: attachToCamera must be a boolean');
+    project = setDepth(project, [id], { ...(o.depth !== undefined ? { depth: o.depth } : {}), ...(o.attachToCamera ? { attachToCamera: true } : {}) });
+  }
   if (!o.mask && o.maskedBy === undefined) return project;
   if (o.maskType !== undefined && o.maskType !== 'luminance') throw new Error(`compileShort: maskType must be 'luminance' (got ${JSON.stringify(o.maskType)})`);
   const style = o.mask ? { ...(o.maskType === 'luminance' ? { maskType: 'luminance' as const } : {}), ...(o.maskInvert ? { maskInvert: true } : {}) } : {};
@@ -291,7 +305,7 @@ function notesFieldsOf(o: { notes?: string; tags?: string[] }): { notes?: string
 }
 
 /** Mask fields, plus the guide flag and blend mode (they ride the same per-object apply/emit seam). */
-type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
+type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; depth?: number; attachToCamera?: boolean; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
 
 /** Set a compiled object's modifiers (after its filters, which filter-param modifiers name). */
 function applyModifierFields(project: Project, id: string, modifiers: MaskFields['modifiers']): Project {
@@ -386,6 +400,8 @@ function maskFieldsOf(o: SceneObject): MaskFields {
     ...(o.maskedBy !== undefined ? { maskedBy: o.maskedBy } : {}),
     ...(o.guide ? { guide: true } : {}),
     ...(o.blendMode ? { blend: o.blendMode } : {}),
+    ...(typeof o.depth === 'number' ? { depth: o.depth } : {}),
+    ...(o.attachToCamera ? { attachToCamera: true } : {}),
     ...(o.modifiers ? { modifiers: structuredClone(o.modifiers) } : {}),
     ...(o.drivers
       ? { drivers: Object.fromEntries(Object.entries(o.drivers).filter(([, d]) => d).map(([p, d]) => [p, shortDriverOf(d!)])) as MaskFields['drivers'] }

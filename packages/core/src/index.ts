@@ -44,6 +44,7 @@ export { createMask, releaseMask, unmask, reveal, setMaskStyle, type MaskStyleOp
 export { addFilter, setFilter, removeFilter, setFilterKeyframe, animateFilter, type FilterSpec } from './filters';
 export { addImage, addImageSequence, setGuide, type ImageOpts, type ImageSequenceInput } from './images';
 export { setBlendMode } from './blend';
+export { setDepth, type DepthInput } from './cameraDepth';
 export { createButton, setSymbolButton, setButtonStates, type CreateButtonOpts } from './buttons';
 export { setSymbolScale9, symbolContentBox } from './scale9';
 export { addGuide, setGuides, clearGuides } from './guides';

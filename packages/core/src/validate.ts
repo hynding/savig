@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains } from '@savig/engine';
+import { CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -163,6 +163,27 @@ function validateButtonStates(objects: SceneObject[], inButton: boolean, where: 
       issues.push({ severity: 'error', code: 'button-state-unknown', message: `object "${o.id}" has unknown button state(s) ${JSON.stringify(bad)} (use up, over, down, hit)`, objectId: o.id });
     } else if (!inButton) {
       issues.push({ severity: 'warn', code: 'button-states-ignored', message: `object "${o.id}" in ${where} has button states but is not inside a button symbol (ignored)`, objectId: o.id });
+    }
+  }
+}
+
+/** Camera depth (roadmap 16, spec 2026-12-14-camera-depth): bad values are errors (dropped or
+ *  clamped on load); depth inside a symbol, or with no camera to move, does nothing (warnings). */
+function validateCameraDepth(objects: SceneObject[], view: { camera: boolean } | null, where: string, issues: ValidationIssue[]): void {
+  for (const o of objects) {
+    const hasDepth = o.depth !== undefined;
+    const hasAttach = o.attachToCamera !== undefined;
+    if (!hasDepth && !hasAttach) continue;
+    if (hasDepth && (typeof o.depth !== 'number' || !Number.isFinite(o.depth) || o.depth < CAMERA_DEPTH_MIN || o.depth > CAMERA_DEPTH_MAX)) {
+      issues.push({ severity: 'error', code: 'depth-invalid', message: `object "${o.id}" has depth ${JSON.stringify(o.depth)}; use a number from ${CAMERA_DEPTH_MIN} to ${CAMERA_DEPTH_MAX}`, objectId: o.id });
+    }
+    if (hasAttach && o.attachToCamera !== true) {
+      issues.push({ severity: 'error', code: 'attach-invalid', message: `object "${o.id}" has attachToCamera ${JSON.stringify(o.attachToCamera)}; use true or leave it out`, objectId: o.id });
+    }
+    if (!view) {
+      issues.push({ severity: 'warn', code: 'depth-in-symbol', message: `object "${o.id}" in ${where} has camera depth / attach to camera, which only works in the main timeline or a scene (ignored)`, objectId: o.id });
+    } else if (!view.camera) {
+      issues.push({ severity: 'warn', code: 'depth-no-camera', message: `object "${o.id}" has camera depth / attach to camera but ${where} has no camera, so it has no effect yet`, objectId: o.id });
     }
   }
 }
@@ -576,6 +597,7 @@ export function validateProject(project: Project): ValidationIssue[] {
     validateSceneObjects(scene.objects, ctx, issues);
     validateFrameLayers(scene.objects, issues);
     validateMasks(scene.objects, issues);
+    validateCameraDepth(scene.objects, { camera: !!scene.camera }, project.scenes ? `scene "${scene.name}"` : 'the stage', issues);
     validateModifiers(scene.objects, issues);
     validateCameraModifiers(scene.camera, issues);
     validateTextAnimators(project, scene.objects, issues);
@@ -586,6 +608,7 @@ export function validateProject(project: Project): ValidationIssue[] {
       validateButtonStates(a.objects, a.button === true, `symbol "${a.id}"`, issues);
       validateFrameLayers(a.objects, issues);
       validateMasks(a.objects, issues);
+      validateCameraDepth(a.objects, null, `symbol "${a.id}"`, issues);
       validateModifiers(a.objects, issues);
     }
   }
