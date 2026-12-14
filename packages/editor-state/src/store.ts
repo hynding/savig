@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { autoBakeSprings, autoRebakeTweens } from './autoRebake';
+import { autoBakeDrivers, autoBakeSprings, autoRebakeTweens } from './autoRebake';
 import { currentHistoryLabel, labelActions, DEFAULT_HISTORY_LABEL } from './historyLabels';
 import {
   createProject,
@@ -97,6 +97,7 @@ import { createLibraryFolderSlice } from './slices/libraryFolderSlice';
 import { createSwatchSlice } from './slices/swatchSlice';
 import { createSpraySlice } from './slices/spraySlice';
 import { createLipSyncSlice } from './slices/lipSyncSlice';
+import { createDriverSlice } from './slices/driverSlice';
 import { createFilterSlice } from './slices/filterSlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
@@ -284,10 +285,11 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   },
   commit(next) {
     // Derived data follows every edit in the same undo step: shape tweens re-bake when their
-    // drawings change (spec 2026-11-14-tween-rebake); bone springs re-simulate (2026-11-14-bone-springs).
+    // drawings change (spec 2026-11-14-tween-rebake); bone springs re-simulate (2026-11-14-bone-springs);
+    // driven tracks re-bake (2026-12-14-data-drivers).
     const prev = get().history.present;
     set({
-      history: pushHistory(get().history, autoBakeSprings(prev, autoRebakeTweens(prev, next))),
+      history: pushHistory(get().history, autoBakeSprings(prev, autoRebakeTweens(prev, autoBakeDrivers(prev, next)))),
       historyLabels: pushHistory(syncedLabels(get()), currentHistoryLabel()),
     });
   },
@@ -2787,6 +2789,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createSwatchSlice(set, get),
   ...createSpraySlice(set, get),
   ...createLipSyncSlice(set, get),
+  ...createDriverSlice(set, get),
   ...createFilterSlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),

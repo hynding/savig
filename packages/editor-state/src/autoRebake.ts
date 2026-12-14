@@ -2,7 +2,7 @@
 // edit touched a tweened key's start drawings or its end drawings, in any object list (root,
 // each scene, each symbol), and re-bakes those tweens inside the same commit — one undo step,
 // no stale morphs. Key-timing edits already re-bake themselves (the layer's key list changed).
-import { bakeSprings, collectReferencedAssetIds, computeProjectDuration, rebakeShapeTweens, staleShapeTweens } from '@savig/engine';
+import { bakeObjectDrivers, bakeProjectDrivers, bakeSprings, collectReferencedAssetIds, computeProjectDuration, rebakeShapeTweens, staleShapeTweens } from '@savig/engine';
 import type { Asset, Project, SceneObject } from '@savig/engine';
 
 /** Drop vector/svg/text assets that `before` referenced and nothing references any more (a
@@ -75,4 +75,31 @@ export function autoBakeSprings(prev: Project, next: Project): Project {
     return { ...s, objects };
   });
   return changed ? { ...next, scenes } : next;
+}
+
+/** Data and audio drivers (spec 2026-12-14-data-drivers): `next` with every driven track
+ *  re-baked when its object changed (a new driver, or an edit to the driven track, which snaps
+ *  back), or everywhere when a data table or the fps changed. Same object when nothing changed. */
+export function autoBakeDrivers(prev: Project, next: Project): Project {
+  if (prev === next) return next;
+  const tablesChanged =
+    prev.meta.fps !== next.meta.fps ||
+    next.assets.some((a) => a.kind === 'data' && prev.assets.find((b) => b.id === a.id) !== a) ||
+    prev.assets.some((a) => a.kind === 'data' && !next.assets.some((b) => b.id === a.id));
+  if (tablesChanged) return bakeProjectDrivers(next);
+  let out = next;
+  for (const { ref, objects } of lists(next)) {
+    const before = listOf(prev, ref);
+    if (before === objects) continue;
+    const byId = new Map(before.map((o) => [o.id, o] as const));
+    let changed = false;
+    const baked = objects.map((o) => {
+      if (!o.drivers || byId.get(o.id) === o) return o;
+      const b = bakeObjectDrivers(o, next.assets, next.meta.fps);
+      if (b !== o) changed = true;
+      return b;
+    });
+    if (changed) out = writeList(out, ref, baked, out.assets);
+  }
+  return out;
 }
