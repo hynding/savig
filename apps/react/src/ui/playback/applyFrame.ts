@@ -3,6 +3,7 @@ import type { Project } from '@savig/engine';
 import { previewBridge } from '../preview/previewBridge';
 import { useEditor } from '../store/store';
 import { selectActiveSymbolAsset } from '../store/selectors';
+import { revealMultiFrame } from './multiFrame';
 
 // The editor's imperative paint path. Delegates to the SAME computeFrame +
 // applyFrameToNodes the standalone runtime uses, so the live preview matches the
@@ -21,6 +22,8 @@ export function applyFrame(
     nodes,
     computeFrame(project, time, session || rootButtonState ? { buttonStates: session?.buttonStates(), rootButtonState } : undefined),
   );
+  // Edit Multiple Frames (roadmap 16): editing only, never while previewing.
+  if (!session) revealMultiFrame(nodes, project, s.multiFrame);
   // Camera view (spec 2026-11-18-camera-tool): the Stage's [data-savig-camera] group, when it is
   // looking through the camera, follows the camera exactly as the exported player does.
   const svg = nodes.values().next().value?.ownerSVGElement;

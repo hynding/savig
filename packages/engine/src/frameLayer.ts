@@ -242,3 +242,38 @@ export function isInFrameKey(
   }
   return false;
 }
+
+/** Every object under a frame-layer key whose exposure window overlaps the half-open span
+ *  [start, end) seconds: the drawings Edit Multiple Frames (roadmap 16) shows and edits together.
+ *  Each frame-controlled link in an object's chain must overlap; objects under no frame layer
+ *  are not included. Cycle-guarded. */
+export function frameDrawingsInSpan(objects: SceneObject[], start: number, end: number): Set<string> {
+  const byId = new Map(objects.map((o) => [o.id, o] as const));
+  const spansByLayer = new Map<string, Map<string, FrameKeySpan>>();
+  const spansOf = (layer: SceneObject) => {
+    let m = spansByLayer.get(layer.id);
+    if (!m) {
+      m = new Map(frameKeySpans(layer.frames!).map((s) => [s.id, s] as const));
+      spansByLayer.set(layer.id, m);
+    }
+    return m;
+  };
+  const out = new Set<string>();
+  for (const obj of objects) {
+    let controlled = false;
+    let inside = true;
+    const seen = new Set<string>();
+    for (let node: SceneObject | undefined = obj; node?.parentId && !seen.has(node.id); node = byId.get(node.parentId)) {
+      seen.add(node.id);
+      const parent = byId.get(node.parentId);
+      if (!parent?.isGroup) break;
+      if (!parent.frames || node.frameKeyId === undefined) continue;
+      const span = spansOf(parent).get(node.frameKeyId);
+      if (!span) continue; // dangling key: always exposed, not frame-controlled
+      controlled = true;
+      if (!(span.start < end - EPS && span.end > start + EPS)) inside = false;
+    }
+    if (controlled && inside) out.add(obj.id);
+  }
+  return out;
+}

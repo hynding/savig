@@ -261,6 +261,36 @@ export function Timeline() {
           Onion
         </button>
         <button
+          className={`${styles.toggle} ${vm.multiFrame ? styles.on : ''}`}
+          aria-pressed={!!vm.multiFrame}
+          title="Edit multiple frames: show every frame-by-frame drawing in a range of frames so you can select and move them together"
+          onClick={() => intents.setEditMultipleFrames(!vm.multiFrame)}
+        >
+          Multi-frame
+        </button>
+        {vm.multiFrame && (
+          <span className={styles.multiFrame} role="group" aria-label="Edit multiple frames range">
+            <input
+              type="number"
+              min={1}
+              aria-label="First frame"
+              value={vm.multiFrame.first}
+              onChange={(e) => intents.setMultiFrameRange(Number(e.target.value), vm.multiFrame!.last)}
+            />
+            –
+            <input
+              type="number"
+              min={1}
+              aria-label="Last frame"
+              value={vm.multiFrame.last}
+              onChange={(e) => intents.setMultiFrameRange(vm.multiFrame!.first, Number(e.target.value))}
+            />
+            <button className={styles.toggle} onClick={intents.selectFramesInRange} title="Select every drawing in these frames">
+              Select all
+            </button>
+          </span>
+        )}
+        <button
           className={`${styles.toggle} ${vm.snapEnabled ? styles.on : ''}`}
           aria-pressed={vm.snapEnabled}
           onClick={intents.toggleSnap}

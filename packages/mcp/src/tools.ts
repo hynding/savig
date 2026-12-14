@@ -45,6 +45,7 @@ import {
   spray,
   pencilPath,
   breakApart,
+  transformFrames,
   distributeToLayers,
   lipSync,
   wavLevels,
@@ -657,6 +658,27 @@ const groupTools: ToolDef[] = [
       }).project;
       const extra = [...notes, ...skipped.map((x) => `Skipped "${x.id}": ${x.reason}.`)];
       return edited(session, `Broke apart ${(a.ids as string[]).join(', ')}; now ${made.join(', ')}.${extra.length ? ` ${extra.join(' ')}` : ''}`);
+    },
+  },
+  {
+    name: 'transform_frames',
+    description:
+      'Edit Multiple Frames: move, scale and rotate every drawing of frame-by-frame layer `layerId` across frames `first`..`last` (1-based, inclusive; default all) together, ' +
+      'as if the whole flipbook were one picture. `dx`/`dy` move (layer coordinates), `scale` (uniform, default 1) and `rotation` (degrees, default 0) turn about (`originX`, `originY`), ' +
+      'default the centre of those drawings\' combined box. Use it to reposition or resize a hand-drawn animation without redrawing each frame.',
+    inputSchema: obj({ layerId: str, first: num, last: num, dx: num, dy: num, scale: num, rotation: num, originX: num, originY: num }, ['layerId']),
+    run(session, a) {
+      let ids: string[] = [];
+      session.project = scoped(session, (p) => {
+        const r = transformFrames(p, a.layerId as string, {
+          first: a.first as number | undefined, last: a.last as number | undefined, dx: a.dx as number | undefined, dy: a.dy as number | undefined,
+          scale: a.scale as number | undefined, rotation: a.rotation as number | undefined,
+          originX: a.originX as number | undefined, originY: a.originY as number | undefined,
+        });
+        ids = r.ids;
+        return r;
+      }).project;
+      return edited(session, `Transformed ${ids.length} drawing${ids.length === 1 ? '' : 's'} on "${a.layerId as string}": ${ids.join(', ')}.`);
     },
   },
   {

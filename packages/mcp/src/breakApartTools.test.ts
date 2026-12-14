@@ -37,3 +37,16 @@ describe('mcp break_apart / distribute_to_layers (roadmap 16)', () => {
     expect(() => runTool(s, 'break_apart', { ids: ['r'] })).toThrow(/already a shape/);
   });
 });
+
+describe('mcp transform_frames (roadmap 16)', () => {
+  it('moves every drawing of a flipbook together', () => {
+    const s: Session = { project: createProject({ fps: 10 }) };
+    runTool(s, 'add_frame_layer', { id: 'L', keys: [0, 0.1] });
+    runTool(s, 'add_rect', { id: 'a', x: 0, y: 0, width: 10, height: 10, layerId: 'L', time: 0 });
+    runTool(s, 'add_rect', { id: 'b', x: 20, y: 0, width: 10, height: 10, layerId: 'L', time: 0.1 });
+    const r = runTool(s, 'transform_frames', { layerId: 'L', dx: 5 });
+    expect(textOf(r)).toMatch(/^Transformed 2 drawings on "L": a, b./);
+    expect(s.project.objects.find((o) => o.id === 'b')!.base.x).toBeCloseTo(25, 6);
+    expect(() => runTool(s, 'transform_frames', { layerId: 'a' })).toThrow(/not a frame-by-frame layer/);
+  });
+});

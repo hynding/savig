@@ -52,6 +52,7 @@ export { addSwatch, editSwatch, applySwatch } from './swatches';
 export { spray } from './spray';
 export { pencilPath, type PencilInput } from './pencil';
 export { breakApart, distributeToLayers, type SceneEditReport } from './breakApart';
+export { transformFrames, type TransformFramesInput } from './multiFrame';
 export type { SprayInput } from './spray';
 export { lipSync, parseWav, wavLevels, wavVowels } from './lipSync';
 export type { LipSyncInput, LipSyncResult } from './lipSync';
