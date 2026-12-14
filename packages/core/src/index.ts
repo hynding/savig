@@ -50,6 +50,7 @@ export { addGuide, setGuides, clearGuides } from './guides';
 export { createLibraryFolder, renameLibraryFolder, deleteLibraryFolder, moveToLibraryFolder } from './libraryFolders';
 export { addSwatch, editSwatch, applySwatch } from './swatches';
 export { spray } from './spray';
+export { pencilPath, type PencilInput } from './pencil';
 export type { SprayInput } from './spray';
 export { lipSync, parseWav, wavLevels, wavVowels } from './lipSync';
 export type { LipSyncInput, LipSyncResult } from './lipSync';

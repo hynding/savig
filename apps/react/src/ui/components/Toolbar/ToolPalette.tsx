@@ -16,6 +16,7 @@ const TOOLS: { id: ToolMode; icon: IconName; label: string }[] = [
   { id: 'polygon', icon: 'polygon', label: 'Polygon' },
   { id: 'star', icon: 'star', label: 'Star' },
   { id: 'line', icon: 'line', label: 'Line' },
+  { id: 'pencil', icon: 'pencil', label: 'Pencil' },
   { id: 'brush', icon: 'brush', label: 'Brush' },
   { id: 'spray', icon: 'spray', label: 'Spray Brush' },
   { id: 'text', icon: 'text', label: 'Text' },

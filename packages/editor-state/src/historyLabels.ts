@@ -79,6 +79,7 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   addVectorShape: (type) => (typeof type === 'string' ? `Draw ${type}` : 'Draw shape'),
   addVectorPath: 'Draw path',
   addVectorOutline: 'Draw brush stroke',
+  addPencilStroke: 'Draw pencil stroke',
   addTextObject: 'Add text',
   placeSymbolInstance: 'Place symbol',
   placeSymbolInstanceAt: 'Place symbol',

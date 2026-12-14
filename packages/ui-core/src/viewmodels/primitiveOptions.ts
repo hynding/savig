@@ -11,8 +11,9 @@
 // (which edits an ALREADY-drawn primitive's own asset; see inspector.ts's InspectorSymbolVM
 // sibling `primitive` field / `inspectorIntents.setPrimitiveParam`).
 import type { EditorState, SprayOptions, ToolMode } from '@savig/editor-state';
+import type { PencilMode } from '@savig/engine';
 
-export type PrimitiveOptionsKind = 'none' | 'polygon' | 'star' | 'brush' | 'bucket' | 'eraser' | 'lasso' | 'spray';
+export type PrimitiveOptionsKind = 'none' | 'polygon' | 'star' | 'brush' | 'bucket' | 'eraser' | 'lasso' | 'spray' | 'pencil';
 
 export interface PrimitiveOptionsVM {
   kind: PrimitiveOptionsKind;
@@ -27,6 +28,10 @@ export interface PrimitiveOptionsVM {
   brushTaperIn: number;
   brushTaperOut: number;
   brushUsePressure: boolean;
+  /** Pencil (roadmap 16): cleanup mode, stroke width and colour (#rrggbb). */
+  pencilMode: PencilMode;
+  pencilWidth: number;
+  pencilColor: string;
   /** Paint-bucket fill colour (#rrggbb). */
   bucketColor: string;
   /** Eraser diameter. */
@@ -39,7 +44,7 @@ export interface PrimitiveOptionsVM {
 }
 
 function primitiveOptionsKind(tool: ToolMode): PrimitiveOptionsKind {
-  if (tool === 'polygon' || tool === 'star' || tool === 'brush' || tool === 'bucket' || tool === 'eraser' || tool === 'lasso' || tool === 'spray') return tool;
+  if (tool === 'polygon' || tool === 'star' || tool === 'brush' || tool === 'bucket' || tool === 'eraser' || tool === 'lasso' || tool === 'spray' || tool === 'pencil') return tool;
   return 'none';
 }
 
@@ -55,6 +60,9 @@ export function primitiveOptionsViewModel(s: EditorState): PrimitiveOptionsVM {
     brushTaperIn: s.brushTaperIn,
     brushTaperOut: s.brushTaperOut,
     brushUsePressure: s.brushUsePressure,
+    pencilMode: s.pencilMode,
+    pencilWidth: s.pencilWidth,
+    pencilColor: s.pencilColor,
     bucketColor: s.bucketColor,
     eraserSize: s.eraserSize,
     lassoMode: s.lassoMode,
@@ -82,6 +90,9 @@ export function primitiveOptionsIntents(store: PrimitiveOptionsStore) {
     setBrushTaperIn: (n: number) => s().setBrushTaperIn(n),
     setBrushTaperOut: (n: number) => s().setBrushTaperOut(n),
     setBrushUsePressure: (b: boolean) => s().setBrushUsePressure(b),
+    setPencilMode: (m: PencilMode) => s().setPencilMode(m),
+    setPencilWidth: (n: number) => s().setPencilWidth(n),
+    setPencilColor: (c: string) => s().setPencilColor(c),
     setBucketColor: (c: string) => s().setBucketColor(c),
     setEraserSize: (n: number) => s().setEraserSize(n),
     setLassoMode: (m: 'freehand' | 'polygon') => s().setLassoMode(m),

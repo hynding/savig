@@ -54,6 +54,7 @@ export const COMMANDS: Command[] = [
   tool('tool.star', 'Star tool', 'star', 's'),
   tool('tool.line', 'Line tool', 'line', 'l'),
   tool('tool.brush', 'Brush tool', 'brush', 'b'),
+  tool('tool.pencil', 'Pencil tool', 'pencil', 'd'),
   tool('tool.spray', 'Spray brush tool', 'spray', 'y'),
   tool('tool.motion', 'Motion path tool', 'motion', 'm'),
   tool('tool.eyedropper', 'Eyedropper tool', 'eyedropper', 'i'),

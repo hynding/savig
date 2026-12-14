@@ -67,6 +67,39 @@ export function PrimitiveOptions() {
       </div>
     );
   }
+  if (vm.kind === 'pencil') {
+    return (
+      <div className={styles.bar} role="group" aria-label="Pencil options">
+        <label>
+          Mode
+          <select
+            value={vm.pencilMode}
+            onChange={(e) => intents.setPencilMode(e.target.value as typeof vm.pencilMode)}
+            title="Straighten: straight lines, and loops snap to ovals, triangles and rectangles. Smooth: clean curves. Ink: keeps the hand-drawn line."
+          >
+            <option value="straighten">Straighten</option>
+            <option value="smooth">Smooth</option>
+            <option value="ink">Ink</option>
+          </select>
+        </label>
+        <label>
+          Width
+          <input
+            type="number"
+            min={0.25}
+            max={100}
+            step={0.5}
+            value={vm.pencilWidth}
+            onChange={(e) => intents.setPencilWidth(Number(e.target.value))}
+          />
+        </label>
+        <label>
+          Color
+          <input type="color" value={vm.pencilColor} onChange={(e) => intents.setPencilColor(e.target.value)} />
+        </label>
+      </div>
+    );
+  }
   if (vm.kind === 'brush') {
     return (
       <div className={styles.bar} role="group" aria-label="Brush options">
