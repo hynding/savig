@@ -123,7 +123,7 @@ interface Geometry {
   name: string;
 }
 
-function readPathValue(v: unknown): PathData | undefined {
+export function readPathValue(v: unknown): PathData | undefined {
   const s = Array.isArray(v) && v.length === 1 && isObj(v[0]) ? v[0] : v;
   if (!isObj(s)) return undefined;
   const vs = Array.isArray(s.v) ? s.v.slice(0, LIMITS.nodes) : [];

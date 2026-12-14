@@ -4,6 +4,7 @@
 // stroke-over-fill order, even-odd holes, gradients in user space, trims, dashes), so a mismatch
 // in either direction shows up as pixels.
 import { describe, expect, it } from 'vitest';
+import { Resvg } from '@resvg/resvg-js';
 import { createGroupObject, createProject, createSceneObject, createVectorAsset, type Project } from '@savig/engine';
 import { exportLottie, importLottie } from '@savig/services';
 import { compileShort } from '../dsl';
@@ -92,5 +93,45 @@ describe('importLottie round trip (export, import, raster both)', () => {
     p.objects.push(createSceneObject('da', { id: 'dash', zOrder: 1, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x: 110, y: 20 } }));
     const { project } = roundTrip(p);
     for (const t of [0, 0.5, 0.75]) expect(diffRatio(p, project, t), `t=${t}`).toBeLessThan(0.02);
+  });
+
+  it('alpha, inverted and luminance masks come back from track mattes', () => {
+    const rectAsset = (id: string, fill: string) => createVectorAsset('rect', { id, style: { fill, stroke: 'none', strokeWidth: 0 } });
+    const p = createProject({ width: 240, height: 100, fps: 4, duration: 1 });
+    p.assets.push(rectAsset('bgA', '#eeeeee'), rectAsset('red', '#dd0000'), rectAsset('blue', '#0000dd'), rectAsset('green', '#00aa00'));
+    p.assets.push(createVectorAsset('ellipse', { id: 'maskA', style: { fill: '#000000', stroke: 'none', strokeWidth: 0 } }));
+    p.assets.push(createVectorAsset('rect', { id: 'lumA', style: { fill: '#999999', stroke: 'none', strokeWidth: 0 } }));
+    const box = (id: string, assetId: string, x: number, z: number, extra = {}) =>
+      createSceneObject(assetId, { id, zOrder: z, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x, y: 10 }, shapeBase: { width: 70, height: 80 }, ...extra });
+    p.objects.push(box('bg', 'bgA', 0, 0, { shapeBase: { width: 240, height: 100 }, base: { ...base } }));
+    p.objects.push(box('r', 'red', 5, 1, { maskedBy: 'm1' }));
+    p.objects.push(createSceneObject('maskA', {
+      id: 'm1', zOrder: 2, isMask: true, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x: 40, y: 50 }, shapeBase: { radiusX: 30, radiusY: 25 },
+      tracks: { x: [{ time: 0, value: 30, easing: 'linear' }, { time: 1, value: 50, easing: 'linear' }] },
+    }));
+    p.objects.push(box('b', 'blue', 85, 3, { maskedBy: 'm2' }));
+    p.objects.push(createSceneObject('maskA', { id: 'm2', zOrder: 4, isMask: true, maskInvert: true, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x: 120, y: 50 }, shapeBase: { radiusX: 20, radiusY: 20 } }));
+    p.objects.push(box('g', 'green', 165, 5, { maskedBy: 'm3' }));
+    p.objects.push(box('m3', 'lumA', 175, 6, { isMask: true, maskType: 'luminance', shapeBase: { width: 40, height: 60 } }));
+    const { project, warnings } = roundTrip(p);
+    expect(warnings).toEqual([]);
+    const masks = project.objects.filter((o) => o.isMask);
+    expect(masks).toHaveLength(3);
+    expect(masks.some((m) => m.maskInvert)).toBe(true);
+    expect(masks.some((m) => m.maskType === 'luminance')).toBe(true);
+    for (const t of [0, 0.5, 0.75]) expect(diffRatio(p, project, t), `t=${t}`).toBeLessThan(0.01);
+  });
+
+  it('an image layer comes back as a bitmap', () => {
+    const png = new Resvg('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="10" height="10" fill="#ff0000"/><rect x="10" width="10" height="10" fill="#0000ff"/></svg>').render().asPng();
+    const p = createProject({ width: 120, height: 100, fps: 4, duration: 1 });
+    p.assets.push({ id: 'img', kind: 'image', name: 'pic', mimeType: 'image/png', dataUrl: `data:image/png;base64,${Buffer.from(png).toString('base64')}`, width: 20, height: 10 });
+    p.objects.push(createSceneObject('img', {
+      id: 'i', zOrder: 0, anchorMode: 'fraction', anchorX: 0.5, anchorY: 0.5, base: { ...base, x: 60, y: 50, scaleX: 3, scaleY: 3 },
+      tracks: { rotation: [{ time: 0, value: 0, easing: 'linear' }, { time: 1, value: 90, easing: 'linear' }] },
+    }));
+    const { project } = roundTrip(p);
+    expect(project.assets.filter((a) => a.kind === 'image')).toHaveLength(1);
+    for (const t of [0, 0.5, 0.75]) expect(diffRatio(p, project, t), `t=${t}`).toBeLessThan(0.01);
   });
 });

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { sampleObject, type SceneObject, type VectorAsset } from '@savig/engine';
 import { importLottie } from './importLottie';
 import { LottieImportError } from '../../errors';
+import { importDotLottie, isDotLottie } from './dotLottie';
+import { zipSync, strToU8 } from 'fflate';
+import type { ImageAsset, SymbolAsset, TextAsset } from '@savig/engine';
 
 const ease = { o: { x: [0.42], y: [0] }, i: { x: [0.58], y: [1] } };
 
@@ -329,12 +332,12 @@ describe('importLottie: what it leaves out', () => {
       comp([
         shapeLayer([rect(), fill(), { ty: 'rp' }], { ef: [{}] }),
         shapeLayer([rect(), fill(), { ty: 'rp' }]),
-        { ty: 5, nm: 'Title', ks: ks(), ip: 0, op: 60 },
+        { ty: 6, nm: 'Audio', ks: ks(), ip: 0, op: 60 },
       ]),
     );
     expect(warnings.filter((w) => /Repeaters/.test(w))).toHaveLength(1);
     expect(warnings.some((w) => /effects/.test(w))).toBe(true);
-    expect(warnings.some((w) => /Text layers/.test(w))).toBe(true);
+    expect(warnings.some((w) => /unknown kind/.test(w))).toBe(true);
   });
 
   it('survives hostile values', () => {
@@ -347,4 +350,161 @@ describe('importLottie: what it leaves out', () => {
     }
   });
 
+});
+
+describe('importLottie: parenting', () => {
+  it('nests a child inside its parent chain without the parents\' opacity', () => {
+    const nullLayer = { ty: 3, ind: 1, nm: 'Rig', ks: ks({ p: { a: 1, k: [{ t: 0, s: [0, 0, 0] }, { t: 30, s: [100, 0, 0] }] }, o: { a: 0, k: 0 } }), ip: 0, op: 60, st: 0 };
+    const arm = shapeLayer([rect(), fill()], { ind: 2, nm: 'Arm', parent: 1, ks: ks({ r: { a: 0, k: 30 } }) });
+    const hand = shapeLayer([rect(), fill()], { ind: 3, nm: 'Hand', parent: 2 });
+    const { project, warnings } = importLottie(comp([hand, arm, nullLayer]));
+    expect(warnings).toEqual([]);
+    const byName = (n: string) => project.objects.filter((o) => o.name === n);
+    // Hand sits under Arm (parent) under Rig (parent); Arm sits under its own Rig copy.
+    const hand0 = byName('Hand')[0];
+    const armParent = project.objects.find((o) => o.id === hand0.parentId)!;
+    expect(armParent.name).toBe('Arm (parent)');
+    expect(armParent.base.rotation).toBe(30);
+    const rigParent = project.objects.find((o) => o.id === armParent.parentId)!;
+    expect(rigParent.name).toBe('Rig (parent)');
+    expect(rigParent.tracks.x!.map((k) => k.value)).toEqual([0, 100]);
+    expect(byName('Rig (parent)')).toHaveLength(2);
+    // The null's 0 % opacity doesn't hide its children.
+    for (const leaf of leaves(project.objects)) expect(leaf.base.opacity).toBe(1);
+    // Layer order still decides the stack: Hand (listed first) is on top.
+    expect(Math.max(...leaves(project.objects).filter((o) => project.objects.find((g) => g.id === o.parentId)?.name === 'Hand').map((o) => o.zOrder)))
+      .toBeGreaterThan(Math.max(...leaves(project.objects).filter((o) => project.objects.find((g) => g.id === o.parentId)?.name === 'Arm').map((o) => o.zOrder)));
+  });
+
+  it('cuts a parent loop and warns', () => {
+    const a = shapeLayer([rect(), fill()], { ind: 1, parent: 2 });
+    const b = shapeLayer([rect(), fill()], { ind: 2, parent: 1 });
+    const { project, warnings } = importLottie(comp([a, b]));
+    expect(leaves(project.objects)).toHaveLength(2);
+    expect(warnings.some((w) => /loop/.test(w))).toBe(true);
+  });
+});
+
+describe('importLottie: precomps', () => {
+  const pre = { id: 'comp_0', nm: 'Wheel', w: 100, h: 100, layers: [shapeLayer([rect(), fill()], { ks: ks({ r: { a: 1, k: [{ t: 0, s: [0] }, { t: 30, s: [360] }] } }), op: 30 })] };
+
+  it('turns a precomp into a symbol, used once per layer and built once', () => {
+    const l1 = { ty: 0, ind: 1, nm: 'Front', refId: 'comp_0', ks: ks(), w: 100, h: 100, ip: 0, op: 60, st: 15, sr: 2 };
+    const l2 = { ty: 0, ind: 2, nm: 'Back', refId: 'comp_0', ks: ks(), w: 100, h: 100, ip: 0, op: 60, st: -30 };
+    const { project } = importLottie(comp([l1, l2], { assets: [pre] }));
+    const symbols = project.assets.filter((a): a is SymbolAsset => a.kind === 'symbol');
+    expect(symbols).toHaveLength(1);
+    expect(symbols[0]).toMatchObject({ name: 'Wheel', width: 100, height: 100, duration: 1 });
+    expect(symbols[0].objects.some((o) => o.tracks.rotation)).toBe(true);
+    const inst = (n: string) => project.objects.find((o) => o.name === n && !o.isGroup)!;
+    expect(inst('Front').assetId).toBe(symbols[0].id);
+    expect(inst('Front').symbolTime).toEqual({ startOffset: 0.5, loop: false, speed: 0.5 });
+    expect(inst('Back').symbolTime).toEqual({ startOffset: 0, loop: false, speed: 1, phase: 1 });
+  });
+
+  it('keeps a time remap as the instance time track', () => {
+    const l = { ty: 0, ind: 1, refId: 'comp_0', ks: ks(), ip: 0, op: 60, st: 0, tm: { a: 1, k: [{ t: 0, s: [1] }, { t: 60, s: [0] }] } };
+    const { project } = importLottie(comp([l], { assets: [pre] }));
+    const inst = project.objects.find((o) => !o.isGroup)!;
+    expect(inst.symbolTimeTrack!.map((k) => [k.time, k.value])).toEqual([[0, 1], [2, 0]]);
+  });
+
+  it('cuts a precomp that contains itself', () => {
+    const loop = { id: 'a', layers: [{ ty: 0, refId: 'a', ks: ks(), ip: 0, op: 60 }, shapeLayer([rect(), fill()])] };
+    const { project, warnings } = importLottie(comp([{ ty: 0, refId: 'a', ks: ks(), ip: 0, op: 60 }], { assets: [loop] }));
+    expect(warnings.some((w) => /contain themselves/.test(w))).toBe(true);
+    expect(project.assets.filter((a) => a.kind === 'symbol')).toHaveLength(1);
+  });
+});
+
+describe('importLottie: mattes and masks', () => {
+  it('makes a td layer the mask of the layer below it', () => {
+    const matte = shapeLayer([rect(), fill()], { ind: 1, nm: 'Matte', td: 1 });
+    const target = shapeLayer([rect(), fill()], { ind: 2, nm: 'Target', tt: 4 });
+    const { project } = importLottie(comp([matte, target]));
+    const m = project.objects.find((o) => o.name === 'Matte')!;
+    const t = project.objects.find((o) => o.name === 'Target')!;
+    expect(m).toMatchObject({ isMask: true, maskType: 'luminance', maskInvert: true });
+    expect(t.maskedBy).toBe(m.id);
+  });
+
+  it('finds the matte by tp in newer files', () => {
+    const matte = shapeLayer([rect(), fill()], { ind: 7, nm: 'Matte', td: 1 });
+    const other = shapeLayer([rect(), fill()], { ind: 8, nm: 'Other' });
+    const target = shapeLayer([rect(), fill()], { ind: 9, nm: 'Target', tt: 1, tp: 7 });
+    const { project } = importLottie(comp([matte, other, target]));
+    expect(project.objects.find((o) => o.name === 'Target')!.maskedBy).toBe(project.objects.find((o) => o.name === 'Matte')!.id);
+    expect(project.objects.find((o) => o.name === 'Other')!.maskedBy).toBeUndefined();
+  });
+
+  it('turns layer masks into a mask beside the layer', () => {
+    const pt = { a: 0, k: { c: true, v: [[0, 0], [50, 0], [50, 50]], i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]] } };
+    const layer = shapeLayer([rect(), fill()], { nm: 'Masked', masksProperties: [{ mode: 's', pt, o: { a: 0, k: 50 }, inv: false }] });
+    const { project } = importLottie(comp([layer]));
+    const wrap = project.objects.find((o) => o.name === 'Masked (masked)')!;
+    const mask = project.objects.find((o) => o.isMask)!;
+    const masked = project.objects.find((o) => o.name === 'Masked')!;
+    expect(mask.parentId).toBe(wrap.id);
+    expect(masked.parentId).toBe(wrap.id);
+    expect(masked.maskedBy).toBe(mask.id);
+    expect(mask.maskInvert).toBe(true); // a subtract mask hides what it covers
+    expect(leaves(project.objects).find((o) => o.name === 'Mask')!.base.opacity).toBeCloseTo(0.5);
+  });
+});
+
+describe('importLottie: images and text', () => {
+  // A 1x1 PNG.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+  it('imports an embedded image at its declared size', () => {
+    const asset = { id: 'image_0', w: 40, h: 20, u: '', p: `data:image/png;base64,${png}`, e: 1 };
+    const { project } = importLottie(comp([{ ty: 2, refId: 'image_0', ks: ks(), ip: 0, op: 60 }], { assets: [asset] }));
+    const img = project.assets.find((a): a is ImageAsset => a.kind === 'image')!;
+    expect(img).toMatchObject({ mimeType: 'image/png', width: 40, height: 20 });
+    expect(leaves(project.objects)[0].assetId).toBe(img.id);
+  });
+
+  it('leaves out an image that links outside the file', () => {
+    const asset = { id: 'image_0', w: 40, h: 20, u: 'images/', p: 'img_0.png', e: 0 };
+    const { project, warnings } = importLottie(comp([{ ty: 2, refId: 'image_0', ks: ks(), ip: 0, op: 60 }], { assets: [asset] }));
+    expect(project.objects).toEqual([]);
+    expect(warnings.some((w) => /link to files/.test(w))).toBe(true);
+  });
+
+  it('imports a text layer\'s first text', () => {
+    const t = { d: { k: [{ s: { s: 36, f: 'Inter-Bold', t: 'Hello\rWorld', j: 2, fc: [0, 0.5, 1] }, t: 0 }] }, a: [{}] };
+    const { project, warnings } = importLottie(comp([{ ty: 5, nm: 'Title', ks: ks(), ip: 0, op: 60, t }], { fonts: { list: [{ fName: 'Inter-Bold', fFamily: 'Inter' }] } }));
+    const text = project.assets.find((a): a is TextAsset => a.kind === 'text')!;
+    expect(text).toMatchObject({ content: 'Hello World', fontSize: 36, fontFamily: 'Inter', textAnchor: 'middle', fill: '#0080ff' });
+    expect(leaves(project.objects)[0].base.y).toBeCloseTo(-28.8);
+    expect(warnings.some((w) => /animators/.test(w))).toBe(true);
+    expect(warnings.some((w) => /one line/.test(w))).toBe(true);
+  });
+});
+
+describe('importDotLottie', () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+  const anim = comp([{ ty: 2, refId: 'image_0', ks: ks(), ip: 0, op: 60 }], { assets: [{ id: 'image_0', w: 10, h: 10, u: '/images/', p: 'img_0.png', e: 0 }] });
+
+  it('reads the manifest\'s animation and its linked images', () => {
+    const bytes = zipSync({
+      'manifest.json': strToU8(JSON.stringify({ animations: [{ id: 'hero' }] })),
+      'animations/hero.json': strToU8(JSON.stringify(anim)),
+      'images/img_0.png': Uint8Array.from(atob(png), (c) => c.charCodeAt(0)),
+    });
+    expect(isDotLottie(bytes)).toBe(true);
+    const { project, warnings } = importDotLottie(bytes);
+    expect(warnings).toEqual([]);
+    expect(project.assets.some((a) => a.kind === 'image')).toBe(true);
+  });
+
+  it('reads a dotLottie 2 archive without a manifest', () => {
+    const bytes = zipSync({ 'a/x.json': strToU8(JSON.stringify(comp([shapeLayer([rect(), fill()])]))) });
+    expect(leaves(importDotLottie(bytes).project.objects)).toHaveLength(1);
+  });
+
+  it('refuses archives without an animation, and non-archives', () => {
+    expect(() => importDotLottie(zipSync({ 'readme.txt': strToU8('hi') }))).toThrow(/no animation/);
+    expect(() => importDotLottie(strToU8('PK\u0003\u0004 broken'))).toThrow(LottieImportError);
+    expect(isDotLottie(strToU8('{"v":"5"}'))).toBe(false);
+  });
 });

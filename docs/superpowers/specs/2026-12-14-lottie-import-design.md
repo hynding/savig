@@ -36,6 +36,14 @@ SVG import does.
 | Dashes `d` | Normalized by the path length (Savig dashes are pathLength-normalized) |
 | `tm` trim | `trim` with start/end ÷ 100 and offset ÷ 360, on stroke objects |
 | Solid layer | A rect the solid's size |
+| Null layer | Nothing drawn; only its transform, through parenting |
+| `parent` | The child is wrapped in a copy of each ancestor's transform (nearest innermost), without the ancestors' opacity or in/out points, so the layer keeps its own place in the stack. Missing parents and loops warn |
+| Precomp layer (`ty 0`) | An instance of a symbol built once per precomp asset; `symbolTime` = start offset `st`, speed `1 / sr` (a negative start becomes `phase`), play once; `tm` = `symbolTimeTrack`. Symbol duration = the precomp's last out point. Self-containing precomps are cut |
+| Track matte (`td` + `tt`, or `tp`) | The matte layer is an `isMask` object; tt 2 / 4 = `maskInvert`, tt 3 / 4 = luminance; the target gets `maskedBy` |
+| Layer masks (`masksProperties`) | A mask group (the layer's transforms, white paths, mask opacity) beside the layer in a wrapper; subtract-only = inverted. Mixed / intersect modes, expansion and feather warn |
+| Image layer | An `ImageAsset` (embedded data URI, or a dotLottie archive file) sniffed and capped by `importImage`, drawn at the asset's declared size |
+| Text layer | The first text document as one text object: size, font family (from `fonts.list`), fill, stroke, justification; the baseline origin becomes a top edge 0.8 em up. Animators, multi-line and changing text warn |
+| dotLottie | `importDotLottie(bytes)`: the manifest's first animation (`animations/` or `a/`), linked images from `images/` or `i/`; 64 MB uncompressed cap |
 
 Paint scope: a paint item paints the geometries listed before it in its group and in nested groups;
 earlier items draw on top. Consecutive geometries sharing the same paints form a run. A static run
@@ -45,8 +53,7 @@ one object; otherwise each paint is its own object.
 
 ## Not imported (warned once)
 
-Slice 1: precomps, image and text layers, parenting, track mattes and layer masks (slice 2);
-repeaters, merge paths, round corners and other shape modifiers; layer effects; 3D layer rotation;
+Repeaters, merge paths, round corners and other shape modifiers; layer effects; 3D layer rotation;
 animated stroke widths, dashes and gradients (first frame); radial gradient highlights; skew on an
 axis other than 0.
 
