@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
+import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -31,6 +31,7 @@ import { addBone, attachToBone, bindSkin } from './bones';
 import { addImage, setGuide } from './images';
 import { setBlendMode } from './blend';
 import { setCameraModifier, setModifier } from './modifiers';
+import { addDataTable, bindAudioDriver, bindDataDriver } from './drivers';
 import { setTextAnimation, type TextAnimationInput } from './textAnimator';
 import { groupObjects, placeInstance } from './groups';
 import { setDocumentNotes, setObjectNotes } from './notes';
@@ -99,6 +100,10 @@ interface ShortObjectCommon {
    *  no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`.
    *  Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`). */
   modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>;
+  /** Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a
+   *  column of a doc `data` table or audio loudness, baked into that property's keys. E.g.
+   *  `{ height: { data: "sales", column: "units", every: 1, scale: 2, easing: "easeInOut" } }`. */
+  drivers?: Partial<Record<AnimatableProperty, ShortDriver>>;
   /** Filters & color effects (spec 2026-11-13-filters), applied in order. */
   filters?: ShortFilter[];
   /** Bone skinning (spec 2026-11-14): ids of the bones that bend this rect/ellipse/path (it
@@ -286,7 +291,7 @@ function notesFieldsOf(o: { notes?: string; tags?: string[] }): { notes?: string
 }
 
 /** Mask fields, plus the guide flag and blend mode (they ride the same per-object apply/emit seam). */
-type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; notes?: string; tags?: string[] };
+type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
 
 /** Set a compiled object's modifiers (after its filters, which filter-param modifiers name). */
 function applyModifierFields(project: Project, id: string, modifiers: MaskFields['modifiers']): Project {
@@ -294,6 +299,82 @@ function applyModifierFields(project: Project, id: string, modifiers: MaskFields
     if (m) project = setModifier(project, id, prop as ModifierTarget, { wiggle: m.wiggle, loop: m.loop });
   }
   return project;
+}
+
+/** Bind a compiled object's drivers (after its own keys, which mode "add" adds to). */
+function applyDriverFields(project: Project, id: string, drivers: MaskFields['drivers']): Project {
+  for (const [prop, d] of Object.entries(drivers ?? {}) as [AnimatableProperty, ShortDriver | undefined][]) {
+    if (!d) continue;
+    const shaping = { scale: d.scale, offset: d.offset, smoothing: d.smoothing, mode: d.mode };
+    if (d.audio) {
+      if (!Array.isArray(d.audio.levels) || !(d.audio.fps > 0)) throw new Error('compileShort: a driver\'s audio needs levels and fps');
+      project = bindAudioDriver(project, id, prop, { levels: d.audio.levels, levelsFps: d.audio.fps, start: d.audio.start, ...shaping });
+    } else {
+      if (typeof d.data !== 'string' || typeof d.column !== 'string') throw new Error(`compileShort: driver for "${prop}" needs data + column, or audio`);
+      project = bindDataDriver(project, id, prop, { table: d.data, column: d.column, timeColumn: d.timeColumn, every: d.every, start: d.start, easing: d.easing, ...shaping });
+    }
+  }
+  return project;
+}
+
+/** A baked driver back as DSL (its source; the keys come from `under` via unbakeDrivers). */
+function shortDriverOf(d: PropertyDriver): ShortDriver {
+  const src = d.source;
+  const base: ShortDriver =
+    src.kind === 'data'
+      ? {
+          data: src.assetId,
+          column: src.column,
+          ...(src.timeColumn !== undefined ? { timeColumn: src.timeColumn } : {}),
+          ...(src.every !== undefined ? { every: src.every } : {}),
+          ...(src.start ? { start: src.start } : {}),
+          ...(src.easing ? { easing: src.easing } : {}),
+        }
+      : { audio: { start: src.start, fps: src.fps, levels: [...src.levels] } };
+  return {
+    ...base,
+    ...(d.scale !== undefined ? { scale: d.scale } : {}),
+    ...(d.offset !== undefined ? { offset: d.offset } : {}),
+    ...(d.smoothing !== undefined ? { smoothing: d.smoothing } : {}),
+    ...(d.mode === 'add' ? { mode: 'add' as const } : {}),
+  };
+}
+
+/** Every driven track put back to the property's own keys, so decompile writes those as
+ *  `animate` and the `drivers` re-bake on compile. */
+function unbakeDrivers(project: Project): Project {
+  const unbake = (objs: SceneObject[]) =>
+    objs.map((o) => {
+      if (!o.drivers) return o;
+      const tracks = { ...o.tracks };
+      for (const [prop, d] of Object.entries(o.drivers) as [AnimatableProperty, PropertyDriver | undefined][]) {
+        if (!d) continue;
+        if (d.under?.length) tracks[prop] = d.under;
+        else delete tracks[prop];
+      }
+      return { ...o, tracks };
+    });
+  return {
+    ...project,
+    objects: unbake(project.objects),
+    ...(project.scenes ? { scenes: project.scenes.map((sc) => ({ ...sc, objects: unbake(sc.objects) })) } : {}),
+    assets: project.assets.map((a) => (a.kind === 'symbol' ? { ...a, objects: unbake(a.objects) } : a)),
+  };
+}
+
+function compileDataInto(project: Project, data: ShortData[] | undefined): Project {
+  if (data === undefined) return project;
+  if (!Array.isArray(data)) throw new Error('compileShort: doc.data must be an array');
+  for (const t of data) {
+    if (!t || typeof t.id !== 'string') throw new Error('compileShort: each data table needs an id');
+    ({ project } = addDataTable(project, { id: t.id, name: t.name ?? t.id, text: t.text, columns: t.columns, rows: t.rows }));
+  }
+  return project;
+}
+
+function decompileData(project: Project): ShortData[] | undefined {
+  const tables = project.assets.filter((a): a is DataAsset => a.kind === 'data');
+  return tables.length ? tables.map((t) => ({ id: t.id, name: t.name, columns: [...t.columns], rows: t.rows.map((r) => [...r]) })) : undefined;
 }
 
 /** Decompile-side inverse of `applyMaskFields`. */
@@ -306,6 +387,9 @@ function maskFieldsOf(o: SceneObject): MaskFields {
     ...(o.guide ? { guide: true } : {}),
     ...(o.blendMode ? { blend: o.blendMode } : {}),
     ...(o.modifiers ? { modifiers: structuredClone(o.modifiers) } : {}),
+    ...(o.drivers
+      ? { drivers: Object.fromEntries(Object.entries(o.drivers).filter(([, d]) => d).map(([p, d]) => [p, shortDriverOf(d!)])) as MaskFields['drivers'] }
+      : {}),
     ...notesFieldsOf(o),
   };
 }
@@ -414,7 +498,36 @@ export interface ShortAudio {
   clips?: ShortAudioClip[];
 }
 
+/** A property driver (roadmap 16). Give `data` + `column` (rows every `every` seconds from
+ *  `start`, default one per frame, or at `timeColumn`'s seconds; `easing` between rows), or `audio`
+ *  loudness per frame (0..1 at `fps` from `start`). value = offset + scale × source; `smoothing`
+ *  averages over that many seconds; mode "add" adds to the property's own `animate` keys. */
+export interface ShortDriver {
+  data?: string;
+  column?: string;
+  timeColumn?: string;
+  every?: number;
+  start?: number;
+  easing?: EasingName;
+  audio?: { start?: number; fps: number; levels: number[] };
+  scale?: number;
+  offset?: number;
+  smoothing?: number;
+  mode?: 'replace' | 'add';
+}
+
+/** A data table (roadmap 16): `columns` + `rows`, or CSV / TSV / JSON `text`. */
+export interface ShortData {
+  id: string;
+  name?: string;
+  columns?: string[];
+  rows?: (number | string | null)[][];
+  text?: string;
+}
+
 export interface ShortDoc {
+  /** Data tables (roadmap 16) that object `drivers` read. */
+  data?: ShortData[];
   meta?: { name?: string; width?: number; height?: number; fps?: number; loop?: boolean; duration?: number; durationMode?: DurationMode };
   /** Library symbols (roadmap 15 slice 2), compiled before any scene so instances can use them. */
   symbols?: ShortSymbol[];
@@ -460,7 +573,7 @@ function compileFramesInto(project: Project, f: ShortFrames): Project {
     }
     project = shapeTween(project, layerId, k.id, k.tween === 'shape' ? {} : { easing: k.tween.easing, ...(k.tween.hints !== undefined ? { hints: k.tween.hints } : {}) });
   }
-  return applyModifierFields(applyFilterFields(applyMaskFields(project, layerId, f), layerId, f.filters), layerId, (f as MaskFields).modifiers);
+  return applyDriverFields(applyModifierFields(applyFilterFields(applyMaskFields(project, layerId, f), layerId, f.filters), layerId, (f as MaskFields).modifiers), layerId, (f as MaskFields).drivers);
 }
 
 /** Build `b`'s armature tree at rest: bones first, each child drawing compiled then attached (so
@@ -561,6 +674,7 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
     project = applyMaskFields(project, id, o);
     project = applyFilterFields(project, id, o.filters);
     project = applyModifierFields(project, id, o.modifiers);
+    project = applyDriverFields(project, id, o.drivers);
     for (const b of o.behaviors ?? []) {
       ({ project } = addBehavior(project, id, {
         event: b.event,
@@ -687,7 +801,7 @@ export function compileShort(doc: ShortDoc): Project {
   }
   if (doc.symbols !== undefined && !Array.isArray(doc.symbols)) throw new Error('compileShort: doc.symbols must be an array');
   if (doc.scenes) {
-    let project = compileSymbolsInto(createProject(doc.meta ?? {}), doc.symbols ?? []);
+    let project = compileSymbolsInto(compileDataInto(createProject(doc.meta ?? {}), doc.data), doc.symbols ?? []);
     const scenes: Scene[] = [];
     for (const sc of doc.scenes) {
       if (!Array.isArray(sc.objects)) throw new Error('compileShort: each scene needs an objects array');
@@ -713,7 +827,7 @@ export function compileShort(doc: ShortDoc): Project {
     return bakeProjectSprings(applyDocNotes(project, doc));
   }
   if (!Array.isArray(doc.objects)) throw new Error('compileShort: doc.objects must be an array');
-  let project = compileSceneObjects(compileSymbolsInto(createProject(doc.meta ?? {}), doc.symbols ?? []), doc.objects);
+  let project = compileSceneObjects(compileSymbolsInto(compileDataInto(createProject(doc.meta ?? {}), doc.data), doc.symbols ?? []), doc.objects);
   if (doc.camera) project = compileCameraInto(project, doc.camera);
   if (doc.audio) project = compileAudioInto(project, doc.audio);
   if (doc.interactions) project = compileInteractionsInto(project, doc.interactions);
@@ -1212,7 +1326,9 @@ function applyDocNotes(project: Project, doc: ShortDoc): Project {
  *  DSL-authorable subset (shapes, text, images, frame layers, bones, groups, symbols and their
  *  instances) plus audio/interactions; svg objects are skipped. `compileShort(decompileProject(p))` round-trips for projects built from
  *  the DSL. */
-export function decompileProject(project: Project): ShortDoc {
+export function decompileProject(source: Project): ShortDoc {
+  const project = unbakeDrivers(source);
+  const data = decompileData(project);
   const meta = { name: project.meta.name, width: project.meta.width, height: project.meta.height, fps: project.meta.fps, loop: project.meta.loop, duration: project.meta.duration, durationMode: project.meta.durationMode };
   const audio = decompileAudio(project);
   const interactions = decompileInteractions(project);
@@ -1227,9 +1343,9 @@ export function decompileProject(project: Project): ShortDoc {
       ...notesFieldsOf(s),
       ...(s.markers?.length ? { markers: decompileMarkers(s.markers) } : {}),
     }));
-    return { meta, ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project) };
+    return { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project) };
   }
-  const doc: ShortDoc = { meta, ...(symbols ? { symbols } : {}), objects: decompileObjects(project) };
+  const doc: ShortDoc = { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), objects: decompileObjects(project) };
   if (project.camera) doc.camera = decompileCamera(project.camera);
   if (audio) doc.audio = audio;
   if (interactions) doc.interactions = interactions;

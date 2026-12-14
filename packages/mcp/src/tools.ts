@@ -3,13 +3,18 @@
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
 import { FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
-import type { TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
+import type { DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { describeVersionReport, loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
 import {
+  addDataTable,
+  setDataTable,
+  bindDataDriver,
+  bindAudioDriver,
+  unbindDriver,
   openLottie,
   importLottieInto,
   addImage,
@@ -279,6 +284,18 @@ const SCRIPT_CHEATSHEET =
 const KEY_TARGET = { layerId: str, time: num };
 const KEY_TARGET_DOC =
   ' Frame-by-frame: pass layerId + time to draw it on that frame of a frame layer (the key starting at `time` is created if missing; coordinates are layer-local).';
+
+/** A data table from `path`, `text` or `columns` + `rows` (exactly one). */
+function dataInput(a: Record<string, unknown>): { text?: string; fileName?: string; columns?: string[]; rows?: DataAsset['rows'] } {
+  const given = [a.path, a.text, a.columns].filter((v) => v !== undefined).length;
+  if (given !== 1) throw new Error('give exactly one of `path`, `text`, or `columns` + `rows`');
+  if (typeof a.path === 'string') {
+    const path = resolvePath(a.path);
+    return { text: readFileSync(path, 'utf8'), fileName: path };
+  }
+  if (typeof a.text === 'string') return { text: a.text };
+  return { columns: a.columns as string[], rows: a.rows as DataAsset['rows'] };
+}
 
 function addInScene(session: Session, a: Record<string, unknown>, build: (p: Project) => { project: Project; id: string }): { id: string; where: string } {
   const r = scoped(session, (p) => {
@@ -764,6 +781,89 @@ const documentTools: ToolDef[] = [
         return edited(session, `Imported the Lottie as symbol "${res!.symbolId}" and placed instance "${res!.id}".${warnText(res!.warnings)}`);
       } catch (e) {
         return { isError: true, content: [text(`import_lottie: ${(e as Error).message}`)] };
+      }
+    },
+  },
+  {
+    name: 'add_data_table',
+    description:
+      'Add a data table (roadmap 16) to the library, for bind_driver: a CSV / TSV / JSON file at `path`, CSV/TSV/JSON `text`, or `columns` + `rows`. ' +
+      'JSON may be records ([{"year": 2020, "units": 4}]), rows with a header row, or an object of columns. The first CSV row names the columns; numbers become numbers. ' +
+      'Returns the table id (default generated; give `id` to choose it).',
+    inputSchema: obj({ path: str, text: str, columns: { type: 'array', items: str }, rows: { type: 'array', items: { type: 'array' } }, id: str, name: str }),
+    run(session, a) {
+      try {
+        const input = dataInput(a);
+        let id = '';
+        session.project = scoped(session, (p) => {
+          const r = addDataTable(p, { ...input, id: a.id as string | undefined, name: a.name as string | undefined });
+          id = r.id;
+          return r;
+        }).project;
+        const t = session.project.assets.find((x) => x.id === id) as DataAsset;
+        return edited(session, `Added data table "${id}" (${t.name}): ${t.rows.length} rows, columns ${t.columns.join(', ')}.`);
+      } catch (e) {
+        return { isError: true, content: [text(`add_data_table: ${(e as Error).message}`)] };
+      }
+    },
+  },
+  {
+    name: 'set_data_table',
+    description: 'Replace a data table\'s rows (a re-import) from `path`, `text` or `columns` + `rows`; every property it drives, in every scene and symbol, re-bakes.',
+    inputSchema: obj({ id: str, path: str, text: str, columns: { type: 'array', items: str }, rows: { type: 'array', items: { type: 'array' } }, name: str }, ['id']),
+    run(session, a) {
+      try {
+        session.project = setDataTable(session.project, a.id as string, { ...dataInput(a), name: a.name as string | undefined });
+        return edited(session, `Updated data table "${a.id as string}".`);
+      } catch (e) {
+        return { isError: true, content: [text(`set_data_table: ${(e as Error).message}`)] };
+      }
+    },
+  },
+  {
+    name: 'bind_driver',
+    description:
+      'Drive a numeric property of an object (x, y, scaleX, scaleY, rotation, opacity, skew, 3D rotation, width/height/radius/cornerRadius, polygon/star params) ' +
+      'from a data-table column (`table` + `column`; rows every `every` seconds from `start`, default one per frame, or at `timeColumn`\'s seconds; `easing` between rows) ' +
+      'or from audio loudness (`wavPath`, a WAV file starting at `start` seconds; the loudest frame = 1). value = offset + scale × source; ' +
+      '`smoothing` averages over that many seconds; mode "add" adds to the property\'s own keys instead of replacing them. ' +
+      'The values are baked into the property\'s keyframes (every export plays them) and re-bake when the table changes; the driven track can\'t be hand-keyed until unbind_driver.',
+    inputSchema: obj({
+      objectId: str, property: str, table: str, column: str, timeColumn: str, every: num, start: num,
+      easing: { type: 'string', enum: ['linear', 'easeIn', 'easeOut', 'easeInOut'] }, wavPath: str,
+      scale: num, offset: num, smoothing: num, mode: { type: 'string', enum: ['replace', 'add'] },
+    }, ['objectId', 'property']),
+    run(session, a) {
+      const prop = a.property as AnimatableProperty;
+      const shaping = { scale: a.scale as number | undefined, offset: a.offset as number | undefined, smoothing: a.smoothing as number | undefined, mode: a.mode as 'replace' | 'add' | undefined };
+      try {
+        if ((a.table === undefined) === (a.wavPath === undefined)) throw new Error('give a `table` + `column`, or a `wavPath`');
+        let wav: Uint8Array | undefined;
+        if (typeof a.wavPath === 'string') wav = new Uint8Array(readFileSync(resolvePath(a.wavPath)));
+        session.project = scoped(session, (p) => ({
+          project: wav
+            ? bindAudioDriver(p, a.objectId as string, prop, { wav, start: a.start as number | undefined, ...shaping })
+            : bindDataDriver(p, a.objectId as string, prop, {
+                table: a.table as string, column: a.column as string, timeColumn: a.timeColumn as string | undefined,
+                every: a.every as number | undefined, start: a.start as number | undefined, easing: a.easing as EasingName | undefined, ...shaping,
+              }),
+        })).project;
+        return edited(session, `Drove ${prop} of "${a.objectId as string}".`);
+      } catch (e) {
+        return { isError: true, content: [text(`bind_driver: ${(e as Error).message.replace(/^savig\/core: /, '')}`)] };
+      }
+    },
+  },
+  {
+    name: 'unbind_driver',
+    description: 'Stop driving a property. Its baked keys stay as ordinary keys, or with `restore: true` its own keys from before it was driven come back.',
+    inputSchema: obj({ objectId: str, property: str, restore: bool }, ['objectId', 'property']),
+    run(session, a) {
+      try {
+        session.project = scoped(session, (p) => ({ project: unbindDriver(p, a.objectId as string, a.property as AnimatableProperty, { restore: a.restore === true }) })).project;
+        return edited(session, `Unbound the ${a.property as string} driver of "${a.objectId as string}".`);
+      } catch (e) {
+        return { isError: true, content: [text(`unbind_driver: ${(e as Error).message.replace(/^savig\/core: /, '')}`)] };
       }
     },
   },

@@ -71,6 +71,8 @@ malformed ones) and well-formed drivers on drivable properties; audio levels cla
 2. Editor: Library › Import Data (tables listed in the Library, a table viewer, Re-import), an
    Inspector Driver section to bind a property to a column or an audio clip's loudness, and the
    store re-bake in `commit`.
-3. Agents: core `addDataTable`, `bindDriver`, `bindAudioDriver`, `unbindDriver`; DSL `data` and
-   `drivers`; describe / validate lines; MCP `add_data_table`, `bind_driver`, `unbind_driver`; a
-   bar-chart template.
+3. Agents: core `addDataTable`, `setDataTable`, `bindDataDriver`, `bindAudioDriver`, `setDriver`,
+   `unbindDriver`; DSL top-level `data` and per-object `drivers` (decompile writes the own keys as
+   `animate`, so a round trip re-bakes identically); describe `y<=Sales:units(x2)` and a "Data
+   tables" line; validate `driver-missing-source`; MCP `add_data_table`, `set_data_table`,
+   `bind_driver`, `unbind_driver`; the `data-bar-chart` template.
