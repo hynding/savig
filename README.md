@@ -138,6 +138,12 @@ them at:
 node_modules/.bin/tsx packages/mcp/src/main.ts    # or: pnpm mcp
 ```
 
+File tools (`open_file`, `save_file`, `migrate_file`, and imports that take a `path`) only read
+inside the server's read folders and only write inside its write folders, checked after following
+symlinks. Both default to the folder the server starts in. Add folders with `--read-root <dir>`
+(read only) or `--write-root <dir>` (read and write), each repeatable; giving either replaces the
+default. The server prints what it may touch to stderr when it starts.
+
 ### Live editing in the desktop app
 
 By default the MCP server works on its own copy of a document. To let an agent edit the document

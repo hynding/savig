@@ -3,5 +3,6 @@
 import { runStdio } from './server';
 
 runStdio().catch((e) => {
-  console.error('savig-mcp failed to start:', e);
+  console.error('savig-mcp failed to start:', e instanceof Error ? e.message : e);
+  process.exitCode = 1;
 });

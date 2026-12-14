@@ -7,9 +7,12 @@ import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult } fr
 import { SAVIG_VERSION, createProject } from '@savig/engine';
 import { tools, type Session } from './tools';
 import { dispatchTool } from './editorLink';
+import { describeSandbox, sandboxFromArgs, type FileSandbox } from './sandbox';
 
-export function createSavigMcpServer(): { server: Server; session: Session } {
-  const session: Session = { project: createProject() };
+/** `sandbox` limits where file tools read and write (default: built from `--read-root` /
+ *  `--write-root` in the process arguments, else the working folder; see ./sandbox). */
+export function createSavigMcpServer(opts: { sandbox?: FileSandbox } = {}): { server: Server; session: Session } {
+  const session: Session = { project: createProject(), sandbox: opts.sandbox ?? sandboxFromArgs(process.argv.slice(2)) };
   const server = new Server({ name: 'savig', version: SAVIG_VERSION }, { capabilities: { tools: {} } });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -31,6 +34,8 @@ export function createSavigMcpServer(): { server: Server; session: Session } {
 
 /** Start the server on stdio (the standard local-MCP transport — Claude Desktop / Claude Code). */
 export async function runStdio(): Promise<void> {
-  const { server } = createSavigMcpServer();
+  const { server, session } = createSavigMcpServer();
+  // stdout is the protocol; the file-access summary goes to stderr (client logs).
+  console.error(`savig-mcp: file access ${describeSandbox(session.sandbox!)}`);
   await server.connect(new StdioServerTransport());
 }

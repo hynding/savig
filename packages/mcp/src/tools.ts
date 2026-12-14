@@ -8,6 +8,7 @@ import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
+import { checkRead, checkWrite, type FileSandbox } from './sandbox';
 import { describeVersionReport, loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
 import {
   addDataTable,
@@ -180,6 +181,9 @@ export interface Session {
   binaries?: AssetBinaries;
   /** The .savig this session was opened from or last saved to; save_file's default path. */
   filePath?: string;
+  /** Folder sandbox (roadmap 16): where file tools may read and write. The stdio server always
+   *  sets it (default: its working folder); absent = unrestricted (library use and tests). */
+  sandbox?: FileSandbox;
   /** Named undo stack (roadmap 15 slice 1): one entry per tool call that changed the document. */
   history?: HistoryEntry[];
   /** Redo stack: entries undone since the last edit, most recent last. */
@@ -294,12 +298,12 @@ const KEY_TARGET_DOC =
   ' Frame-by-frame: pass layerId + time to draw it on that frame of a frame layer (the key starting at `time` is created if missing; coordinates are layer-local).';
 
 /** A data table from `path`, `text` or `columns` + `rows` (exactly one). */
-function dataInput(a: Record<string, unknown>): { text?: string; fileName?: string; columns?: string[]; rows?: DataAsset['rows'] } {
+function dataInput(session: Session, a: Record<string, unknown>, tool: string): { text?: string; fileName?: string; columns?: string[]; rows?: DataAsset['rows'] } {
   const given = [a.path, a.text, a.columns].filter((v) => v !== undefined).length;
   if (given !== 1) throw new Error('give exactly one of `path`, `text`, or `columns` + `rows`');
   if (typeof a.path === 'string') {
-    const path = resolvePath(a.path);
-    return { text: readFileSync(path, 'utf8'), fileName: path };
+    const path = checkRead(session.sandbox, a.path, tool);
+    return { text: readFileSync(path, 'utf8'), fileName: resolvePath(a.path) };
   }
   if (typeof a.text === 'string') return { text: a.text };
   return { columns: a.columns as string[], rows: a.rows as DataAsset['rows'] };
@@ -780,14 +784,16 @@ const documentTools: ToolDef[] = [
     description:
       'Open a .savig file from disk as the working project (replaces it; undo brings the previous one back). ' +
       'The file is upgraded from older versions and checked exactly as the editor does. Relative paths are from the server\'s working folder. ' +
+      'File tools only read inside the server\'s read folders and write inside its write folders (default: its working folder; --read-root / --write-root widen them). ' +
       'save_file later writes back to the same path by default.',
     inputSchema: obj({ path: str }, ['path']),
     run(session, a) {
       const path = resolvePath(a.path as string);
       let bytes: Uint8Array;
       try {
-        bytes = new Uint8Array(readFileSync(path));
+        bytes = new Uint8Array(readFileSync(checkRead(session.sandbox, path, 'open_file')));
       } catch (e) {
+        if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
         return { isError: true, content: [text(`open_file: cannot read ${path}: ${(e as Error).message}`)] };
       }
       let file;
@@ -826,8 +832,9 @@ const documentTools: ToolDef[] = [
       if (a.path !== undefined) {
         const path = resolvePath(a.path as string);
         try {
-          source = new Uint8Array(readFileSync(path));
+          source = new Uint8Array(readFileSync(checkRead(session.sandbox, path, 'import_lottie')));
         } catch (e) {
+          if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
           return { isError: true, content: [text(`import_lottie: cannot read ${path}: ${(e as Error).message}`)] };
         }
       } else source = typeof a.json === 'string' ? a.json : JSON.stringify(a.json);
@@ -866,7 +873,7 @@ const documentTools: ToolDef[] = [
     inputSchema: obj({ path: str, text: str, columns: { type: 'array', items: str }, rows: { type: 'array', items: { type: 'array' } }, id: str, name: str }),
     run(session, a) {
       try {
-        const input = dataInput(a);
+        const input = dataInput(session, a, 'add_data_table');
         let id = '';
         session.project = scoped(session, (p) => {
           const r = addDataTable(p, { ...input, id: a.id as string | undefined, name: a.name as string | undefined });
@@ -886,7 +893,7 @@ const documentTools: ToolDef[] = [
     inputSchema: obj({ id: str, path: str, text: str, columns: { type: 'array', items: str }, rows: { type: 'array', items: { type: 'array' } }, name: str }, ['id']),
     run(session, a) {
       try {
-        session.project = setDataTable(session.project, a.id as string, { ...dataInput(a), name: a.name as string | undefined });
+        session.project = setDataTable(session.project, a.id as string, { ...dataInput(session, a, 'set_data_table'), name: a.name as string | undefined });
         return edited(session, `Updated data table "${a.id as string}".`);
       } catch (e) {
         return { isError: true, content: [text(`set_data_table: ${(e as Error).message}`)] };
@@ -912,7 +919,7 @@ const documentTools: ToolDef[] = [
       try {
         if ((a.table === undefined) === (a.wavPath === undefined)) throw new Error('give a `table` + `column`, or a `wavPath`');
         let wav: Uint8Array | undefined;
-        if (typeof a.wavPath === 'string') wav = new Uint8Array(readFileSync(resolvePath(a.wavPath)));
+        if (typeof a.wavPath === 'string') wav = new Uint8Array(readFileSync(checkRead(session.sandbox, a.wavPath, 'bind_driver')));
         session.project = scoped(session, (p) => ({
           project: wav
             ? bindAudioDriver(p, a.objectId as string, prop, { wav, start: a.start as number | undefined, ...shaping })
@@ -948,15 +955,21 @@ const documentTools: ToolDef[] = [
       'check: true only reports the file\'s format and whether it needs upgrading. A file from a newer major is refused; one from a newer minor is left alone in place. ' +
       'Does not touch the working project.',
     inputSchema: obj({ path: str, output: str, check: bool }, ['path']),
-    run(_session, a) {
+    run(session, a) {
       try {
-        const r = migrateFile(resolvePath(a.path as string), {
-          ...(typeof a.output === 'string' && a.output ? { output: resolvePath(a.output) } : {}),
+        // Reading needs a read root; rewriting in place (with its backup beside it) or writing
+        // `output` needs a write root.
+        const output = typeof a.output === 'string' && a.output ? a.output : undefined;
+        const source = checkRead(session.sandbox, a.path as string, 'migrate_file');
+        if (a.check !== true) checkWrite(session.sandbox, output ?? (a.path as string), 'migrate_file');
+        const r = migrateFile(session.sandbox ? source : resolvePath(a.path as string), {
+          ...(output ? { output: session.sandbox ? checkWrite(session.sandbox, output, 'migrate_file') : resolvePath(output) } : {}),
           ...(a.check === true ? { check: true } : {}),
         });
         return { content: [text(r.message)] };
       } catch (e) {
-        return { isError: true, content: [text(`migrate_file: ${(e as Error).message}`)] };
+        const m = (e as Error).message;
+        return { isError: true, content: [text(m.startsWith('migrate_file:') ? m : `migrate_file: ${m}`)] };
       }
     },
   },
@@ -970,9 +983,15 @@ const documentTools: ToolDef[] = [
       const given = typeof a.path === 'string' && a.path ? a.path : session.filePath;
       if (!given) return { isError: true, content: [text('save_file: give a path (this project was not opened from a file).')] };
       const path = savigPath(given);
+      let target: string;
+      try {
+        target = checkWrite(session.sandbox, path, 'save_file');
+      } catch (e) {
+        return { isError: true, content: [text((e as Error).message)] };
+      }
       const bytes = saveSavig({ project: session.project, binaries: session.binaries ?? {} });
-      mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, bytes);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, bytes);
       session.filePath = path;
       const issues = validateProject(session.project).filter((i) => i.severity === 'error');
       const warn = issues.length ? `\nNote: ${issues.length} validation error(s); run validate.` : '';
@@ -1736,7 +1755,7 @@ export const tools: ToolDef[] = [
       let vowels = a.vowels as VoicedViseme[] | undefined;
       const vowelMode = a.mode === 'vowels' || (a.mode === undefined && Array.isArray(vowels));
       if (typeof a.path === 'string') {
-        const bytes = new Uint8Array(readFileSync(a.path));
+        const bytes = new Uint8Array(readFileSync(checkRead(session.sandbox, a.path, 'lip_sync')));
         const fps = session.project.meta.fps;
         const from = (a.inPoint as number | undefined) ?? 0;
         levels = wavLevels(bytes, fps, from, a.outPoint as number | undefined);
@@ -1769,8 +1788,9 @@ export const tools: ToolDef[] = [
       let src: string | Uint8Array;
       if (path !== undefined) {
         try {
-          src = new Uint8Array(readFileSync(path));
-        } catch {
+          src = new Uint8Array(readFileSync(checkRead(session.sandbox, path, 'add_image')));
+        } catch (e) {
+          if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
           return { isError: true, content: [text(`add_image: could not read "${path}"`)] };
         }
       } else {
@@ -1840,17 +1860,21 @@ export const tools: ToolDef[] = [
       try {
         if (a.folder !== undefined) {
           const dir = a.folder as string;
-          const files = readdirSync(dir).filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f)).sort(naturalCompare);
+          const realDir = checkRead(session.sandbox, dir, 'import_image_sequence');
+          const files = readdirSync(realDir).filter((f) => /\.(png|jpe?g|gif|webp)$/i.test(f)).sort(naturalCompare);
           if (files.length === 0) return { isError: true, content: [text(`import_image_sequence: no PNG/JPEG/GIF/WebP files in "${dir}"`)] };
-          frames = files.map((f) => new Uint8Array(readFileSync(`${dir.replace(/[\\/]$/, '')}/${f}`)));
+          // Each file is checked too: a link inside the folder may point elsewhere.
+          frames = files.map((f) => new Uint8Array(readFileSync(checkRead(session.sandbox, `${realDir.replace(/[\\/]$/, '')}/${f}`, 'import_image_sequence'))));
           name ??= dir.replace(/[\\/]$/, '').replace(/^.*[\\/]/, '');
         } else if (a.paths !== undefined) {
-          frames = (a.paths as string[]).map((p) => new Uint8Array(readFileSync(p)));
+          frames = (a.paths as string[]).map((p) => new Uint8Array(readFileSync(checkRead(session.sandbox, p, 'import_image_sequence'))));
         } else {
           frames = a.dataUrls as string[];
         }
       } catch (err) {
-        return { isError: true, content: [text(`import_image_sequence: could not read the pictures (${(err as Error).message})`)] };
+        const m = (err as Error).message;
+        if (/is outside the folders/.test(m)) return { isError: true, content: [text(m)] };
+        return { isError: true, content: [text(`import_image_sequence: could not read the pictures (${m})`)] };
       }
       const r = addInScene(session, a, (p) =>
         addImageSequence(p, {
