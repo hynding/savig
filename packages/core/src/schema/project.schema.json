@@ -183,6 +183,9 @@
         },
         {
           "$ref": "#/definitions/ImageAsset"
+        },
+        {
+          "$ref": "#/definitions/DataAsset"
         }
       ],
       "discriminator": {
@@ -1153,6 +1156,73 @@
           },
           "description": "Property modifiers (specs 2026-11-16-property-modifiers, 2026-11-16-modifiers-everywhere): wiggle and loop / ping-pong per animatable channel (see `ModifierTarget`), applied by the samplers (`sampleObject`, `sampleFilters`) so every renderer and export plays them. Absent = none (parity)."
         },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/PropertyDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/PropertyDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers), per numeric property; each is baked into `tracks[prop]`. Absent = none (parity)."
+        },
         "textAnimator": {
           "$ref": "#/definitions/TextAnimator",
           "description": "Per-character text animation (spec 2026-11-16-text-animator), only on a TEXT object. Absent = the text draws as one run (parity)."
@@ -1882,6 +1952,132 @@
       ],
       "description": "Property modifiers (spec 2026-11-16-property-modifiers). `cycle` repeats the keyed span after the last key; `pingpong` plays it back and forth."
     },
+    "PropertyDriver": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/definitions/DriverSource"
+        },
+        "scale": {
+          "type": "number",
+          "description": "value = offset + scale × source. Defaults 1 and 0."
+        },
+        "offset": {
+          "type": "number"
+        },
+        "smoothing": {
+          "type": "number",
+          "description": "Moving-average window in seconds over the source (0 / absent = none)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "replace",
+            "add"
+          ],
+          "description": "'replace' (default): the property IS the driven value. 'add': the driven value is added to the property's own animation, kept in `under`."
+        },
+        "under": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          },
+          "description": "'add' only: the property's own keys from before it was driven (empty = its static value). Unbinding restores them."
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "additionalProperties": false,
+      "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers). A driver computes a numeric property from a data-table column or an audio clip's loudness and BAKES the result into the property's own keyframe track, so every renderer, export and older build of the same format major plays it with no further work. Re-baked whenever the driver, its data table or the fps changes (and when an edit touches the driven track, which therefore can't be hand-keyed)."
+    },
+    "DriverSource": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "oneOf": [
+        {
+          "$ref": "#/definitions/DataDriverSource"
+        },
+        {
+          "$ref": "#/definitions/AudioDriverSource"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "kind"
+      }
+    },
+    "DataDriverSource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "data"
+        },
+        "assetId": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "timeColumn": {
+          "type": "string"
+        },
+        "every": {
+          "type": "number",
+          "description": "Seconds per row (default one frame)."
+        },
+        "start": {
+          "type": "number",
+          "description": "Time of the first row in seconds (default 0)."
+        },
+        "easing": {
+          "$ref": "#/definitions/EasingName",
+          "description": "Easing between rows (default linear)."
+        }
+      },
+      "required": [
+        "kind",
+        "assetId",
+        "column"
+      ],
+      "additionalProperties": false,
+      "description": "A column of a data table. Without `timeColumn`, row i lands at `start + i × every` seconds; with it, at that column's value (seconds). Rows between interpolate with `easing`; rows whose cell is not a number are skipped."
+    },
+    "AudioDriverSource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "audio"
+        },
+        "assetId": {
+          "type": "string",
+          "description": "The audio asset it was measured from (information only: a re-measure reads it again)."
+        },
+        "start": {
+          "type": "number"
+        },
+        "fps": {
+          "type": "number"
+        },
+        "levels": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "start",
+        "fps",
+        "levels"
+      ],
+      "additionalProperties": false,
+      "description": "An audio clip's loudness (0..1), measured when the driver was bound: `levels[i]` at `start + i / fps` seconds. Carried on the driver so it re-bakes without decoding audio."
+    },
     "TextAnimator": {
       "type": "object",
       "properties": {
@@ -2212,6 +2408,57 @@
       ],
       "additionalProperties": false,
       "description": "A bitmap image asset (spec 2026-11-15-bitmap-import): a `SceneObject` referencing it renders the picture in a `width` x `height` box at its local origin, positioned/animated like an imported SVG (absolute anchor, generic transform/opacity tracks). The pixels travel INLINE as a base64 `data:` URL so every surface (editor, SVG/HTML export, raster, MCP) renders it with no binary plumbing. Only PNG / JPEG / GIF / WebP are accepted (sanitizeImages enforces it on load)."
+    },
+    "DataAsset": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "data"
+        },
+        "name": {
+          "type": "string"
+        },
+        "folderId": {
+          "type": "string",
+          "description": "Library folder holding this item (roadmap 11). Absent = library root."
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "fileName": {
+          "type": "string",
+          "description": "The file it was imported from (for Re-import)."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "columns",
+        "rows"
+      ],
+      "additionalProperties": false,
+      "description": "A data table (CSV, TSV or JSON) in the Library (roadmap 16): named columns of cells. Numbers are stored as numbers; empty cells as null. Drivers read columns from it."
     },
     "AudioClip": {
       "type": "object",
