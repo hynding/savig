@@ -1,7 +1,7 @@
 // Transport (play/seek/step), view & tool preferences, and toasts. These actions are
 // self-contained: they read/write transient view state and never mutate the document
 // except seek's duration clamp. Extracted verbatim from store.ts (no behavior change).
-import { snapToFrame, newId } from '@savig/engine';
+import { snapToFrame, newId, PENCIL_MODES } from '@savig/engine';
 import { SYMBOL_EDIT_TOOLS, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_STEPS, type SliceCreator } from '../store-internals';
 import { selectEditDuration } from '../selectors';
 
@@ -10,7 +10,7 @@ type TransportPrefsKeys =
   | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'stepFrame' | 'setTheme'
   | 'setZoom' | 'setPan' | 'setActiveTool' | 'setPolygonSides' | 'setStarPoints'
   | 'setStarInnerRatio' | 'setPrimitiveCornerRadius' | 'setBrushSize' | 'setBrushSmoothing'
-  | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushUsePressure' | 'setBucketColor' | 'setEraserSize' | 'setLassoMode'
+  | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setEraserSize' | 'setLassoMode'
   | 'setPenDrafting' | 'requestCancelPen' | 'pushToast' | 'dismissToast';
 
 export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set, get) => ({
@@ -119,6 +119,17 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
   },
   setBrushUsePressure(b) {
     set({ brushUsePressure: b });
+  },
+  setPencilMode(mode) {
+    if ((PENCIL_MODES as readonly string[]).includes(mode)) set({ pencilMode: mode });
+  },
+  setPencilWidth(n) {
+    if (Number.isFinite(n)) set({ pencilWidth: Math.min(100, Math.max(0.25, n)) });
+  },
+  setPencilColor(color) {
+    // Stored as #rrggbb like the bucket colour; #rgb is expanded.
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) set({ pencilColor: color.toLowerCase() });
+    else if (/^#[0-9a-fA-F]{3}$/.test(color)) set({ pencilColor: `#${[...color.slice(1)].map((c) => c + c).join('')}`.toLowerCase() });
   },
   setPenDrafting(drafting) {
     set({ penDrafting: drafting });

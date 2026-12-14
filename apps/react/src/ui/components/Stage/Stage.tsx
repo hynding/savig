@@ -15,6 +15,7 @@ import { ShapeHintOverlay } from './ShapeHintOverlay';
 import { WarpOverlay } from './WarpOverlay';
 import { WidthOverlay } from './WidthOverlay';
 import { useBrushTool } from './useBrushTool';
+import { usePencilTool } from './usePencilTool';
 import { useSprayTool } from './useSprayTool';
 import { useEraserTool } from './useEraserTool';
 import { useLassoTool } from './useLassoTool';
@@ -708,6 +709,8 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   // Freehand brush preview path; the brush stroke samples + commit live in useBrushTool.
   const brushPreviewRef = useRef<SVGPathElement | null>(null);
   const brushTool = useBrushTool(brushPreviewRef);
+  // The Pencil (roadmap 16) shares the brush's freehand preview path.
+  const pencilTool = usePencilTool(brushPreviewRef);
   // Spray brush preview dots (roadmap 12); the stroke + commit live in useSprayTool.
   const sprayPreviewRef = useRef<SVGGElement | null>(null);
   const sprayTool = useSprayTool(sprayPreviewRef);
@@ -1000,6 +1003,12 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       if (start) brushTool.begin(start, e.pressure);
       return;
     }
+    if (s.activeTool === 'pencil') {
+      if (e.button !== 0) return;
+      const start = clientToLocal(e.clientX, e.clientY);
+      if (start) pencilTool.begin(start);
+      return;
+    }
     if (s.activeTool === 'spray') {
       if (e.button !== 0) return;
       const start = clientToLocal(e.clientX, e.clientY);
@@ -1122,6 +1131,14 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       if (e.button !== 0) return;
       const p = clientToLocal(e.clientX, e.clientY);
       if (p) lassoTool.press(p, e.shiftKey);
+      return;
+    }
+    if (useEditor.getState().activeTool === 'pencil') {
+      // The pencil draws over existing drawings: a press on one starts a stroke, as on the background.
+      e.stopPropagation();
+      if (e.button !== 0) return;
+      const start = clientToLocal(e.clientX, e.clientY);
+      if (start) pencilTool.begin(start);
       return;
     }
     if (useEditor.getState().activeTool === 'width') {
@@ -1445,6 +1462,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       }
       if (nodeDrag.move(e, nodeCtx)) return;
       if (brushTool.move(e, clientToLocal)) return;
+      if (pencilTool.move(e, clientToLocal)) return;
       if (sprayTool.move(e, clientToLocal)) return;
       if (eraserTool.move(e, clientToLocal)) return;
       if (lassoTool.move(e, clientToLocal)) return;
@@ -1468,6 +1486,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       }
       if (nodeDrag.end(nodeCtx)) return;
       if (brushTool.end()) return;
+      if (pencilTool.end()) return;
       if (sprayTool.end()) return;
       if (eraserTool.end()) return;
       if (lassoTool.end()) return;

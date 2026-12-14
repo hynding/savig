@@ -30,6 +30,18 @@ describe('primitiveOptionsViewModel — control visibility per active tool', () 
   });
 });
 
+describe('primitiveOptionsViewModel — pencil', () => {
+  it('shows the pencil mode, width and colour while the pencil is active, and the intents set them', () => {
+    store.getState().setActiveTool('pencil');
+    const i = primitiveOptionsIntents(store);
+    i.setPencilMode('ink');
+    i.setPencilWidth(5);
+    i.setPencilColor('#00ff00');
+    const vm = primitiveOptionsViewModel(store.getState());
+    expect(vm).toMatchObject({ kind: 'pencil', pencilMode: 'ink', pencilWidth: 5, pencilColor: '#00ff00' });
+  });
+});
+
 describe('primitiveOptionsViewModel — paint bucket', () => {
   it('shows the bucket colour while the bucket is active, and the intent sets it', () => {
     store.getState().setActiveTool('bucket');

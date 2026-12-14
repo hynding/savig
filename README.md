@@ -14,7 +14,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 
 **Drawing**
 - Select, Lasso (freehand / polygon, select or cut), Pen, Node editing, Scissors, Rectangle,
-  Ellipse, Polygon, Star, Line, Brush (pressure taper), Spray Brush, Text, Eyedropper,
+  Ellipse, Polygon, Star, Line, Pencil (Straighten with shape recognition / Smooth / Ink),
+  Brush (pressure taper), Spray Brush, Text, Eyedropper,
   Paint Bucket, Eraser and Width (variable-width strokes) tools.
 - Fills and strokes with solid colors or linear / radial gradients, dashes, trim paths,
   repeaters, outline stroke, boolean operations (union / subtract / intersect / exclude).

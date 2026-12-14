@@ -11,7 +11,7 @@ import {
   wiggleAt,
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -80,7 +80,7 @@ export interface SceneScope {
 export type ToolMode =
   | 'select' | 'pen' | 'node' | 'rect' | 'ellipse' | 'motion'
   | 'polygon' | 'star' | 'line' | 'brush' | 'eyedropper' | 'scissors' | 'text' | 'bone' | 'bucket' | 'eraser' | 'width' | 'lasso' | 'camera' | 'rotate3d'
-  | 'spray';
+  | 'spray' | 'pencil';
 
 /** Spray brush options (roadmap 12). `symbolId` null = spray plain dots of `dotSize` in `color`. */
 export interface SprayOptions {
@@ -306,6 +306,10 @@ export interface EditorState {
   brushTaperIn: number;
   brushTaperOut: number;
   brushUsePressure: boolean;
+  /** Pencil tool (roadmap 16): how a freehand line is cleaned up, and the stroke it draws. */
+  pencilMode: PencilMode;
+  pencilWidth: number;
+  pencilColor: string;
   /** Paint bucket colour (spec 2026-11-15-paint-bucket-eraser): what the bucket fills with. */
   bucketColor: string;
   /** Eraser diameter in scene units. */
@@ -444,6 +448,10 @@ export interface EditorState {
    *  boolean-op/outlineStroke convention). No-ops (no commit) on an empty `rings` array or when
    *  `rings[0]` has fewer than 2 nodes, mirroring `addVectorPath`'s own guard. */
   addVectorOutline(rings: PathData[], styleSeed?: Partial<VectorStyle>): void;
+  /** Pencil tool (roadmap 16): clean up a freehand polyline (stage space) with `pencilStroke` in
+   *  the current `pencilMode` and add it as a stroked path in `pencilColor` / `pencilWidth`. The
+   *  new stroke is selected and the Pencil stays active. No-op for a stroke under two points. */
+  addPencilStroke(points: PathPoint[]): void;
   /** Stamp a parametric polygon/star (slice 35). `spec` is in STAGE coords. */
   addPrimitive(spec: PrimitiveSpec): void;
   /** Re-edit a stamped primitive's param; no-op without a spec. autoKey ON -> keyframe on the
@@ -924,6 +932,9 @@ export interface EditorState {
   setBrushTaperIn(n: number): void;
   setBrushTaperOut(n: number): void;
   setBrushUsePressure(b: boolean): void;
+  setPencilMode(mode: PencilMode): void;
+  setPencilWidth(n: number): void;
+  setPencilColor(color: string): void;
   setBucketColor(color: string): void;
   /** Paint bucket (spec 2026-11-15-paint-bucket-eraser) at a point in the active scene: fill
    *  the closed area there with `bucketColor` (a new shape below the line art), or recolour the
@@ -1067,7 +1078,7 @@ export const PATH_DEFAULT_STYLE: VectorStyle = { fill: 'none', stroke: '#000000'
 // Tools usable INSIDE a symbol in edit mode: select + the geometry-create tools + node + motion
 // (each tool's edit actions are now routed to the active scene — author-in-symbol phases). (phase 2/8)
 export const SYMBOL_EDIT_TOOLS: ReadonlySet<ToolMode> = new Set([
-  'select', 'rect', 'ellipse', 'polygon', 'star', 'line', 'pen', 'brush', 'node', 'motion', 'scissors', 'text', 'bone', 'bucket', 'eraser', 'width', 'lasso', 'rotate3d',
+  'select', 'rect', 'ellipse', 'polygon', 'star', 'line', 'pen', 'brush', 'node', 'motion', 'scissors', 'text', 'bone', 'bucket', 'eraser', 'width', 'lasso', 'rotate3d', 'pencil',
 ]);
 
 export const TRANSIENT_DEFAULTS = {
@@ -1107,6 +1118,9 @@ export const TRANSIENT_DEFAULTS = {
   brushTaperIn: 0,
   brushTaperOut: 0,
   brushUsePressure: false,
+  pencilMode: 'smooth' as PencilMode,
+  pencilWidth: 2,
+  pencilColor: '#000000',
   bucketColor: '#ff9933',
   eraserSize: 20,
   lassoMode: 'freehand' as 'freehand' | 'polygon',

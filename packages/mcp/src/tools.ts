@@ -43,6 +43,7 @@ import {
   editSwatch,
   applySwatch,
   spray,
+  pencilPath,
   lipSync,
   wavLevels,
   wavVowels,
@@ -1159,6 +1160,35 @@ export const tools: ToolDef[] = [
         addPath(p, { path: path as PathData, id: a.id as string | undefined, style: styleFrom(a) }),
       );
       return edited(session, `Added path "${r.id}"${r.where}.`);
+    },
+  },
+  {
+    name: 'pencil_path',
+    description:
+      'Pencil tool: draw a freehand line `points` [{x,y}…] (artboard coords, e.g. a sampled hand-drawn stroke) and let Savig clean it up into a stroked path, like the editor\'s Pencil. ' +
+      '`mode` "smooth" (default) fits a few clean Bézier curves, keeping sharp corners; "straighten" makes straight segments and recognizes shapes (a loop near an oval becomes an ellipse or circle, ' +
+      'three corners a triangle, four near-right corners a rectangle; a nearly level/45° line snaps; `recognizeShapes: false` turns that off); "ink" keeps the hand-drawn wobble. ' +
+      '`tolerance` px loosens or tightens the fit (defaults ink 0.75, smooth 3, straighten 6). Stroke `stroke` (hex, default #000000), `strokeWidth` (default 2); `fill` applies only to a closed result. ' +
+      'Returns the new path id and the shape it became.' + KEY_TARGET_DOC,
+    inputSchema: obj({
+      points: { type: 'array', items: obj({ x: num, y: num }, ['x', 'y']) },
+      mode: { type: 'string', enum: ['smooth', 'straighten', 'ink'] }, tolerance: num, recognizeShapes: { type: 'boolean' },
+      stroke: str, strokeWidth: num, fill: str, id: str, name: str, ...KEY_TARGET,
+    }, ['points']),
+    run(session, a) {
+      if (!Array.isArray(a.points)) return { isError: true, content: [text('pencil_path: points must be an array of { x, y }')] };
+      let made: { shape: string; nodes: number } = { shape: '', nodes: 0 };
+      const r = addInScene(session, a, (p) => {
+        const out = pencilPath(p, {
+          points: a.points as { x: number; y: number }[], mode: a.mode as 'smooth' | 'straighten' | 'ink' | undefined,
+          tolerance: a.tolerance as number | undefined, recognizeShapes: a.recognizeShapes as boolean | undefined,
+          stroke: a.stroke as string | undefined, strokeWidth: a.strokeWidth as number | undefined, fill: a.fill as string | undefined,
+          id: a.id as string | undefined, name: a.name as string | undefined,
+        });
+        made = out;
+        return out;
+      });
+      return edited(session, `Drew pencil path "${r.id}"${r.where}: ${made.shape} with ${made.nodes} nodes.`);
     },
   },
   {

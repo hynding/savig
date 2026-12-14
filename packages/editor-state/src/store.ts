@@ -30,7 +30,7 @@ import {
   redo as redoHistory,
   jumpHistory,
 } from '@savig/engine';
-import { defaultScale9, normalizeScale9, type Scale9Grid } from '@savig/engine';
+import { defaultScale9, normalizeScale9, pencilStroke, type Scale9Grid } from '@savig/engine';
 import { canWiggle, isModifierTarget, isTextAnimator, TEXT_ANIMATOR_PRESETS, withModifier, computeProjectDuration, type TextAnimator } from '@savig/engine';
 import { applyMotionPreset, findMotionPreset, presetFromObject, mergePresets, readPresetPack, createPresetPack, interpolate, splitEasing, type Keyframe as ScalarKeyframe } from '@savig/engine';
 import { applyEraser, applyLassoCut, lassoArea, lassoTouchesBox, isExposedAt, isRenderHidden, applyPaintBucket, applyWarp, applyPerspective, applyTrace, applyWidthProfile, isBlendMode, isBoxAsset, withoutFrameKey, pathBounds, pathBoundsRings, identityCorrespondence, primitivePathFromSpec, symbolContains, isLockedInTree, symbolEffectiveDuration, normalizeTrim, normalizeRepeat, TRIM_TRACK_KEYS, REPEAT_DEFAULTS, cutPath, computeOutlineStrokeEffect, computeBlendSteps, materializeBlendStep } from '@savig/engine';
@@ -1332,6 +1332,20 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     const placed = placeInTargetFrameKey(get(), project, activeId, asset, obj);
     get().commit(appendObjectToScene(placed.project, activeId, asset, placed.obj));
     set({ selectedObjectId: obj.id, selectedObjectIds: [obj.id], selectedKeyframe: null, selectedNodeIndex: null, activeTool: 'node' });
+  },
+  addPencilStroke(points) {
+    const s = get();
+    const { path } = pencilStroke(points, { mode: s.pencilMode });
+    if (path.nodes.length < 2) return;
+    get().addVectorOutline([path], {
+      fill: 'none',
+      stroke: s.pencilColor,
+      strokeWidth: s.pencilWidth,
+      strokeLinecap: 'round',
+      strokeLinejoin: 'round',
+    });
+    // addVectorOutline hands over to the Node tool (brush behaviour); a pencil keeps drawing.
+    if (get().history.present !== s.history.present) set({ activeTool: 'pencil' });
   },
   addPrimitive(spec) {
     const s = get();
