@@ -6,6 +6,7 @@ export * from './import/sanitizeSvg';
 export * from './import/importSvg';
 export * from './import/importAudio';
 export * from './import/importImage';
+export * from './import/lottie/importLottie';
 export * from './persistence/sanitizeImages';
 export * from './persistence/sanitizeBlend';
 export * from './persistence/sanitizeMotionPresets';

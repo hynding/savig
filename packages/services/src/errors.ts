@@ -20,6 +20,13 @@ export class ImageImportError extends Error {
   }
 }
 
+export class LottieImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LottieImportError';
+  }
+}
+
 export class MissingAssetError extends Error {
   constructor(message: string) {
     super(message);
