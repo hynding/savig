@@ -19,6 +19,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   Paint Bucket, Eraser and Width (variable-width strokes) tools.
 - Fills and strokes with solid colors or linear / radial gradients, dashes, trim paths,
   repeaters, outline stroke, boolean operations (union / subtract / intersect / exclude).
+- Break Apart (Ctrl/Cmd+B: groups ungroup, symbol instances become editable copies, text splits
+  into letters and letters into outlines) and Distribute to Layers (Ctrl/Cmd+Shift+D).
 - Color swatches, including global swatches that recolor everything painted from them.
 - Skew, Free Transform distort and envelope, 3D rotation (with bake-to-perspective), 9-slice
   scaling for symbols and buttons.

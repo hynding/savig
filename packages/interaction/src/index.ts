@@ -21,3 +21,4 @@ export * from './stageCoords';
 export * from './stageCursor';
 export * from './textMeasure';
 export * from './skewHandles';
+export * from './breakApart';

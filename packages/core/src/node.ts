@@ -6,3 +6,4 @@ export { renderSpriteSheet, encodePng, type SpriteSheetRenderOpts, type SpriteSh
 export { renderAnimatedSvgNode, renderCssSvgNode } from './node/animatedSvg';
 export { decodeImageAsset, traceImageObject, TRACE_MAX_SIDE } from './node/trace';
 export { migrateFile, type MigrateFileOptions, type MigrateFileResult } from './node/migrateFile';
+export { installNodeTextMetrics, resvgCharStarts, resvgOutline, pathDToRings } from './node/textMetrics';
