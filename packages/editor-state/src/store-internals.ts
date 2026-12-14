@@ -978,6 +978,10 @@ export interface EditorState {
   setSelectedCameraKeyframeEasing(easing: Easing): void;
   /** Camera shake / loop on one axis (null clears both). One undo step. */
   setCameraModifier(axis: CameraAxis, patch: Partial<PropertyModifier> | null): void;
+  /** Camera depth (roadmap 16): set (null clears) the depth of the selected objects, or `ids`. */
+  setObjectDepth(depth: number | null, ids?: string[]): void;
+  /** Attach to camera (roadmap 16): the selected objects, or `ids`, ignore the camera (a HUD). */
+  setAttachToCamera(on: boolean, ids?: string[]): void;
   /** Lasso (spec 2026-11-18-lasso): close the loop `points` (active-scene space). With one drawing
    *  selected that the loop partly covers, the looped part is cut into a drawing of its own (one
    *  undo step) and selected. Otherwise everything the loop touches is selected (added to the

@@ -2,6 +2,7 @@ import {
   isBoxAsset,
   textAnimatorMarkup,
   buildTransform,
+  cameraLayerOf,
   computeCameraTransform,
   computeSceneCameraTransform,
   escapeAttr,
@@ -67,7 +68,7 @@ export function renderSceneBody(
   // flattenInstances is the single scene-walker (shared with computeFrame, so export == preview):
   // it already excludes hidden objects + group containers and expands symbol instances into
   // composite-id leaves with their composed transform/opacity. Each leaf becomes one body node.
-  const leaves = flattenInstances(project, 0);
+  const leaves = flattenInstances(project, 0, { cameraDepth: true });
 
   // Scene-namespace every per-leaf id so two scenes' generated ids never collide in the shared
   // <defs>, AND so exported data-savig-object / gradient def ids match the runtime's computeFrame
@@ -352,6 +353,8 @@ function buildStaticOptimizableMap(
     // Skip instances under a frame-by-frame layer key: their leaves toggle `visibility` per frame
     // in the runtime, which needs the inlined per-leaf nodes (a single <use> has none to toggle).
     if (isExposedAt(obj, objectsById, 0) !== undefined) continue;
+    // Camera depth (roadmap 16): a depth / attached layer's transform follows the camera per frame.
+    if (project.camera && cameraLayerOf(obj, objectsById)) continue;
     // Compute the instance's world transform (same as instTransform in flattenInstances)
     const groupPrefix = groupTransformPrefix(project.objects, obj, 0);
     const st = sampleObject(obj, 0);

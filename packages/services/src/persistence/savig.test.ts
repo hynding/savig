@@ -99,7 +99,7 @@ describe('savig persistence', () => {
     const p = createProject();
     p.meta.version = 12;
     const loaded = loadSavig(zipSync({ 'project.json': strToU8(JSON.stringify(p)) }));
-    expect(loaded.versionReport).toMatchObject({ fileFormat: '12.0.0', status: 'upgraded', steps: ['13.0.0', '13.1.0'] });
+    expect(loaded.versionReport).toMatchObject({ fileFormat: '12.0.0', status: 'upgraded', steps: ['13.0.0', '13.1.0', '13.2.0'] });
     expect(loaded.project.meta.version).toBe(13);
   });
 });

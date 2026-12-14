@@ -50,7 +50,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Procedural modifiers (wiggle, loop, ping-pong) on almost every channel.
 - Motion presets (20 built-ins plus your own, shareable as preset packs).
 - Per-character text animation and text on a path.
-- A camera (pan, zoom, rotate, shake) with its own tool and timeline row.
+- A camera (pan, zoom, rotate, shake) with its own tool and timeline row, layer depth for
+  parallax, and layers attached to the camera (HUDs and captions that stay put).
 - Multiple scenes with transitions.
 - Multitrack audio with waveforms, fades, pan and filters; audio lip sync from loudness or
   from vowel shapes.

@@ -103,12 +103,17 @@ export interface FrameOptions {
   buttonStates?: ReadonlyMap<string, ButtonState>;
   /** The editor previewing one state of the button symbol being edited (see FlattenOptions). */
   rootButtonState?: ButtonState | 'all';
+  /** Camera depth (roadmap 16): draw depth / attached-to-camera layers in their own camera.
+   *  Default true (players and exports); the editor passes false when not looking through the
+   *  camera, so the Stage shows the authored, world-space layout. */
+  cameraDepth?: boolean;
 }
 
 export function computeFrame(project: Project, time: number, opts?: FrameOptions): FrameItem[] {
   if (!project.scenes) return computeFrameForScene(project, time, null, computeProjectDuration(project), opts);
   const { primary, outgoing } = sceneAtTime(project, time);
-  const view = (scene: { objects: Project['objects'] }): Project => ({ ...project, objects: scene.objects, scenes: undefined });
+  // Each scene draws through its own camera (depth layers need it to correct against).
+  const view = (scene: { objects: Project['objects']; camera?: Camera }): Project => ({ ...project, objects: scene.objects, camera: scene.camera, scenes: undefined });
   const items = computeFrameForScene(view(primary.scene), primary.localTime, primary.scene.id, primary.scene.duration, opts);
   if (outgoing) items.push(...computeFrameForScene(view(outgoing.scene), outgoing.localTime, outgoing.scene.id, outgoing.scene.duration, opts));
   return items;
@@ -135,7 +140,10 @@ export function computeFrameForScene(
   endTime?: number,
   opts?: FrameOptions,
 ): FrameItem[] {
-  const flattenOpts = { guides: true, buttonStates: opts?.buttonStates, rootButtonState: opts?.rootButtonState };
+  const flattenOpts = {
+    guides: true, buttonStates: opts?.buttonStates, rootButtonState: opts?.rootButtonState,
+    cameraDepth: opts?.cameraDepth !== false,
+  };
   const assetsById = new Map(sceneProject.assets.map((a) => [a.id, a] as const));
   const holdTime = exposureHoldTime(localTime, endTime, sceneProject.meta.fps);
   const heldExposure = holdTime === null

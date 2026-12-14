@@ -17,6 +17,7 @@ import styles from './Inspector.module.css';
 import { TraceBitmapSection } from './TraceBitmapSection';
 import { LipSyncSection } from './LipSyncSection';
 import { DriversSection } from './DriversSection';
+import { CameraDepthSection } from './CameraDepthSection';
 import { DocumentNotesSection, NotesFields } from './NotesSection';
 
 const TRANSFORM_FIELDS = ['x', 'y', 'scaleX', 'scaleY', 'rotation', 'skewX', 'skewY', 'rotationX', 'rotationY', 'opacity'] as const;
@@ -966,6 +967,7 @@ export function Inspector() {
         <FiltersSection filters={vm.filters} intents={intents} />
         <ModifiersSection modifiers={vm.modifiers} intents={intents} />
         <DriversSection objectId={vm.id} />
+        <CameraDepthSection objectId={vm.id} />
         <NotesFields id={`object-${vm.id}`} value={vm.notes} onCommit={(p) => intents.setObjectNotes(p)} />
       </div>
     );
@@ -1908,6 +1910,7 @@ export function Inspector() {
       <FiltersSection filters={filters} intents={intents} />
       <ModifiersSection modifiers={modifiers} intents={intents} />
       <DriversSection objectId={obj.id} />
+      <CameraDepthSection objectId={obj.id} />
       <BehaviorsSection
         objectId={obj.id}
         behaviors={behaviors}

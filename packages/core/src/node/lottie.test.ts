@@ -421,6 +421,23 @@ describe('exportLottie round trip: masks, images, scenes, camera (slice 3)', () 
     };
     for (const f of [0, 1, 2, 3]) expect(diffRatio(p, f)).toBeLessThan(0.01);
   });
+
+  it('camera depth and attach to camera (roadmap 16) are baked per layer', () => {
+    const p = createProject({ width: 160, height: 120, fps: 4, duration: 1, durationMode: 'manual' });
+    p.assets.push(rectAsset('red', '#dd0000'), createVectorAsset('ellipse', { id: 'el', style: { fill: '#2244aa', stroke: 'none', strokeWidth: 0 } }), rectAsset('hud', '#22aa22'));
+    p.objects.push(createSceneObject('red', { id: 'r', zOrder: 0, depth: 800, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x: 30, y: 30 }, shapeBase: { width: 50, height: 30 } }));
+    p.objects.push(createSceneObject('el', { id: 'e', zOrder: 1, depth: -300, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x: 110, y: 80 }, shapeBase: { radiusX: 20, radiusY: 15 } }));
+    p.objects.push(createSceneObject('hud', { id: 'h', zOrder: 2, attachToCamera: true, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { ...base, x: 5, y: 5 }, shapeBase: { width: 20, height: 10 } }));
+    p.camera = {
+      base: { x: 80, y: 60, zoom: 1, rotation: 0 },
+      tracks: {
+        zoom: [{ time: 0, value: 1, easing: 'linear' }, { time: 1, value: 1.4, easing: 'linear' }],
+        rotation: [{ time: 0, value: 0, easing: 'linear' }, { time: 1, value: 15, easing: 'linear' }],
+        x: [{ time: 0, value: 80, easing: 'linear' }, { time: 1, value: 100, easing: 'linear' }],
+      },
+    };
+    for (const f of [0, 1, 2, 3]) expect(diffRatio(p, f)).toBeLessThan(0.01);
+  });
 });
 
 describe('public surface', () => {

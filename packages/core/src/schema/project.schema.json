@@ -723,6 +723,15 @@
           "$ref": "#/definitions/BlendMode",
           "description": "Blend mode (spec 2026-11-15-blend-modes), static. On a group the whole subtree is composited first and then blended as one. Absent = normal (parity)."
         },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth), static, in artboard px: behind (+) or in front of (−) the camera's focal plane, so camera moves parallax it. Applies to the object and its descendants in the root or a scene timeline (ignored inside symbols); a descendant's own value wins. Absent = the focal plane (parity)."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "const": true,
+          "description": "Attach to camera (roadmap 16): the object and its descendants ignore the camera and stay put on the artboard (a HUD). Wins over `depth` on the same object. Absent = follows the camera."
+        },
         "notes": {
           "type": "string",
           "description": "Free-text notes and short tags (roadmap 15 slice 7): authoring metadata for people and agents, never drawn and left out of exports. Absent = none (parity)."
