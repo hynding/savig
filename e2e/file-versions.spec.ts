@@ -44,12 +44,12 @@ test('a format 12 file opens upgraded, with a notice, and About describes it', a
   await page.goto('/');
   await drop(page, 'Old.savig', savig({ version: 12 }));
   await expect(page).toHaveTitle('Old — Savig');
-  await expect(page.getByRole('status')).toContainText('Upgraded from file format 12.0.0 to 13.1.0');
+  await expect(page.getByRole('status')).toContainText('Upgraded from file format 12.0.0 to 13.2.0');
 
   const about = await openAbout(page);
   await expect(about).toContainText('Savig 1.0.0');
-  await expect(about).toContainText('File format 13.1.0');
-  await expect(about).toContainText('Old.savig: format 12.0.0, saved before Savig 1.0. Upgraded to 13.1.0 on open; not saved yet.');
+  await expect(about).toContainText('File format 13.2.0');
+  await expect(about).toContainText('Old.savig: format 12.0.0, saved before Savig 1.0. Upgraded to 13.2.0 on open; not saved yet.');
   await page.keyboard.press('Escape');
   await expect(about).toBeHidden();
 });

@@ -654,7 +654,7 @@ export function exportLottie(project: Project): LottieExportResult {
     } else {
       const { primary, outgoing } = sceneAtTime(project, t);
       const transition = outgoing ? primary.scene.transitionIn : undefined;
-      const view = (sc: { objects: Project['objects'] }): Project => ({ ...project, objects: sc.objects, scenes: undefined });
+      const view = (sc: Scene): Project => ({ ...project, objects: sc.objects, camera: sc.camera, scenes: undefined });
       const ctxOf = (sc: Scene, localTime: number, opacity: number): SampleContext => ({
         view: view(sc),
         prefix: `${sc.id}:`,
@@ -680,7 +680,7 @@ export function exportLottie(project: Project): LottieExportResult {
 
     for (const { ctx, localTime, scene } of contexts) {
       // 9-slice symbols (roadmap 13) need clipping, which Lottie lacks: they scale normally here.
-      const leaves = flattenInstances(ctx.view, localTime, { scale9: false });
+      const leaves = flattenInstances(ctx.view, localTime, { scale9: false, cameraDepth: true });
       if (ctx.view.assets.some((a) => a.kind === 'symbol' && a.scale9)) warn.add('9-slice symbols scale normally in the Lottie export (no 9-slice).');
       leaves.forEach((leaf, li) => {
         if (leaf.clipId || leaf.tintId) warn.add('Symbol clipping and tint are not in the Lottie export yet.');

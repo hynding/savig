@@ -1,14 +1,15 @@
 // Editor camera authoring (spec 2026-11-18-camera-tool). The camera governing the active edit view
 // is the project camera (single scene) or the selected scene's camera (multi-scene); a symbol's
 // edit view has none, so every verb is a no-op there. Each verb commits one undoable step.
-import { clampCameraZoom, computeProjectDuration, createKeyframe, defaultCameraPose, isPropertyModifier, removeKeyframeAt, snapToFrame, upsertKeyframe, withCameraModifier } from '@savig/engine';
-import type { Camera, CameraAxis, CameraPose, Easing, Keyframe, Project, PropertyModifier } from '@savig/engine';
-import { selectActiveAssetId, selectActiveSceneCamera, selectActiveSceneId } from '../selectors';
+import { clampCameraDepth, clampCameraZoom, computeProjectDuration, isLockedInTree, createKeyframe, defaultCameraPose, isPropertyModifier, removeKeyframeAt, snapToFrame, upsertKeyframe, withCameraModifier } from '@savig/engine';
+import type { Camera, CameraAxis, CameraPose, Easing, Keyframe, Project, PropertyModifier, SceneObject } from '@savig/engine';
+import { selectActiveAssetId, selectActiveObjects, selectActiveSceneCamera, selectActiveSceneId } from '../selectors';
 import { KF_EPS, NO_KEYFRAME_SELECTION, type CameraKeyframeRef, type EditorState, type SliceCreator } from '../store-internals';
 
 type CameraKeys =
   | 'addCamera' | 'setCameraPose' | 'removeCameraKeyframe' | 'removeCamera'
-  | 'selectCameraKeyframe' | 'removeSelectedCameraKeyframe' | 'setSelectedCameraKeyframeEasing' | 'setCameraModifier';
+  | 'selectCameraKeyframe' | 'removeSelectedCameraKeyframe' | 'setSelectedCameraKeyframeEasing' | 'setCameraModifier'
+  | 'setObjectDepth' | 'setAttachToCamera';
 
 export const CAMERA_AXES: readonly CameraAxis[] = ['x', 'y', 'zoom', 'rotation'];
 
@@ -72,7 +73,57 @@ export const createCameraSlice: SliceCreator<CameraKeys> = (set, get) => {
     const s = get();
     get().commit(withActiveCamera(s.history.present, selectActiveSceneId(s), camera));
   };
+  /** Camera depth (roadmap 16): edit the depth fields of the targeted, unlocked objects in the
+   *  main timeline (or a scene); one undo step; no commit when nothing changes. */
+  const editCameraLayer = (ids: string[] | undefined, edit: (o: SceneObject) => SceneObject) => {
+    const s = get();
+    if (!cameraEditable(s)) {
+      s.pushToast('info', 'Camera depth works in the main timeline, not inside a symbol.');
+      return;
+    }
+    const objects = selectActiveObjects(s);
+    const byId = new Map(objects.map((o) => [o.id, o] as const));
+    const targets = new Set(
+      (ids ?? s.selectedObjectIds).filter((id) => {
+        const o = byId.get(id);
+        return !!o && !isLockedInTree(o, byId);
+      }),
+    );
+    if (targets.size === 0) {
+      s.pushToast('error', 'Select an unlocked object to set its camera depth.');
+      return;
+    }
+    let changed = false;
+    const next = objects.map((o) => {
+      if (!targets.has(o.id)) return o;
+      const e = edit(o);
+      if (e.depth !== o.depth || e.attachToCamera !== o.attachToCamera) changed = true;
+      return e;
+    });
+    if (changed) get().commitActiveScene(next);
+  };
   return {
+    setObjectDepth(depth: number | null, ids?: string[]) {
+      const want = depth === null || !Number.isFinite(depth) ? undefined : clampCameraDepth(depth);
+      editCameraLayer(ids, (o) => {
+        if (o.depth === want) return o;
+        const out = { ...o };
+        if (want === undefined) delete out.depth;
+        else out.depth = want;
+        return out;
+      });
+    },
+
+    setAttachToCamera(on: boolean, ids?: string[]) {
+      editCameraLayer(ids, (o) => {
+        if ((o.attachToCamera === true) === on) return o;
+        const out = { ...o };
+        if (on) out.attachToCamera = true;
+        else delete out.attachToCamera;
+        return out;
+      });
+    },
+
     addCamera() {
       const s = get();
       if (!cameraEditable(s) || selectActiveSceneCamera(s)) return;

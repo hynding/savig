@@ -603,13 +603,29 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     }
   }
 
+  // Camera tool (spec 2026-11-18-camera-tool): the Stage looks through the active view's camera
+  // (root or scene; never inside a symbol) while the camera tool is on, and in preview. Elsewhere a
+  // dashed frame shows what the camera sees.
+  const cameraTool = useCameraTool(project.meta.width, project.meta.height);
+  const cameraScope = activeAssetId === null;
+  const cameraPose: CameraPose =
+    cameraTool.draft ??
+    (project.camera ? sampleCamera(project.camera, time) : defaultCameraPose(project.meta.width, project.meta.height));
+  const cameraView = cameraScope && (activeTool === 'camera' || (previewMode && !!project.camera));
   // Imperatively paint the current frame whenever doc/time changes (paused path). The button
   // state previewed while editing a button symbol repaints too.
   const buttonPreviewState = useEditor((s) => s.buttonPreviewState);
   const multiFrame = useEditor((s) => s.multiFrame); // Edit Multiple Frames repaints on range change
+  // Camera depth (roadmap 16): while a camera gesture is live, depth layers parallax with the
+  // draft pose, so the painter sees the draft as the camera.
+  const cameraDraft = cameraView ? cameraTool.draft : null;
+  const paintProject = useMemo(
+    () => (cameraDraft ? { ...project, camera: { base: cameraDraft, tracks: {} } } : project),
+    [project, cameraDraft],
+  );
   useEffect(() => {
-    applyFrame(nodes, project, time);
-  }, [project, time, nodes, buttonPreviewState, multiFrame]);
+    applyFrame(nodes, paintProject, time);
+  }, [paintProject, time, nodes, buttonPreviewState, multiFrame, cameraView]);
 
   // Correspondence link-drag drop resolution. In a real browser the button-held pointerup
   // does not reliably dispatch on the B-node element (pointer target/capture semantics), so
@@ -721,15 +737,6 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   // Lasso loop preview (spec 2026-11-18-lasso); the loop + commit live in useLassoTool.
   const lassoPreviewRef = useRef<SVGPathElement | null>(null);
   const lassoTool = useLassoTool(lassoPreviewRef);
-  // Camera tool (spec 2026-11-18-camera-tool): the Stage looks through the active view's camera
-  // (root or scene; never inside a symbol) while the camera tool is on, and in preview. Elsewhere a
-  // dashed frame shows what the camera sees.
-  const cameraTool = useCameraTool(project.meta.width, project.meta.height);
-  const cameraScope = activeAssetId === null;
-  const cameraPose: CameraPose =
-    cameraTool.draft ??
-    (project.camera ? sampleCamera(project.camera, time) : defaultCameraPose(project.meta.width, project.meta.height));
-  const cameraView = cameraScope && (activeTool === 'camera' || (previewMode && !!project.camera));
   const beginCameraDrag = (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     const p = clientToLocal(e.clientX, e.clientY);

@@ -15,6 +15,7 @@ import { symbolEffectiveDuration } from './duration';
 import { normalizeRepeat, repeatDeltaTransform } from './repeat';
 import { buttonStatesOf, buttonVisibility } from './button';
 import { mapScale9, scale9Axes, scale9Cells, scale9Of, SCALE9_CELL_SEP } from './scale9';
+import { cameraLayerCorrection, cameraLayerOf, sampleCamera } from './camera';
 import type { Asset, ButtonState, Project, SceneObject, SymbolTiming } from './types';
 
 /** Does `containerSymId` transitively contain an instance of `targetSymId`? Walks the container
@@ -162,6 +163,11 @@ export interface FlattenOptions {
   /** 9-slice scaling (roadmap 13): false draws 9-slice instances with ordinary scaling, for
    *  renderers that can't clip (Lottie). Default true. */
   scale9?: boolean;
+  /** Camera depth (roadmap 16): prepend each depth / attached-to-camera leaf's correction for the
+   *  project's camera at `time`, so it draws in its own camera inside the camera group. Exports and
+   *  players pass true; the editor passes it only while looking through the camera. Default false
+   *  (world space). No camera = nothing to correct. */
+  cameraDepth?: boolean;
 }
 
 export function flattenInstances(project: Project, time: number, opts?: FlattenOptions): InstanceLeaf[] {
@@ -184,6 +190,15 @@ export function flattenInstances(project: Project, time: number, opts?: FlattenO
       }
     }
   }
+
+  // Camera depth (roadmap 16): the camera pose at `time`, when corrections apply.
+  const camPose = opts?.cameraDepth && project.camera ? sampleCamera(project.camera, time) : null;
+  const rootObjectsById = camPose ? new Map(project.objects.map((o) => [o.id, o] as const)) : null;
+  const depthPrefix = (o: SceneObject): string => {
+    if (!camPose || !rootObjectsById) return '';
+    const layer = cameraLayerOf(o, rootObjectsById);
+    return layer ? cameraLayerCorrection(camPose, project.meta.width, project.meta.height, layer) : '';
+  };
 
   const walk = (
     objects: SceneObject[],
@@ -237,7 +252,9 @@ export function flattenInstances(project: Project, time: number, opts?: FlattenO
       const exposed = buttonVis === 'hide' ? false : buttonCtx ? (frameExposed ?? true) : frameExposed;
       const ownOpacity = buttonVis === 'hit' ? 0 : opacity;
       const groupPrefix = groupTransformPrefix(objects, o, localTime);
-      const fullPrefix = [basePrefix, groupPrefix].filter(Boolean).join(' ');
+      // Root timeline only: a depth / attached layer's camera correction goes outermost.
+      const camPrefix = objects === project.objects ? depthPrefix(o) : '';
+      const fullPrefix = [camPrefix, basePrefix, groupPrefix].filter(Boolean).join(' ');
       const renderId = idPrefix ? `${idPrefix}/${o.id}` : o.id;
       // Mask layers: is this object mask CONTENT (drawn into a <mask>), or a drawn object with a
       // chain of masks? Inside a mask-content walk, nested mask subtrees draw nowhere (v1).
