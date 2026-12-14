@@ -133,6 +133,7 @@ export function assetPanelIntents(store: AssetPanelStore) {
     renameAsset: (assetId: string, name: string) => s().renameAsset(assetId, name),
     deleteSymbol: (symId: string) => s().deleteSymbol(symId),
     deleteAsset: (assetId: string) => s().deleteAsset(assetId),
+    importSymbol: (symbol: SymbolAsset, assets: Asset[], opts?: { x?: number; y?: number }) => s().importSymbol(symbol, assets, opts),
     importImageSequence: (images: ImageAsset[], opts?: { hold?: number; name?: string }) => s().importImageSequence(images, opts),
     createLibraryFolder: (name?: string, parentId?: string | null) => s().createLibraryFolder(name, parentId),
     renameLibraryFolder: (folderId: string, name: string) => s().renameLibraryFolder(folderId, name),

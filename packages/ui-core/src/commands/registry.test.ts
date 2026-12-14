@@ -461,6 +461,20 @@ describe('arrange.toggleGuide (spec 2026-11-15-bitmap-import)', () => {
     expect(calls).toEqual(['exportLottie']);
   });
 
+  it('file.importLottie imports via the host, and is a no-op where the host has no import', () => {
+    const calls: string[] = [];
+    const base = {
+      newProject: () => {}, openProject: () => {}, saveProject: () => {}, saveProjectAs: () => {}, exportProject: () => {},
+      exportSvg: () => {}, exportAnimatedSvg: () => {}, exportCssSvg: () => {}, exportLottie: () => {}, openPalette: () => {},
+      openShortcuts: () => {}, openAbout: () => {}, openTemplates: () => {}, openExportVideo: () => {}, openGettingStarted: () => {}, closeOverlay: () => {},
+      saveToCloud: () => {}, openCloudProjects: () => {}, openCloudAccount: () => {},
+    };
+    const cmd = COMMANDS.find((c) => c.id === 'file.importLottie')!;
+    cmd.run({ state: store.getState(), host: { ...base, importLottie: () => calls.push('importLottie') } });
+    cmd.run({ state: store.getState(), host: base });
+    expect(calls).toEqual(['importLottie']);
+  });
+
   it('view.graphEditor toggles the motion editor graph', () => {
     const host = {} as never;
     const before = store.getState().graphEditorOpen;

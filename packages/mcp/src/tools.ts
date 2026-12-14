@@ -10,6 +10,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { describeVersionReport, loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
 import {
+  openLottie,
+  importLottieInto,
   addImage,
   addImageSequence,
   setGuide,
@@ -714,6 +716,55 @@ const documentTools: ToolDef[] = [
       const schemaNote = schema.length ? `\nSchema problems (first ${schema.length}):\n${formatSchemaIssues(schema)}` : '';
       const versionNote = file.versionReport ? describeVersionReport(file.versionReport) : null;
       return edited(session, `Opened ${path}.${versionNote ? ` ${versionNote}` : ''}\n${validationText(session.project)}${schemaNote}`);
+    },
+  },
+  {
+    name: 'import_lottie',
+    description:
+      'Import a Lottie animation (bodymovin .json or a .lottie archive) from `path`, or Lottie JSON given as `json` (text or object). ' +
+      'as "symbol" (default) adds it to the working project as one library symbol whose timeline is the animation\'s, and places an instance ' +
+      'with the centre of the Lottie\'s stage at x/y (default: the artboard centre); ids are prefixed "lottie-" (or "lottie2-"…) so repeated imports never collide. ' +
+      'as "document" replaces the working project with the animation (undo brings the previous one back). ' +
+      'Shapes, paths, gradients, strokes, trims, transforms (with motion paths), precomps, parenting, mattes, masks, images and text carry over; ' +
+      'anything that can\'t (expressions, merge paths, effects…) is listed as a warning.',
+    inputSchema: obj({ path: str, json: {}, as: { type: 'string', enum: ['symbol', 'document'] }, x: num, y: num, name: str, id: str }),
+    run(session, a) {
+      if ((a.path === undefined) === (a.json === undefined)) {
+        return { isError: true, content: [text('import_lottie: give exactly one of `path` or `json`')] };
+      }
+      let source: Uint8Array | string;
+      if (a.path !== undefined) {
+        const path = resolvePath(a.path as string);
+        try {
+          source = new Uint8Array(readFileSync(path));
+        } catch (e) {
+          return { isError: true, content: [text(`import_lottie: cannot read ${path}: ${(e as Error).message}`)] };
+        }
+      } else source = typeof a.json === 'string' ? a.json : JSON.stringify(a.json);
+      const fileName = typeof a.path === 'string' ? a.path.replace(/^.*[\\/]/, '').replace(/\.(json|lottie)$/i, '') : '';
+      const name = (a.name as string | undefined) ?? (fileName || undefined);
+      const warnText = (w: string[]) => (w.length ? `\nNot carried over:\n${w.map((m) => `- ${m}`).join('\n')}` : '');
+      try {
+        if (a.as === 'document') {
+          const r = openLottie(source, name ? { name } : {});
+          session.project = r.project;
+          detachFile(session);
+          session.currentSceneId = session.project.scenes?.[0]?.id;
+          delete session.editingSymbolId;
+          return edited(session, `Opened the Lottie "${r.project.meta.name}" as the working project.${warnText(r.warnings)}`);
+        }
+        let res: { symbolId: string; id: string; warnings: string[] } | undefined;
+        session.project = scoped(session, (p) => {
+          const r = importLottieInto(p, source, {
+            x: a.x as number | undefined, y: a.y as number | undefined, id: a.id as string | undefined, ...(name ? { name } : {}),
+          });
+          res = r;
+          return r;
+        }).project;
+        return edited(session, `Imported the Lottie as symbol "${res!.symbolId}" and placed instance "${res!.id}".${warnText(res!.warnings)}`);
+      } catch (e) {
+        return { isError: true, content: [text(`import_lottie: ${(e as Error).message}`)] };
+      }
     },
   },
   {

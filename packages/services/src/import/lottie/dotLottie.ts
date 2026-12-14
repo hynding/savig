@@ -14,6 +14,19 @@ export function isDotLottie(bytes: Uint8Array): boolean {
   return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
 }
 
+/** True when a zip holds a dotLottie animation and no Savig project. Only the entry names are
+ *  read (the filter declines every entry, so nothing is inflated). */
+export function isDotLottieArchive(bytes: Uint8Array): boolean {
+  const names: string[] = [];
+  try {
+    unzipSync(bytes, { filter: (f) => (names.push(f.name), false) });
+  } catch {
+    return false;
+  }
+  if (names.includes('project.json')) return false;
+  return names.some((n) => n === 'manifest.json' || /^(animations|a)\/[^/]+\.json$/.test(n));
+}
+
 export function importDotLottie(bytes: Uint8Array, opts: Omit<LottieImportOptions, 'files'> = {}): LottieImportResult {
   let total = 0;
   let tooBig = false;

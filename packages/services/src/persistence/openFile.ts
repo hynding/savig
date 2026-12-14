@@ -4,21 +4,49 @@ import { base64ToBytes } from '../bytes';
 import type { AssetBinaries } from '../export/buildBundle';
 import { loadSavig, type SavigFile } from './savig';
 import { migrateProjectWithReport } from './migrate';
+import { importDotLottie, isDotLottieArchive } from '../import/lottie/dotLottie';
+import { importLottie, type LottieImportResult } from '../import/lottie/importLottie';
 
 export type OpenedFile =
   | { kind: 'project'; file: SavigFile }
-  | { kind: 'plain-svg'; source: string };
+  | { kind: 'plain-svg'; source: string }
+  /** A Lottie animation (JSON or dotLottie), converted to a new project (roadmap 16). */
+  | { kind: 'lottie'; result: LottieImportResult };
 
-/** Sniff open-dialog bytes: .savig zip, an SVG with an embedded savig project (round-trip
+/** True when parsed JSON looks like a Lottie animation: an object with a `layers` list and a
+ *  stage size. */
+export function isLottieData(data: unknown): boolean {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const o = data as Record<string, unknown>;
+  return Array.isArray(o.layers) && 'w' in o && 'h' in o;
+}
+
+/** Lottie JSON text, parsed, or undefined when the text is not a Lottie animation. */
+function lottieJson(source: string): unknown {
+  if (!/^\s*\{/.test(source)) return undefined;
+  try {
+    const data: unknown = JSON.parse(source);
+    return isLottieData(data) ? data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Sniff open-dialog bytes: .savig zip, a Lottie (.json or .lottie), an SVG with an embedded savig project (round-trip
  *  export), or a plain SVG the caller may wrap as an asset. Version gating for embedded
  *  projects is migrateProject — identical to the .savig path. */
 export function loadProjectOrSvg(bytes: Uint8Array): OpenedFile {
-  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return { kind: 'project', file: loadSavig(bytes) };
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    if (isDotLottieArchive(bytes)) return { kind: 'lottie', result: importDotLottie(bytes) };
+    return { kind: 'project', file: loadSavig(bytes) };
+  }
 
   const source = strFromU8(bytes);
+  const lottie = lottieJson(source);
+  if (lottie !== undefined) return { kind: 'lottie', result: importLottie(lottie) };
   const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
   if (doc.querySelector('parsererror') || doc.documentElement.tagName.toLowerCase() !== 'svg') {
-    throw new SavigLoadError('File is neither a .savig archive nor an SVG document.');
+    throw new SavigLoadError('File is neither a .savig archive, a Lottie animation nor an SVG document.');
   }
 
   const meta = doc.querySelector('metadata[data-savig-source="project"]');

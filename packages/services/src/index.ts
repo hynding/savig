@@ -8,6 +8,7 @@ export * from './import/importAudio';
 export * from './import/importImage';
 export * from './import/lottie/importLottie';
 export * from './import/lottie/dotLottie';
+export * from './import/lottie/lottieSymbol';
 export * from './persistence/sanitizeImages';
 export * from './persistence/sanitizeBlend';
 export * from './persistence/sanitizeMotionPresets';

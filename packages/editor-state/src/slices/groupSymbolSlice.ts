@@ -28,7 +28,7 @@ import {
   withoutFrameKey,
   invMapPoint as engineInvMapPoint,
 } from '@savig/engine';
-import type { SceneObject, VectorAsset, PathData, PathPoint, Project, BoolOp } from '@savig/engine';
+import type { Asset, SceneObject, SymbolAsset, VectorAsset, PathData, PathPoint, Project, BoolOp } from '@savig/engine';
 import { objectAABB, groupAABB, resolveObjectAnchor, groupBBox, sceneContentAABB, isSymbolInstance } from '@savig/interaction';
 import { selectActiveObjects, selectActiveAssetId, selectActiveScope } from '../selectors';
 import {
@@ -48,7 +48,7 @@ import { placeInTargetFrameKey } from './frameLayerSlice';
 
 type GroupSymbolKeys =
   | 'groupSelected' | 'ungroupSelected' | 'createSymbol' | 'placeSymbolInstance'
-  | 'placeSymbolInstanceAt' | 'swapSymbol' | 'renameAsset' | 'deleteSymbol' | 'deleteAsset'
+  | 'placeSymbolInstanceAt' | 'importSymbol' | 'swapSymbol' | 'renameAsset' | 'deleteSymbol' | 'deleteAsset'
   | 'booleanOp' | 'reparentObject' | 'setGroupTransform' | 'selectObjectOrGroup'
   | 'toggleObjectOrGroup' | 'selectObjectsExpandingGroups'
   | 'enterShapeBuilder' | 'exitShapeBuilder' | 'shapeBuilderMerge' | 'shapeBuilderPunch';
@@ -384,6 +384,35 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
     // Into the current keyframe when a frame-by-frame layer is targeted (slice 3).
     const scope = selectActiveScope(s);
     const placed = placeInTargetFrameKey(s, project, scope, symbol, instance);
+    get().commit(appendToScene(placed.project, scope, placed.obj));
+    get().selectObject(instance.id);
+  },
+  importSymbol(symbol, assets, opts) {
+    const s = get();
+    const project = s.history.present;
+    const taken = new Set(project.assets.map((a) => a.id));
+    if (taken.has(symbol.id)) {
+      get().pushToast('error', `Can't import ${symbol.name}: the library already has an item with its id.`);
+      return;
+    }
+    const added: Asset[] = [...assets.filter((a) => !taken.has(a.id)), symbol];
+    const withAssets: Project = { ...project, assets: [...project.assets, ...added] };
+    const objects = selectActiveObjects(s);
+    // The symbol's own stage box (0..width × 0..height) pivots about its centre, which lands on
+    // the given point or, by default, the artboard's centre.
+    const cx = symbol.width / 2;
+    const cy = symbol.height / 2;
+    const tx = opts?.x ?? project.meta.width / 2;
+    const ty = opts?.y ?? project.meta.height / 2;
+    const instance = createSceneObject(symbol.id, {
+      name: symbol.name,
+      zOrder: nextZOrder(objects),
+      anchorX: cx,
+      anchorY: cy,
+      base: { ...DEFAULT_TRANSFORM, x: tx - cx, y: ty - cy },
+    });
+    const scope = selectActiveScope(s);
+    const placed = placeInTargetFrameKey(s, withAssets, scope, symbol as SymbolAsset, instance);
     get().commit(appendToScene(placed.project, scope, placed.obj));
     get().selectObject(instance.id);
   },
