@@ -12,7 +12,8 @@ import { useDesktopMenu } from './hooks/useDesktopMenu';
 import { useAutosave } from './hooks/useAutosave';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { usePresetLibrary } from './hooks/usePresetLibrary';
-import { setTextMeasurer } from '@savig/interaction';
+import { setTextMeasurer, setTextCharMeasurer } from '@savig/interaction';
+import { domCharStarts } from './text/textOutline';
 import { domTextMeasurer } from './text/measureText';
 import { FileToolbar } from './components/FileToolbar/FileToolbar';
 import { TransportControls } from './components/TransportControls/TransportControls';
@@ -107,7 +108,11 @@ export function App() {
   // unregistered or when the measurer reports null (e.g. jsdom without getBBox).
   useEffect(() => {
     setTextMeasurer(domTextMeasurer);
-    return () => setTextMeasurer(null);
+    setTextCharMeasurer(domCharStarts); // Break Apart's letter positions (roadmap 16)
+    return () => {
+      setTextMeasurer(null);
+      setTextCharMeasurer(null);
+    };
   }, []);
 
   useEffect(() => {

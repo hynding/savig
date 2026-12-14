@@ -3,6 +3,7 @@ import { requestNewProject } from './confirmReplace';
 import * as fileOps from './fileOps';
 import { saveToCloudFlow } from './cloud/cloudActions';
 import { useEditor } from './store/store';
+import { breakApartWithOutlines } from './text/textOutline';
 
 /** Overlay visibility callbacks the App provides (React-local view state). */
 export interface OverlayApi {
@@ -30,6 +31,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     exportCssSvg: () => void fileOps.exportCssSvg(),
     exportLottie: () => void fileOps.exportLottie(),
     importLottie: () => void fileOps.importLottie(),
+    breakApart: () => void breakApartWithOutlines(),
     openPalette: overlay.openPalette,
     openShortcuts: overlay.openShortcuts,
     openAbout: overlay.openAbout,

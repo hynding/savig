@@ -55,6 +55,7 @@ import type {
 import { deleteNodeAt, insertNodeAt, toggleSmooth, joinHandle, spliceNodeEasings, spliceCorrespondence } from '@savig/interaction';
 import { objectAABB, groupBBox, isSymbolInstance, sceneContentAABB, type AABB } from '@savig/interaction';
 import { getStageCursor } from '@savig/interaction';
+import { breakApart as breakApartObjects, distributeToLayers as distributeObjects, textOutlineKey } from '@savig/interaction';
 import { computeAlign, computeAlignToFrame, computeDistribute, computeDistributeSpacing, computeDistributeCenters, computeCenterOnFrame } from '@savig/interaction';
 import { selectEditablePath, selectEditedShapeKeyframe, selectActiveObjects, selectEditableRings, selectActiveRingPath, selectActiveScope, selectActiveSymbolAsset, selectTargetFrameLayer, selectActiveAssetId, selectActiveSceneCamera, selectActiveSceneId } from './selectors';
 import {
@@ -1346,6 +1347,49 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     });
     // addVectorOutline hands over to the Node tool (brush behaviour); a pencil keeps drawing.
     if (get().history.present !== s.history.present) set({ activeTool: 'pencil' });
+  },
+  breakApartSelected(outlines) {
+    const s = get();
+    const ids = s.selectedObjectIds.length ? s.selectedObjectIds : s.selectedObjectId ? [s.selectedObjectId] : [];
+    if (ids.length === 0) {
+      s.pushToast('info', 'Select a group, symbol instance or text to break apart.');
+      return;
+    }
+    const project = s.history.present;
+    const scope = selectActiveScope(s);
+    const r = breakApartObjects(selectActiveObjects(s), project.assets, ids, {
+      time: snapToFrame(s.time, project.meta.fps),
+      outline: (t) => outlines?.[textOutlineKey(t)] ?? null,
+    });
+    const skips = r.skipped.map((x) => `${objectLabel(s, x.id)}: ${x.reason}.`);
+    if (r.selected.length === 0) {
+      s.pushToast('info', `Nothing to break apart. ${skips.join(' ')}`.trim());
+      return;
+    }
+    get().commit({ ...withSceneObjects(project, scope, r.objects), assets: r.assets });
+    get().selectObjects(r.selected);
+    const extra = [...r.notes, ...skips.map((x) => `Skipped ${x}`)];
+    if (extra.length) get().pushToast('info', extra.join(' '));
+  },
+  distributeSelectedToLayers() {
+    const s = get();
+    const ids = s.selectedObjectIds.length ? s.selectedObjectIds : s.selectedObjectId ? [s.selectedObjectId] : [];
+    if (ids.length === 0) {
+      s.pushToast('info', 'Select the objects (or a group) to distribute to layers.');
+      return;
+    }
+    const project = s.history.present;
+    const scope = selectActiveScope(s);
+    const r = distributeObjects(selectActiveObjects(s), project.assets, ids, { time: snapToFrame(s.time, project.meta.fps) });
+    const skips = r.skipped.map((x) => `${objectLabel(s, x.id)}: ${x.reason}.`);
+    if (r.selected.length === 0) {
+      s.pushToast('info', `Nothing to distribute. ${skips.join(' ')}`.trim());
+      return;
+    }
+    get().commit(withSceneObjects(project, scope, r.objects));
+    get().selectObjects(r.selected);
+    const extra = [...r.notes, ...skips.map((x) => `Skipped ${x}`)];
+    if (extra.length) get().pushToast('info', extra.join(' '));
   },
   addPrimitive(spec) {
     const s = get();
@@ -2811,3 +2855,9 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   // Transport, view & tool preferences, and toasts (./slices/transportPrefsSlice).
   ...createTransportPrefsSlice(set, get),
 }));
+
+/** "Name" of an object in the active scope, for toasts (falls back to its id). */
+function objectLabel(s: EditorState, id: string): string {
+  const o = selectActiveObjects(s).find((x) => x.id === id);
+  return `"${o?.name ?? id}"`;
+}

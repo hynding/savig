@@ -44,6 +44,8 @@ import {
   applySwatch,
   spray,
   pencilPath,
+  breakApart,
+  distributeToLayers,
   lipSync,
   wavLevels,
   wavVowels,
@@ -152,8 +154,11 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
 import { toBase64 } from './base64';
+
+// Break Apart measures and outlines text with resvg (the same fonts as the PNG renders).
+installNodeTextMetrics();
 
 /** A frame key argument: `keyId` (string) or a `time` inside the key's span; null when neither. */
 function keyArg(a: Record<string, unknown>): string | number | null {
@@ -630,6 +635,50 @@ const groupTools: ToolDef[] = [
         return r;
       }).project;
       return edited(session, `Ungrouped ${(a.ids as string[]).join(', ')}; freed ${freed.join(', ') || 'nothing'}.`);
+    },
+  },
+  {
+    name: 'break_apart',
+    description:
+      'Break Apart (Flash Ctrl+B), one level per call: a group ungroups; a symbol instance becomes a group (same id, transform and animation) of independent, editable copies of the symbol\'s contents; ' +
+      'a text of several characters becomes one text per character, each where it was drawn (spaces dropped; named after its letter); a one-character text becomes a filled outline shape (same id). ' +
+      '`toShapes: true` takes texts straight to outlines. Frame layers, bones, masks, locked objects and texts on a path are skipped with a reason. Works in the current scene / symbol. Returns the new ids and any notes.',
+    inputSchema: obj({ ids, toShapes: { type: 'boolean' } }, ['ids']),
+    run(session, a) {
+      let made: string[] = [];
+      let notes: string[] = [];
+      let skipped: { id: string; reason: string }[] = [];
+      session.project = scoped(session, (p) => {
+        const r = breakApart(p, a.ids as string[], { toShapes: a.toShapes === true });
+        made = r.ids;
+        notes = r.notes;
+        skipped = r.skipped;
+        return r;
+      }).project;
+      const extra = [...notes, ...skipped.map((x) => `Skipped "${x.id}": ${x.reason}.`)];
+      return edited(session, `Broke apart ${(a.ids as string[]).join(', ')}; now ${made.join(', ')}.${extra.length ? ` ${extra.join(' ')}` : ''}`);
+    },
+  },
+  {
+    name: 'distribute_to_layers',
+    description:
+      'Distribute to Layers: move objects out of their groups to the top level so each gets its own Layers row and timeline, keeping its look (group transforms are baked in, at the group\'s first frame if it is animated). ' +
+      'Passing a group distributes its children and removes it; groups left empty go too. Each lands just above the top-level group it came from. Symbol instances with an automatic name take the symbol\'s name. ' +
+      'Objects in frame-by-frame layers or under bones are skipped. Typical use: break_apart a text, then distribute_to_layers the letters.',
+    inputSchema: obj({ ids }, ['ids']),
+    run(session, a) {
+      let moved: string[] = [];
+      let skipped: { id: string; reason: string }[] = [];
+      let notes: string[] = [];
+      session.project = scoped(session, (p) => {
+        const r = distributeToLayers(p, a.ids as string[]);
+        moved = r.ids;
+        skipped = r.skipped;
+        notes = r.notes;
+        return r;
+      }).project;
+      const extra = [...notes, ...skipped.map((x) => `Skipped "${x.id}": ${x.reason}.`)];
+      return edited(session, `Distributed ${moved.join(', ')} to their own layers.${extra.length ? ` ${extra.join(' ')}` : ''}`);
     },
   },
   {

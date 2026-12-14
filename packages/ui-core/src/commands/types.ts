@@ -62,6 +62,10 @@ export interface CommandHost {
   /** Import a Lottie (.json / .lottie) into the open document as a symbol (roadmap 16). Hosts
    *  without file access leave it out. */
   importLottie?(): void;
+  /** Break Apart with text outlines measured by the host (roadmap 16): hosts that can outline
+   *  text (the React app, through the DOM) do it here and then call the store; others leave it
+   *  out and the command calls `breakApartSelected` directly. */
+  breakApart?(): void;
   /** Open the Export Video dialog (browser ffmpeg.wasm export — spec 2026-09-12). `format: 'gif'`
    *  opens it on Animated GIF, `'sprites'` on Sprite sheet (roadmap 11). */
   openExportVideo(opts?: { format?: 'gif' | 'sprites' }): void;

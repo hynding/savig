@@ -55,7 +55,7 @@ import type {
   MotionPreset,
   PresetPack,
 } from '@savig/engine';
-import { objectAABB, isSymbolInstance, type AABB } from '@savig/interaction';
+import { objectAABB, isSymbolInstance, type AABB, type TextOutlineRegion } from '@savig/interaction';
 import { type AlignEdge, type DistributeAxis, type AlignItem } from '@savig/interaction';
 import { selectActiveObjects, selectActiveSymbolAsset } from './selectors';
 
@@ -452,6 +452,14 @@ export interface EditorState {
    *  the current `pencilMode` and add it as a stroked path in `pencilColor` / `pencilWidth`. The
    *  new stroke is selected and the Pencil stays active. No-op for a stroke under two points. */
   addPencilStroke(points: PathPoint[]): void;
+  /** Break Apart (roadmap 16) the selection in the active scope: groups ungroup, symbol instances
+   *  become editable groups of copies, texts split into letters, one-letter texts become outlines.
+   *  `outlines` carries outlines the host measured (by `textOutlineKey`); without one a letter is
+   *  skipped. One undo step; notes and skips are toasted. */
+  breakApartSelected(outlines?: Record<string, TextOutlineRegion[] | null>): void;
+  /** Distribute to Layers (roadmap 16): move the selection (or a selected group's children) out of
+   *  their groups to the top level, one Layers row each, keeping their look. */
+  distributeSelectedToLayers(): void;
   /** Stamp a parametric polygon/star (slice 35). `spec` is in STAGE coords. */
   addPrimitive(spec: PrimitiveSpec): void;
   /** Re-edit a stamped primitive's param; no-op without a spec. autoKey ON -> keyframe on the

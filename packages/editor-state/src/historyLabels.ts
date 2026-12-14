@@ -80,6 +80,8 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   addVectorPath: 'Draw path',
   addVectorOutline: 'Draw brush stroke',
   addPencilStroke: 'Draw pencil stroke',
+  breakApartSelected: 'Break apart',
+  distributeSelectedToLayers: 'Distribute to layers',
   addTextObject: 'Add text',
   placeSymbolInstance: 'Place symbol',
   placeSymbolInstanceAt: 'Place symbol',
