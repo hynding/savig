@@ -65,6 +65,11 @@ No camera, depth 0 or a camera at rest add nothing.
 
 ## Agents (PR 11)
 
-Core `setDepth(project, ids, { depth?, attachToCamera? })`, DSL `depth` / `attachToCamera` on
-objects, `describe` shows them, `validate` warns about depth inside a symbol (ignored) and depth with
-no camera (no effect yet), MCP `set_depth`.
+- Core `setDepth(project, ids, { depth?: number | null, attachToCamera?: boolean })`: null
+  clears depth, false detaches; out-of-range depth, unknown ids or an empty call throw.
+- DSL `depth` / `attachToCamera` on every object type and on `frames` layers, round-tripped by
+  `decompileProject`.
+- `describe`: `depth=1000 (pans 50%)` / `ATTACHED to camera`.
+- `validate`: errors `depth-invalid` / `attach-invalid`; warnings `depth-in-symbol` (ignored
+  there) and `depth-no-camera` (no effect until the view has a camera).
+- MCP `set_depth { ids, depth?, attach? }` in the current scene; refused while editing a symbol.

@@ -18,4 +18,8 @@ Spec: `specs/2026-12-14-camera-depth-design.md`.
    the draft pose during a camera drag. E2E `e2e/camera-depth.spec.ts`.
 
 ## PR 11: agents
-Core `setDepth`, DSL fields, describe / validate, MCP `set_depth`, tests.
+1. Core `cameraDepth.ts` `setDepth` (exported from `@savig/core`).
+2. DSL: `depth` / `attachToCamera` on `ShortObjectCommon` and `ShortFrames`, compiled through
+   `applyMaskFields`, emitted by `maskFieldsOf`; `pnpm build:schema`.
+3. `describe` parts; `validate` `validateCameraDepth` per scene (camera or not) and per symbol.
+4. MCP `set_depth`. Tests: `core/src/cameraDepth.test.ts`, `mcp/src/cameraDepthTools.test.ts`.

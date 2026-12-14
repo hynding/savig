@@ -429,6 +429,14 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -1582,6 +1590,14 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -1982,6 +1998,14 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
         "modifiers": {
           "type": "object",
@@ -2424,6 +2448,14 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
         "modifiers": {
           "type": "object",
@@ -2912,6 +2944,14 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -3191,6 +3231,13 @@
             "$ref": "#/definitions/ShortFilter"
           },
           "description": "Filters on the whole layer (applied to every drawing)."
+        },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth / attach to camera for the whole layer (roadmap 16)."
+        },
+        "attachToCamera": {
+          "type": "boolean"
         },
         "notes": {
           "type": "string",
@@ -3591,6 +3638,14 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -3983,6 +4038,14 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "depth": {
+          "type": "number",
+          "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
+        },
+        "attachToCamera": {
+          "type": "boolean",
+          "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
         "modifiers": {
           "type": "object",
