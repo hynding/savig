@@ -221,6 +221,8 @@ export const COMMANDS: Command[] = [
 
   // --- View ---
   { id: 'view.onionSkin', title: 'Toggle onion skin', category: 'View', chord: { key: 'o', ignoreShift: true }, run: (c) => c.state.toggleOnionSkin() },
+  { id: 'view.editMultipleFrames', title: 'Toggle edit multiple frames', category: 'View', run: (c) => c.state.setEditMultipleFrames(!c.state.multiFrame), keywords: ['multi-frame', 'multiple frames', 'frame by frame', 'move all frames', 'onion'] },
+  { id: 'edit.selectFramesInRange', title: 'Select drawings in all frames', category: 'Edit', when: (s) => !!s.multiFrame, unavailableHint: 'Turn on Edit multiple frames', keywords: ['select all', 'frames', 'frame by frame', 'multi-frame'], run: (c) => c.state.selectFramesInRange() },
   { id: 'view.snap', title: 'Toggle snapping', category: 'View', run: (c) => c.state.toggleSnap() },
   { id: 'view.grid', title: 'Toggle grid', category: 'View', run: (c) => c.state.toggleGrid() },
   // Rulers and guides (spec 2026-11-19-rulers-guides).

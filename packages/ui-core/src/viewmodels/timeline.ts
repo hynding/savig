@@ -196,6 +196,8 @@ export interface TimelineVM {
   audioTracks: TimelineAudioTrackVM[];
   autoKey: boolean;
   onionSkin: boolean;
+  /** Edit Multiple Frames range (1-based frames), or null when off (roadmap 16). */
+  multiFrame: { first: number; last: number } | null;
   snapEnabled: boolean;
   gridEnabled: boolean;
   gridSize: number;
@@ -457,6 +459,7 @@ export function timelineViewModel(s: EditorState): TimelineVM {
     audioTracks: audioTrackVMs,
     autoKey: s.autoKey,
     onionSkin: s.onionSkin,
+    multiFrame: s.multiFrame,
     snapEnabled: s.snapEnabled,
     gridEnabled: s.gridEnabled,
     gridSize: s.gridSize,
@@ -524,6 +527,9 @@ export function timelineIntents(store: TimelineStore) {
     removeShapeTween: () => s().removeShapeTween(),
     toggleAutoKey: () => s().toggleAutoKey(),
     toggleOnionSkin: () => s().toggleOnionSkin(),
+    setEditMultipleFrames: (on: boolean) => s().setEditMultipleFrames(on),
+    setMultiFrameRange: (first: number, last: number) => s().setMultiFrameRange(first, last),
+    selectFramesInRange: () => s().selectFramesInRange(),
     retimeSelectedKeyframe: (newTime: number) => s().retimeSelectedKeyframe(newTime),
     toggleSnap: () => s().toggleSnap(),
     toggleGrid: () => s().toggleGrid(),

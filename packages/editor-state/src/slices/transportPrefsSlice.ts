@@ -1,13 +1,24 @@
 // Transport (play/seek/step), view & tool preferences, and toasts. These actions are
 // self-contained: they read/write transient view state and never mutate the document
 // except seek's duration clamp. Extracted verbatim from store.ts (no behavior change).
-import { snapToFrame, newId, PENCIL_MODES } from '@savig/engine';
+import { snapToFrame, newId, PENCIL_MODES, frameDrawingsInSpan, isLockedInTree } from '@savig/engine';
+import type { SceneObject } from '@savig/engine';
 import { SYMBOL_EDIT_TOOLS, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_STEPS, type SliceCreator } from '../store-internals';
-import { selectEditDuration } from '../selectors';
+import { selectActiveObjects, selectEditDuration } from '../selectors';
+
+/** Hidden itself or under a hidden group. */
+function isHiddenInTree(o: SceneObject, byId: Map<string, SceneObject>): boolean {
+  const seen = new Set<string>();
+  for (let n: SceneObject | undefined = o; n && !seen.has(n.id); n = n.parentId ? byId.get(n.parentId) : undefined) {
+    seen.add(n.id);
+    if (n.hidden) return true;
+  }
+  return false;
+}
 
 type TransportPrefsKeys =
   | 'seek' | 'setPlaying' | 'toggleAutoKey' | 'toggleSnap' | 'setSnapEnabled'
-  | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'stepFrame' | 'setTheme'
+  | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
   | 'setZoom' | 'setPan' | 'setActiveTool' | 'setPolygonSides' | 'setStarPoints'
   | 'setStarInnerRatio' | 'setPrimitiveCornerRadius' | 'setBrushSize' | 'setBrushSmoothing'
   | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setEraserSize' | 'setLassoMode'
@@ -56,6 +67,40 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
     const z = get().timelineZoom;
     const next = direction > 0 ? TIMELINE_ZOOM_STEPS.find((v) => v > z + 1e-9) : [...TIMELINE_ZOOM_STEPS].reverse().find((v) => v < z - 1e-9);
     if (next !== undefined) set({ timelineZoom: next });
+  },
+  setEditMultipleFrames(on) {
+    if (!on) {
+      set({ multiFrame: null });
+      return;
+    }
+    const s = get();
+    const fps = s.history.present.meta.fps;
+    const frames = Math.max(1, Math.ceil(selectEditDuration(s) * fps - 1e-6));
+    set({ multiFrame: { first: 1, last: frames } });
+  },
+  setMultiFrameRange(first, last) {
+    if (!get().multiFrame || !Number.isFinite(first) || !Number.isFinite(last)) return;
+    const a = Math.max(1, Math.round(Math.min(first, last)));
+    const b = Math.max(1, Math.round(Math.max(first, last)));
+    set({ multiFrame: { first: a, last: b } });
+  },
+  selectFramesInRange() {
+    const s = get();
+    const fps = s.history.present.meta.fps;
+    const range = s.multiFrame ?? { first: 1, last: Math.max(1, Math.ceil(selectEditDuration(s) * fps - 1e-6)) };
+    const objects = selectActiveObjects(s);
+    const byId = new Map(objects.map((o) => [o.id, o] as const));
+    const inRange = frameDrawingsInSpan(objects, (range.first - 1) / fps, range.last / fps);
+    // The drawings themselves: direct children of a frame layer (what a Stage click selects).
+    const ids = objects
+      .filter((o) => inRange.has(o.id) && !!o.parentId && !!byId.get(o.parentId)?.frames)
+      .filter((o) => !isLockedInTree(o, byId) && !isHiddenInTree(o, byId))
+      .map((o) => o.id);
+    if (ids.length === 0) {
+      s.pushToast('info', 'No frame-by-frame drawings in those frames.');
+      return;
+    }
+    s.selectObjects(ids);
   },
   toggleOnionSkin() {
     set({ onionSkin: !get().onionSkin });

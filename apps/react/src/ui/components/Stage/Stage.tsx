@@ -606,9 +606,10 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   // Imperatively paint the current frame whenever doc/time changes (paused path). The button
   // state previewed while editing a button symbol repaints too.
   const buttonPreviewState = useEditor((s) => s.buttonPreviewState);
+  const multiFrame = useEditor((s) => s.multiFrame); // Edit Multiple Frames repaints on range change
   useEffect(() => {
     applyFrame(nodes, project, time);
-  }, [project, time, nodes, buttonPreviewState]);
+  }, [project, time, nodes, buttonPreviewState, multiFrame]);
 
   // Correspondence link-drag drop resolution. In a real browser the button-held pointerup
   // does not reliably dispatch on the B-node element (pointer target/capture semantics), so

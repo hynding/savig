@@ -265,6 +265,10 @@ export interface EditorState {
   playing: boolean;
   autoKey: boolean;
   onionSkin: boolean;
+  /** Edit Multiple Frames (roadmap 16): while set, every frame-by-frame drawing whose key is
+   *  exposed somewhere in frames first..last (1-based, inclusive) shows on the Stage at full
+   *  strength and can be selected and transformed together. Null = off. */
+  multiFrame: { first: number; last: number } | null;
   snapEnabled: boolean;
   /** Snap-to-grid toggle (independent of snapEnabled) + the lattice spacing in content px. */
   gridEnabled: boolean;
@@ -867,6 +871,13 @@ export interface EditorState {
   setPlaying(playing: boolean): void;
   toggleAutoKey(): void;
   toggleOnionSkin(): void;
+  /** Turn Edit Multiple Frames on (range: every frame of the timeline being edited) or off. */
+  setEditMultipleFrames(on: boolean): void;
+  /** Set the Edit Multiple Frames range (1-based frames, clamped and ordered). */
+  setMultiFrameRange(first: number, last: number): void;
+  /** Select every unlocked, visible frame-by-frame drawing in the Edit Multiple Frames range
+   *  (the whole timeline when the mode is off). */
+  selectFramesInRange(): void;
   toggleSnap(): void;
   setSnapEnabled(b: boolean): void;
   toggleGrid(): void;
@@ -1091,6 +1102,7 @@ export const SYMBOL_EDIT_TOOLS: ReadonlySet<ToolMode> = new Set([
 
 export const TRANSIENT_DEFAULTS = {
   binaries: {} as Record<string, Uint8Array>,
+  multiFrame: null as { first: number; last: number } | null,
   selectedObjectId: null as string | null,
   selectedObjectIds: [] as string[],
   editPath: [] as string[],
