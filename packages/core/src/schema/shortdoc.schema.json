@@ -7,6 +7,13 @@
     "ShortDoc": {
       "type": "object",
       "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortData"
+          },
+          "description": "Data tables (roadmap 16) that object `drivers` read."
+        },
         "meta": {
           "type": "object",
           "properties": {
@@ -86,6 +93,44 @@
         }
       },
       "additionalProperties": false
+    },
+    "ShortData": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "A data table (roadmap 16): `columns` + `rows`, or CSV / TSV / JSON `text`."
     },
     "DurationMode": {
       "type": "string",
@@ -479,6 +524,73 @@
             "$ref": "#/definitions/PropertyModifier"
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
         },
         "filters": {
           "type": "array",
@@ -1090,6 +1202,69 @@
       ],
       "description": "Property modifiers (spec 2026-11-16-property-modifiers). `cycle` repeats the keyed span after the last key; `pingpong` plays it back and forth."
     },
+    "ShortDriver": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "timeColumn": {
+          "type": "string"
+        },
+        "every": {
+          "type": "number"
+        },
+        "start": {
+          "type": "number"
+        },
+        "easing": {
+          "$ref": "#/definitions/EasingName"
+        },
+        "audio": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "number"
+            },
+            "fps": {
+              "type": "number"
+            },
+            "levels": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "required": [
+            "fps",
+            "levels"
+          ],
+          "additionalProperties": false
+        },
+        "scale": {
+          "type": "number"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "smoothing": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "replace",
+            "add"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "A property driver (roadmap 16). Give `data` + `column` (rows every `every` seconds from `start`, default one per frame, or at `timeColumn`'s seconds; `easing` between rows), or `audio` loudness per frame (0..1 at `fps` from `start`). value = offset + scale × source; `smoothing` averages over that many seconds; mode \"add\" adds to the property's own `animate` keys."
+    },
     "ShortFilter": {
       "type": "object",
       "additionalProperties": false,
@@ -1503,6 +1678,73 @@
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
         },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
+        },
         "filters": {
           "type": "array",
           "items": {
@@ -1836,6 +2078,73 @@
             "$ref": "#/definitions/PropertyModifier"
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
         },
         "filters": {
           "type": "array",
@@ -2211,6 +2520,73 @@
             "$ref": "#/definitions/PropertyModifier"
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
         },
         "filters": {
           "type": "array",
@@ -2631,6 +3007,73 @@
             "$ref": "#/definitions/PropertyModifier"
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
         },
         "filters": {
           "type": "array",
@@ -3244,6 +3687,73 @@
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
         },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
+        },
         "filters": {
           "type": "array",
           "items": {
@@ -3569,6 +4079,73 @@
             "$ref": "#/definitions/PropertyModifier"
           },
           "description": "Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`. Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`)."
+        },
+        "drivers": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "y": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "scaleY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "opacity": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "skewY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "rotationY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "width": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "height": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "cornerRadius": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusX": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "radiusY": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "sides": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "starPoints": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "innerRatio": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "primitiveRotation": {
+              "$ref": "#/definitions/ShortDriver"
+            },
+            "textPathOffset": {
+              "$ref": "#/definitions/ShortDriver"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers): per numeric property, a column of a doc `data` table or audio loudness, baked into that property's keys. E.g. `{ height: { data: \"sales\", column: \"units\", every: 1, scale: 2, easing: \"easeInOut\" } }`."
         },
         "filters": {
           "type": "array",

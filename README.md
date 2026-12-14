@@ -26,6 +26,9 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Import Lottie animations (bodymovin `.json` or `.lottie`) as editable layers, shapes and keys:
   open one as a document, or add it to the open document as a symbol (Library › Import Lottie,
   or drop it on the Stage).
+- Data and audio drivers: import a CSV / TSV / JSON table and drive any numeric property from a
+  column (bar charts, explainers), or from an audio clip's loudness. The values bake into keys, so
+  every export plays them, and re-importing the table updates them.
 - Rulers, draggable guides, snapping, align and distribute, guide (editor-only) objects.
 - Notes and tags on objects, scenes and the document, and named timeline markers (never exported).
 
@@ -105,7 +108,7 @@ with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, s
 behaviors, lip sync, `render_frame`, `render_gif`, `render_contact_sheet`, `export_svg`,
 `export_lottie`, and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
-`.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), edits what is already there (`find_objects`,
+`.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), builds groups and
 reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL), ,
 keeps a named undo history (`undo`, `redo`, `history`), and adds DSL snippets to an open

@@ -5,12 +5,13 @@
  *  it back to see/edit the declarative form. */
 import { bakeProjectSprings, createProject } from '@savig/engine';
 import type { Project } from '@savig/engine';
-import { addEllipse, addPath, addRect, addText, setBaseTransform, setKeyframe } from './build';
+import { addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe } from './build';
 import { addFrameLayer, flipbook, putInFrameKey, shapeTween } from './frames';
 import { createMask, reveal } from './masks';
 import { addBone, attachToBone, bindSkin, poseIK, setBoneRotation } from './bones';
 import { addFilter, animateFilter } from './filters';
 import { addImage } from './images';
+import { addDataTable, bindDataDriver } from './drivers';
 import { fadeIn, moveTo, pulse, scaleTo, spin, stagger } from './macros';
 
 export interface Template {
@@ -341,6 +342,37 @@ export const templates: Template[] = [
       p = moveTo(p, 'photo', { x: start.x - 30, y: start.y - 8 }, { start: 0, duration: 4, easing: 'easeInOut' });
       ({ project: p } = addText(p, { id: 'title', content: 'Golden hour', x: 320, y: 140, fontSize: 56, fill: '#fff6e0', textAnchor: 'middle' }));
       p = fadeIn(p, 'title', { start: 0.6, duration: 1.2 });
+      return p;
+    },
+  },
+  {
+    id: 'data-bar-chart',
+    title: 'Data bar chart',
+    description:
+      'Three bars grow and shrink through four years of sales from a data table (roadmap 16 drivers): each bar\'s scaleY is driven by a column, one row per second, eased. Re-import the table (or set_data_table) and the bars follow.',
+    build() {
+      let p = createProject({ name: 'Data bar chart', width: 640, height: 360, fps: 30 });
+      ({ project: p } = addDataTable(p, {
+        id: 'sales',
+        name: 'Sales',
+        columns: ['year', 'north', 'south', 'east'],
+        rows: [[2021, 40, 70, 25], [2022, 65, 55, 45], [2023, 80, 60, 70], [2024, 95, 50, 90]],
+      }));
+      const none = { stroke: 'none', strokeWidth: 0 };
+      const bars = [
+        { id: 'north', color: '#2e86de', x: 140 },
+        { id: 'south', color: '#ee5253', x: 290 },
+        { id: 'east', color: '#10ac84', x: 440 },
+      ];
+      ({ project: p } = addRect(p, { id: 'axis', x: 100, y: 300, width: 460, height: 3, style: { fill: '#444444', ...none } }));
+      for (const b of bars) {
+        // A 200 px bar pivoting on its bottom edge: scaleY 1 = 100 units of sales.
+        ({ project: p } = addRect(p, { id: b.id, x: b.x, y: 100, width: 80, height: 200, style: { fill: b.color, ...none } }));
+        p = setAnchor(p, b.id, { x: 0.5, y: 1 }); // bottom centre (anchors are fractions of the box)
+        p = bindDataDriver(p, b.id, 'scaleY', { table: 'sales', column: b.id, every: 1, easing: 'easeInOut', scale: 0.01 });
+        ({ project: p } = addText(p, { id: `${b.id}-label`, content: b.id, x: b.x + 40, y: 312, fontSize: 20, fill: '#333333', textAnchor: 'middle' }));
+      }
+      ({ project: p } = addText(p, { id: 'title', content: 'Sales 2021–2024', x: 320, y: 30, fontSize: 28, fill: '#222222', textAnchor: 'middle' }));
       return p;
     },
   },

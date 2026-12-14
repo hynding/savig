@@ -2,7 +2,7 @@
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
 import { MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
-import type { Behavior, BehaviorAction, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
+import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
 export interface ValidationIssue {
   severity: 'error' | 'warn';
@@ -526,6 +526,21 @@ function validateInteractions(project: Project, issues: ValidationIssue[]): void
   }
 }
 
+function validateDrivers(project: Project, issues: ValidationIssue[]): void {
+  const lists: SceneObject[][] = [project.objects, ...(project.scenes ?? []).map((s) => s.objects), ...project.assets.flatMap((a) => (a.kind === 'symbol' ? [a.objects] : []))];
+  for (const objs of lists) {
+    for (const o of objs) {
+      for (const [prop, d] of Object.entries(o.drivers ?? {})) {
+        if (!d || d.source.kind !== 'data') continue;
+        const src = d.source;
+        const t = project.assets.find((a): a is DataAsset => a.id === src.assetId && a.kind === 'data');
+        const missing = !t ? `missing data table "${src.assetId}"` : !t.columns.includes(src.column) ? `missing column "${src.column}" of "${t.name}"` : src.timeColumn !== undefined && !t.columns.includes(src.timeColumn) ? `missing time column "${src.timeColumn}" of "${t.name}"` : null;
+        if (missing) issues.push({ severity: 'warn', code: 'driver-missing-source', message: `${prop} of "${o.id}" is driven by a ${missing}; it keeps its last values`, objectId: o.id });
+      }
+    }
+  }
+}
+
 export function validateProject(project: Project): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const assetIds = new Set(project.assets.map((a) => a.id));
@@ -588,6 +603,9 @@ export function validateProject(project: Project): ValidationIssue[] {
   // Audio is project-level (the master timeline), not scene-scoped — validate it once regardless
   // of scenes.
   validateAudio(project, issues);
+
+  // Drivers (roadmap 16): a driver whose table or column is gone keeps its last bake.
+  validateDrivers(project, issues);
 
   // Interactions (M9) are project-wide too (object behaviors can target ANY scene) — validate
   // once regardless of scenes.

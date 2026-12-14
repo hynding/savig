@@ -1,6 +1,6 @@
 /** A compact, token-cheap textual summary of a Project, for an agent to reason over instead of
  *  parsing raw JSON. Pure; root + symbol assets covered. */
-import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of } from '@savig/engine';
+import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of, describeDriverSource } from '@savig/engine';
 import type { Asset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
@@ -56,6 +56,12 @@ function describeObject(project: Project, o: SceneObject): string {
   if (o.notes) parts.push(`notes: ${quoteNotes(o.notes)}`);
   // Property modifiers: "x~wiggle(10@2Hz) rotation~pingpong".
   parts.push(...modifierParts(o.modifiers));
+  // Drivers: "y<=Sales:units(x2+10)" per driven property (its keys hold the baked values).
+  for (const [prop, d] of Object.entries(o.drivers ?? {})) {
+    if (!d) continue;
+    const shape = [d.scale !== undefined && d.scale !== 1 ? `x${d.scale}` : '', d.offset ? `${d.offset > 0 ? '+' : ''}${d.offset}` : '', d.smoothing ? ` smooth ${d.smoothing}s` : '', d.mode === 'add' ? ' add' : ''].join('');
+    parts.push(`${prop}<=${describeDriverSource(d.source, project.assets).replace(': ', ':')}${shape ? `(${shape.trim()})` : ''}`);
+  }
   const img = !o.isGroup ? project.assets.find((x) => x.id === o.assetId) : undefined;
   if (img?.kind === 'image') parts.push(`image ${img.width}×${img.height}px ${img.mimeType.slice(6)}`);
   if (o.skin) parts.push(`skin → ${o.skin.bones.join(', ')}`);
@@ -201,6 +207,8 @@ export function describeProject(project: Project): string {
   if (project.guides?.length) lines.push(`Guides: ${project.guides.map((g) => `${g.axis}=${g.pos}`).join(', ')}`);
   lines.push(...describeLibraryFolders(project));
   lines.push(...describeSwatches(project));
+  const tables = project.assets.filter((a) => a.kind === 'data');
+  if (tables.length) lines.push(`Data tables: ${tables.map((t) => `${t.id} "${t.name}" ${t.rows.length} rows [${t.columns.join(', ')}]`).join('; ')}`);
   const camMods = modifierParts(project.camera?.modifiers);
   if (camMods.length) lines.push(`Camera modifiers: ${camMods.join(' ')}`);
   if (project.scenes) {
