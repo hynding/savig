@@ -35,6 +35,8 @@ import type {
   SceneObject,
   SymbolTiming,
   SymbolAsset,
+  DataAsset,
+  PropertyDriver,
   Transition,
   Keyframe,
   ColorKeyframe,
@@ -558,6 +560,14 @@ export interface EditorState {
   placeSymbolInstance(symId: string): void;
   /** Place a symbol instance with its content-centre at scene point (x, y) — drag-to-place. (47d) */
   placeSymbolInstanceAt(symId: string, x: number, y: number): void;
+  /** Data tables (roadmap 16): add one to the Library. */
+  addDataTable(table: DataAsset): void;
+  /** Replace a table's columns and rows (Re-import); every property it drives re-bakes. */
+  reimportDataTable(assetId: string, data: { columns: string[]; rows: DataAsset['rows']; fileName?: string }): void;
+  /** Drive a numeric property of an object in the active scene; bakes at once. One undo step. */
+  bindDriver(objectId: string, prop: AnimatableProperty, driver: PropertyDriver): void;
+  /** Stop driving it: the baked keys stay, or with `restore` its own keys come back. */
+  unbindDriver(objectId: string, prop: AnimatableProperty, opts?: { restore?: boolean }): void;
   /** Add an imported symbol (a Lottie animation, roadmap 16) and the assets it uses to the
    *  library, and place one instance with its stage centred on (x, y) — the artboard centre by
    *  default — in one undo step. */

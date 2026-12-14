@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { importAudio, importImage, importSvg } from '@savig/services';
+import { importAudio, importDataTable, importImage, importSvg } from '@savig/services';
 import { store } from '@savig/editor-state';
 import { naturalCompare, type ImageAsset } from '@savig/engine';
 import { assetPanelViewModel, assetPanelIntents, type AssetPanelFolderVM, type AssetPanelLibraryRowVM, type AssetPanelSymbolRowVM } from '@savig/ui-core';
@@ -8,6 +8,7 @@ import { readFileBytes, readFileText } from './readFile';
 import { decodeAudioDuration } from '../../audio/decode';
 import { SymbolThumbnail } from './SymbolThumbnail';
 import { importLottieFile } from './importLottieFile';
+import { DataTableDialog } from '../DataTableDialog/DataTableDialog';
 import styles from './AssetPanel.module.css';
 
 /** Drag payload for filing library items and folders (roadmap 11): the dragged id. */
@@ -26,6 +27,18 @@ export function AssetPanel() {
   const imageId = useId();
   const sequenceId = useId();
   const lottieId = useId();
+  const dataId = useId();
+  const [viewing, setViewing] = useState<string | null>(null);
+
+  // Data tables (roadmap 16): CSV / TSV / JSON for drivers; they are read, never drawn.
+  const onData = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      intents.addDataTable(importDataTable(await readFileText(file), file.name));
+    } catch (err) {
+      intents.pushToast('error', (err as Error).message);
+    }
+  };
 
   const onSvg = async (file: File | undefined) => {
     if (!file) return;
@@ -106,7 +119,7 @@ export function AssetPanel() {
   });
 
   const renderAssetRow = (a: AssetPanelLibraryRowVM) => (
-    // Every libraryAssets row is svg/audio/image, so rename/delete always apply.
+    // Every libraryAssets row is svg/audio/image/data, so rename/delete always apply.
     <div className={styles.symbolRow} key={a.id}>
       {editingId === a.id ? (
         <input
@@ -121,10 +134,11 @@ export function AssetPanel() {
         <button
           className={styles.item}
           data-testid={`asset-${a.id}`}
-          onClick={() => (a.kind === 'audio' ? intents.addAudioClip(a.id) : intents.addObject(a.id))}
+          title={a.kind === 'data' ? 'Show the table' : undefined}
+          onClick={() => (a.kind === 'audio' ? intents.addAudioClip(a.id) : a.kind === 'data' ? setViewing(a.id) : intents.addObject(a.id))}
           {...dragSource(a.id)}
         >
-          {a.kind === 'audio' ? '♪ ' : a.kind === 'image' ? '🖼 ' : ''}{a.name}
+          {a.kind === 'audio' ? '♪ ' : a.kind === 'image' ? '🖼 ' : a.kind === 'data' ? '▦ ' : ''}{a.name}
         </button>
       )}
       <button className={styles.rowBtn} aria-label={`Rename ${a.name}`} onClick={() => setEditingId(a.id)}>✎</button>
@@ -267,6 +281,15 @@ export function AssetPanel() {
           aria-label="Import Lottie"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLottieFile(f); e.target.value = ''; }}
         />
+        <label className={styles.fileBtn} htmlFor={dataId} title="A data table (CSV, TSV or JSON) whose columns can drive properties">Import Data</label>
+        <input
+          id={dataId}
+          className={styles.hidden}
+          type="file"
+          accept=".csv,.tsv,.json,.txt,text/csv"
+          aria-label="Import Data"
+          onChange={(e) => { void onData(e.target.files?.[0]); e.target.value = ''; }}
+        />
         <label className={styles.fileBtn} htmlFor={audioId}>Import Audio</label>
         <input
           id={audioId}
@@ -294,6 +317,7 @@ export function AssetPanel() {
           {vm.symbols.map(renderSymbolRow)}
         </div>
       )}
+      {viewing && <DataTableDialog assetId={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
 }

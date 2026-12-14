@@ -11,6 +11,7 @@ export * from './viewmodels/documentTitle';
 export * from './viewmodels/about';
 export * from './viewmodels/nativeMenu';
 export * from './viewmodels/inspector';
+export * from './viewmodels/drivers';
 export * from './viewmodels/timeline';
 export * from './viewmodels/graphEditor';
 export * from './viewmodels/layersPanel';

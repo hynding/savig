@@ -12,6 +12,7 @@ import {
   bakeGroupIntoChild,
   unbakeGroupFromChild,
   collectReferencedAssetIds,
+  driverDataAssetIds,
   booleanOp as booleanOpEngine,
   ringArea,
   pathBounds,
@@ -529,6 +530,7 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
     if (!asset || asset.kind === 'symbol') return; // symbols use deleteSymbol
     const inUse =
       collectReferencedAssetIds(project).has(assetId) ||
+      driverDataAssetIds(project).has(assetId) ||
       project.audioClips.some((c) => c.assetId === assetId);
     if (inUse) {
       get().pushToast('error', `Can't delete "${asset.name}" — it's in use.`);

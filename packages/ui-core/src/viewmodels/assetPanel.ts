@@ -20,14 +20,14 @@
 //    drag-to-place). These are an L2 controller concern — extracting them now would risk
 //    entangling pointer/file state with this VM.
 import { countSymbolInstances, naturalCompare, symbolContains } from '@savig/engine';
-import type { Asset, ImageAsset, ProjectMeta, SymbolAsset } from '@savig/engine';
+import type { Asset, DataAsset, ImageAsset, ProjectMeta, SymbolAsset } from '@savig/engine';
 import { selectActiveAssetId } from '@savig/editor-state';
 import type { EditorState, Toast } from '@savig/editor-state';
 
 export interface AssetPanelLibraryRowVM {
   id: string;
   name: string;
-  kind: 'svg' | 'audio' | 'image';
+  kind: 'svg' | 'audio' | 'image' | 'data';
 }
 
 export interface AssetPanelSymbolRowVM {
@@ -80,7 +80,7 @@ export function assetPanelViewModel(s: EditorState): AssetPanelVM {
   const placeOf = (folderId: string | undefined) => (folderId !== undefined && folderIds.has(folderId) ? folderId : '');
 
   const assetRows = assets
-    .filter((a): a is Asset & { kind: 'svg' | 'audio' | 'image' } => a.kind === 'svg' || a.kind === 'audio' || a.kind === 'image')
+    .filter((a): a is Asset & { kind: 'svg' | 'audio' | 'image' | 'data' } => a.kind === 'svg' || a.kind === 'audio' || a.kind === 'image' || a.kind === 'data')
     .map((a) => ({ row: { id: a.id, name: a.name, kind: a.kind } as AssetPanelLibraryRowVM, place: placeOf(a.folderId) }));
 
   const symbolRows = assets
@@ -133,6 +133,8 @@ export function assetPanelIntents(store: AssetPanelStore) {
     renameAsset: (assetId: string, name: string) => s().renameAsset(assetId, name),
     deleteSymbol: (symId: string) => s().deleteSymbol(symId),
     deleteAsset: (assetId: string) => s().deleteAsset(assetId),
+    addDataTable: (table: DataAsset) => s().addDataTable(table),
+    reimportDataTable: (assetId: string, data: { columns: string[]; rows: DataAsset['rows']; fileName?: string }) => s().reimportDataTable(assetId, data),
     importSymbol: (symbol: SymbolAsset, assets: Asset[], opts?: { x?: number; y?: number }) => s().importSymbol(symbol, assets, opts),
     importImageSequence: (images: ImageAsset[], opts?: { hold?: number; name?: string }) => s().importImageSequence(images, opts),
     createLibraryFolder: (name?: string, parentId?: string | null) => s().createLibraryFolder(name, parentId),

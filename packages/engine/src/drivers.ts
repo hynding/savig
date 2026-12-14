@@ -7,7 +7,7 @@
 import { EXTRA_MODIFIABLE_PROPERTIES, MODIFIABLE_PROPERTIES } from './modifiers';
 import { interpolate } from './interpolate';
 import type {
-  AnimatableProperty, Asset, DataAsset, DataDriverSource, EasingName, Keyframe, Project, PropertyDriver, SceneObject,
+  AnimatableProperty, Asset, AudioDriverSource, DataAsset, DataDriverSource, DriverSource, EasingName, Keyframe, Project, PropertyDriver, SceneObject,
 } from './types';
 
 /** Properties a driver may drive: every numeric `tracks` property. */
@@ -276,4 +276,28 @@ export function driverDataAssetIds(project: Project): Set<string> {
   for (const s of project.scenes ?? []) scan(s.objects);
   for (const a of project.assets) if (a.kind === 'symbol') scan(a.objects);
   return ids;
+}
+
+/** An audio driver source from per-frame loudness (`frameLoudness`), scaled so the loudest frame
+ *  is 1: a driver's `scale` is then the value at the loudest moment. */
+export function audioDriverSource(levels: readonly number[], fps: number, start: number, assetId?: string): AudioDriverSource {
+  let peak = 0;
+  for (const v of levels) if (Number.isFinite(v) && v > peak) peak = v;
+  return {
+    kind: 'audio',
+    ...(assetId ? { assetId } : {}),
+    start: Math.max(0, start),
+    fps,
+    levels: levels.map((v) => (peak > 0 && Number.isFinite(v) ? Math.min(1, Math.max(0, v / peak)) : 0)),
+  };
+}
+
+/** A short description of what drives a property ("Sales: units", "audio loudness"). */
+export function describeDriverSource(source: DriverSource, assets: readonly Asset[]): string {
+  if (source.kind === 'audio') {
+    const a = source.assetId ? assets.find((x) => x.id === source.assetId) : undefined;
+    return `${a ? `${a.name} ` : 'audio '}loudness`;
+  }
+  const t = assets.find((x) => x.id === source.assetId);
+  return `${t ? t.name : 'missing table'}: ${source.column}`;
 }
