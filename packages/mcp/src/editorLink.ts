@@ -18,6 +18,7 @@ import {
   type AgentBridgeHistory,
 } from '@savig/services';
 import { edited, historyLabel, runTool, type Session, type ToolResult } from './tools';
+import { checkRead } from './sandbox';
 
 export interface EditorLink {
   url: string;
@@ -79,7 +80,14 @@ async function pull(session: Session, link: EditorLink): Promise<AgentBridgeDocu
 }
 
 export async function connectEditor(session: Session, args: Record<string, unknown>): Promise<ToolResult> {
-  const file = typeof args.bridgeFile === 'string' && args.bridgeFile ? path.resolve(args.bridgeFile) : defaultBridgeFile();
+  const explicit = typeof args.bridgeFile === 'string' && args.bridgeFile ? args.bridgeFile : undefined;
+  let file: string;
+  try {
+    // The default bridge file is the server's own choice; one the agent names must be readable.
+    file = explicit ? checkRead(session.sandbox, explicit, 'connect_editor') : defaultBridgeFile();
+  } catch (e) {
+    return fail((e as Error).message);
+  }
   let raw: string;
   try {
     raw = readFileSync(file, 'utf8');
