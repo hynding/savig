@@ -154,7 +154,7 @@ describe('migration v8 -> v9 (mask layers)', () => {
   });
 });
 
-describe('semver file format (13.0.0)', () => {
+describe('semver file format (13.x)', () => {
   const at = (version: number, extra: Record<string, unknown> = {}) => {
     const p = createProject();
     return { ...p, meta: { ...p.meta, version, ...extra } };
@@ -168,20 +168,20 @@ describe('semver file format (13.0.0)', () => {
 
   it('a pre-semver file reads as N.0.0 and reports every step it ran', () => {
     const { project, report } = migrateProjectWithReport(at(10));
-    expect(report).toEqual({ fileFormat: '10.0.0', format: FORMAT_VERSION, status: 'upgraded', steps: ['11.0.0', '12.0.0', '13.0.0'] });
+    expect(report).toEqual({ fileFormat: '10.0.0', format: FORMAT_VERSION, status: 'upgraded', steps: ['11.0.0', '12.0.0', '13.0.0', '13.1.0'] });
     expect(project.meta.version).toBe(13);
     expect('format' in project.meta).toBe(false);
   });
 
   it('a current file reports current, keeps savedWith in the report and strips the stamps from the project', () => {
-    const { project, report } = migrateProjectWithReport(at(13, { format: '13.0.0', savedWith: '1.0.0' }));
-    expect(report).toEqual({ fileFormat: '13.0.0', savedWith: '1.0.0', format: FORMAT_VERSION, status: 'current', steps: [] });
+    const { project, report } = migrateProjectWithReport(at(13, { format: FORMAT_VERSION, savedWith: '1.0.0' }));
+    expect(report).toEqual({ fileFormat: FORMAT_VERSION, savedWith: '1.0.0', format: FORMAT_VERSION, status: 'current', steps: [] });
     expect('format' in project.meta || 'savedWith' in project.meta).toBe(false);
   });
 
   it('a newer minor of the same major opens and says so; a newer patch is just current', () => {
     expect(migrateProjectWithReport(at(13, { format: '13.4.0', savedWith: '1.6.0' })).report.status).toBe('newer-minor');
-    expect(migrateProjectWithReport(at(13, { format: '13.0.9' })).report.status).toBe('current');
+    expect(migrateProjectWithReport(at(13, { format: '13.1.9' })).report.status).toBe('current');
   });
 
   it('a newer major is refused with the saving version in the message and on the error', () => {
@@ -202,7 +202,7 @@ describe('semver file format (13.0.0)', () => {
 
   it('meta.version is authoritative: a format whose major disagrees, or that is not semver, is ignored', () => {
     expect(migrateProjectWithReport(at(12, { format: '13.5.0' })).report.fileFormat).toBe('12.0.0');
-    expect(migrateProjectWithReport(at(13, { format: 'thirteen', savedWith: 7 })).report).toMatchObject({ fileFormat: '13.0.0', status: 'current' });
+    expect(migrateProjectWithReport(at(13, { format: 'thirteen', savedWith: 7 })).report).toMatchObject({ fileFormat: '13.0.0', status: 'upgraded' });
     expect(migrateProjectWithReport(at(13, { savedWith: 7 })).report.savedWith).toBeUndefined();
     expect(() => migrateProject(at(99, { format: '13.0.0' }))).toThrow(UnsupportedVersionError);
   });
@@ -217,8 +217,8 @@ describe('semver file format (13.0.0)', () => {
   });
 
   it('describeVersionReport has a line for upgrades and newer minors only', () => {
-    expect(describeVersionReport(migrateProjectWithReport(at(12)).report)).toContain('Upgraded from file format 12.0.0 to 13.0.0');
+    expect(describeVersionReport(migrateProjectWithReport(at(12)).report)).toContain(`Upgraded from file format 12.0.0 to ${FORMAT_VERSION}`);
     expect(describeVersionReport(migrateProjectWithReport(at(13, { format: '13.2.0', savedWith: '1.4.0' })).report)).toContain('saved by Savig 1.4.0');
-    expect(describeVersionReport(migrateProjectWithReport(at(13)).report)).toBeNull();
+    expect(describeVersionReport(migrateProjectWithReport(at(13, { format: FORMAT_VERSION })).report)).toBeNull();
   });
 });

@@ -323,6 +323,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     const s = get();
     const project = s.history.present;
     const asset = project.assets.find((a) => a.id === assetId);
+    if (asset?.kind === 'data') return; // a data table is read by drivers, never drawn
     const anchorX = isBoxAsset(asset) ? asset.width / 2 : 0;
     const anchorY = isBoxAsset(asset) ? asset.height / 2 : 0;
     const active = selectActiveObjects(s);

@@ -18,6 +18,7 @@ import { sanitizeGuides } from './sanitizeGuides';
 import { sanitizeNotes } from './sanitizeNotes';
 import { sanitizeLibraryFolders } from './sanitizeLibraryFolders';
 import { sanitizeSwatches } from './sanitizeSwatches';
+import { sanitizeDrivers } from './sanitizeDrivers';
 import { FORMAT_MAJOR, FORMAT_VERSION, SAVIG_VERSION, compareSemver, formatSemver, parseSemver, sanitizeScale9, type SemVer } from '@savig/engine';
 
 /** The file format major: what `meta.version` holds after a load (see FORMAT_VERSION). */
@@ -54,6 +55,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   // from before semver refuse these files: features added after format 12 (bones, swatches,
   // notes and more) never raised the old integer, and those builds dropped them on save.
   { to: '13.0.0', note: 'semver file format (meta.format, meta.savedWith)', up: stampOnly },
+  // 13.1.0: data tables (DataAsset) and property drivers. Drivers bake into ordinary keys, so an
+  // older 13.x build still draws the file; it only loses the recipe.
+  { to: '13.1.0', note: 'data tables and property drivers (drivers bake to keys)', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */
@@ -129,7 +133,7 @@ export function migrateProjectWithReport(doc: unknown): { project: Project; repo
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return { project: sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))), report };
+  return { project: sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))))), report };
 }
 
 export function migrateProject(doc: unknown): Project {

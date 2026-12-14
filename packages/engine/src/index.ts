@@ -75,3 +75,4 @@ export * from './geom/warp';
 export * from './geom/trace';
 export { parsePathD, type PathCommand } from './geom/svg/parsePathD';
 export * from './notes';
+export * from './drivers';

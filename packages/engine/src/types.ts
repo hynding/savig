@@ -236,6 +236,69 @@ export interface PropertyModifier {
   loop?: LoopMode;
 }
 
+/** Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers). A driver computes a numeric
+ *  property from a data-table column or an audio clip's loudness and BAKES the result into the
+ *  property's own keyframe track, so every renderer, export and older build of the same format
+ *  major plays it with no further work. Re-baked whenever the driver, its data table or the fps
+ *  changes (and when an edit touches the driven track, which therefore can't be hand-keyed). */
+export interface PropertyDriver {
+  source: DriverSource;
+  /** value = offset + scale × source. Defaults 1 and 0. */
+  scale?: number;
+  offset?: number;
+  /** Moving-average window in seconds over the source (0 / absent = none). */
+  smoothing?: number;
+  /** 'replace' (default): the property IS the driven value. 'add': the driven value is added to
+   *  the property's own animation, kept in `under`. */
+  mode?: 'replace' | 'add';
+  /** 'add' only: the property's own keys from before it was driven (empty = its static value).
+   *  Unbinding restores them. */
+  under?: Keyframe[];
+}
+
+export type DriverSource = DataDriverSource | AudioDriverSource;
+
+/** A column of a data table. Without `timeColumn`, row i lands at `start + i × every` seconds;
+ *  with it, at that column's value (seconds). Rows between interpolate with `easing`; rows whose
+ *  cell is not a number are skipped. */
+export interface DataDriverSource {
+  kind: 'data';
+  assetId: string;
+  column: string;
+  timeColumn?: string;
+  /** Seconds per row (default one frame). */
+  every?: number;
+  /** Time of the first row in seconds (default 0). */
+  start?: number;
+  /** Easing between rows (default linear). */
+  easing?: EasingName;
+}
+
+/** An audio clip's loudness (0..1), measured when the driver was bound: `levels[i]` at
+ *  `start + i / fps` seconds. Carried on the driver so it re-bakes without decoding audio. */
+export interface AudioDriverSource {
+  kind: 'audio';
+  /** The audio asset it was measured from (information only: a re-measure reads it again). */
+  assetId?: string;
+  start: number;
+  fps: number;
+  levels: number[];
+}
+
+/** A data table (CSV, TSV or JSON) in the Library (roadmap 16): named columns of cells. Numbers
+ *  are stored as numbers; empty cells as null. Drivers read columns from it. */
+export interface DataAsset {
+  id: string;
+  kind: 'data';
+  name: string;
+  /** Library folder holding this item (roadmap 11). Absent = library root. */
+  folderId?: string;
+  columns: string[];
+  rows: (number | string | null)[][];
+  /** The file it was imported from (for Re-import). */
+  fileName?: string;
+}
+
 /** Numeric channels outside `tracks` that take modifiers (spec 2026-11-16-modifiers-everywhere):
  *  the trim window and motion-path progress. Wiggle and loop both apply. */
 export type ModifierChannel = 'trimStart' | 'trimEnd' | 'trimOffset' | 'motionProgress';
@@ -396,6 +459,9 @@ export interface SceneObject {
    *  samplers (`sampleObject`, `sampleFilters`) so every renderer and export plays them. Absent =
    *  none (parity). */
   modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>;
+  /** Data and audio drivers (roadmap 16, spec 2026-12-14-data-drivers), per numeric property; each
+   *  is baked into `tracks[prop]`. Absent = none (parity). */
+  drivers?: Partial<Record<AnimatableProperty, PropertyDriver>>;
   /** Per-character text animation (spec 2026-11-16-text-animator), only on a TEXT object.
    *  Absent = the text draws as one run (parity). */
   textAnimator?: TextAnimator;
@@ -717,7 +783,7 @@ export type Scale9Resolved = Required<Scale9Grid>;
 /** The four states of a button symbol. `hit` content is never drawn; it only catches the pointer. */
 export type ButtonState = 'up' | 'over' | 'down' | 'hit';
 
-export type Asset = SvgAsset | AudioAsset | VectorAsset | SymbolAsset | TextAsset | ImageAsset;
+export type Asset = SvgAsset | AudioAsset | VectorAsset | SymbolAsset | TextAsset | ImageAsset | DataAsset;
 
 /** An asset drawn as a fixed `width` x `height` box at its local origin (imported SVG or bitmap). */
 export type BoxAsset = SvgAsset | ImageAsset;
