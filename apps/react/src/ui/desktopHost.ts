@@ -11,6 +11,7 @@ const FILTERS: Record<string, DesktopFileFilter> = {
   svg: { name: 'SVG image', extensions: ['svg'] },
   zip: { name: 'Web bundle (zip)', extensions: ['zip'] },
   json: { name: 'JSON', extensions: ['json'] },
+  lottie: { name: 'dotLottie animation', extensions: ['lottie'] },
   gif: { name: 'GIF animation', extensions: ['gif'] },
   png: { name: 'PNG image', extensions: ['png'] },
   mp4: { name: 'MP4 video', extensions: ['mp4'] },

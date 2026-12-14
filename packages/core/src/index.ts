@@ -65,6 +65,7 @@ export { bakeProjectSprings } from '@savig/engine';
 export { templates, getTemplate, type Template } from './templates';
 // Lottie JSON (spec 2026-11-15-lottie-export): pure, so it lives here rather than in core/node.
 export { exportLottie, type LottieAnimation, type LottieExportResult } from '@savig/services';
+export { openLottie, importLottieInto, type ImportLottieOpts } from './lottie';
 
 export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransition, withScene, isolateScene } from './scenes';
 

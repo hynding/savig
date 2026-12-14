@@ -29,6 +29,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     exportAnimatedSvg: () => void fileOps.exportAnimatedSvg(),
     exportCssSvg: () => void fileOps.exportCssSvg(),
     exportLottie: () => void fileOps.exportLottie(),
+    importLottie: () => void fileOps.importLottie(),
     openPalette: overlay.openPalette,
     openShortcuts: overlay.openShortcuts,
     openAbout: overlay.openAbout,

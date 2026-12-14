@@ -246,6 +246,7 @@ export const COMMANDS: Command[] = [
   { id: 'file.exportSvg', title: 'Export SVG snapshot', category: 'File', keywords: ['export', 'svg', 'vector', 'still'], run: (c) => c.host.exportSvg() },
   { id: 'file.exportAnimatedSvg', title: 'Export animated SVG', category: 'File', keywords: ['export', 'svg', 'animated', 'smil', 'animation'], run: (c) => c.host.exportAnimatedSvg() },
   { id: 'file.exportCssSvg', title: 'Export CSS-animated SVG', category: 'File', keywords: ['export', 'svg', 'css', 'keyframes', 'animated', 'animation', 'no smil'], run: (c) => c.host.exportCssSvg() },
+  { id: 'file.importLottie', title: 'Import Lottie…', category: 'File', keywords: ['import', 'lottie', 'bodymovin', 'dotlottie', 'json', 'animation', 'after effects'], run: (c) => c.host.importLottie?.() },
   { id: 'file.exportLottie', title: 'Export Lottie JSON', category: 'File', keywords: ['export', 'lottie', 'bodymovin', 'json', 'ios', 'android', 'animation'], run: (c) => c.host.exportLottie() },
   { id: 'file.exportVideo', title: 'Export Video…', category: 'File', keywords: ['export', 'video', 'mp4', 'webm', 'movie', 'ffmpeg'], run: (c) => c.host.openExportVideo() },
   { id: 'file.exportGif', title: 'Export GIF…', category: 'File', keywords: ['export', 'gif', 'animated', 'loop', 'image'], run: (c) => c.host.openExportVideo({ format: 'gif' }) },

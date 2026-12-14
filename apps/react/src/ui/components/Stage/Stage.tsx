@@ -36,6 +36,7 @@ import { applyFrame } from '../../playback/applyFrame';
 import { computeFrame, applyFrameToNodes } from '@savig/runtime/frame';
 import { buildDefs } from './buildDefs';
 import { dropImageFiles } from './dropImages';
+import { importLottieFile } from '../AssetPanel/importLottieFile';
 import { openDroppedProject } from '../../fileOps';
 import { handleLocalPositions, HANDLE_IDS, type HandleId } from '@savig/interaction';
 import {
@@ -1527,6 +1528,18 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
           if (project) {
             e.preventDefault();
             void openDroppedProject(project);
+            return;
+          }
+          // A dropped Lottie (.json / .lottie) joins the library as a symbol placed at the drop.
+          const lotties = files.filter((f) => /\.(json|lottie)$/i.test(f.name));
+          if (lotties.length > 0) {
+            e.preventDefault();
+            const p = clientToLocal(e.clientX, e.clientY);
+            void (async () => {
+              for (const f of lotties) await importLottieFile(f, p ?? undefined);
+            })();
+            const rest = files.filter((f) => !lotties.includes(f));
+            if (rest.length > 0) void dropImageFiles(rest, p);
             return;
           }
           if (files.length > 0) {

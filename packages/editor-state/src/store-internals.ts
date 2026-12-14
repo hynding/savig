@@ -34,6 +34,7 @@ import type {
   RotationMode,
   SceneObject,
   SymbolTiming,
+  SymbolAsset,
   Transition,
   Keyframe,
   ColorKeyframe,
@@ -557,6 +558,10 @@ export interface EditorState {
   placeSymbolInstance(symId: string): void;
   /** Place a symbol instance with its content-centre at scene point (x, y) — drag-to-place. (47d) */
   placeSymbolInstanceAt(symId: string, x: number, y: number): void;
+  /** Add an imported symbol (a Lottie animation, roadmap 16) and the assets it uses to the
+   *  library, and place one instance with its stage centred on (x, y) — the artboard centre by
+   *  default — in one undo step. */
+  importSymbol(symbol: SymbolAsset, assets: Asset[], opts?: { x?: number; y?: number }): void;
   /** Repoint a symbol instance at a different symbol, preserving its transform (slice 47d). */
   swapSymbol(instanceId: string, newSymId: string): void;
   /** Rename any asset (library symbol, svg, audio). Empty/whitespace keeps the old name. (47d) */

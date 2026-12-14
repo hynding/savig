@@ -82,6 +82,7 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   addTextObject: 'Add text',
   placeSymbolInstance: 'Place symbol',
   placeSymbolInstanceAt: 'Place symbol',
+  importSymbol: 'Import Lottie',
   moveObjectToTarget: 'Reorder layers',
   reorderSelected: 'Arrange',
   copyStyle: 'Copy style',

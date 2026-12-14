@@ -17,6 +17,7 @@ import { renderAnimatedSvgDocument } from '@savig/services/export/animatedSvg';
 import { renderCssSvgDocument } from '@savig/services/export/cssSvg';
 import { FORMAT_VERSION, SAVIG_VERSION, createProject, createSceneObject } from '@savig/engine';
 import { useEditor } from './store/store';
+import { importLottieIntoDocument } from './components/AssetPanel/importLottieFile';
 import { confirmDiscardChanges, confirmReplaceProject } from './confirmReplace';
 
 /** Every non-project file the editor writes goes through here. */
@@ -63,14 +64,14 @@ export async function saveProject(opts: { saveAs?: boolean } = {}): Promise<bool
   }
 }
 
-/** Open a .savig archive, an exported animated SVG with an embedded project (round-trip),
+/** Open a .savig archive, a Lottie animation (.json / .lottie, roadmap 16), an exported animated SVG with an embedded project (round-trip),
  *  or a plain SVG — wrapped as a new single-asset project (spec goal 3). The wrapped asset
  *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately.
  *  Where the platform has real documents (desktop), unsaved changes are offered a save first. */
 export async function openProject(): Promise<void> {
   try {
     if (!(await confirmDiscardChanges())) return;
-    const picked = await platformHost().openFile({ accept: ['.savig', '.svg'] });
+    const picked = await platformHost().openFile({ accept: ['.savig', '.svg', '.json', '.lottie'] });
     if (!picked) return;
     loadPickedFile(picked);
   } catch (err) {
@@ -118,6 +119,15 @@ function loadPickedFile(picked: PickedFile): void {
     if (notice) useEditor.getState().pushToast('info', notice);
     return;
   }
+  if (opened.kind === 'lottie') {
+    // A Lottie opens as a new, unsaved document; what it couldn't carry over is listed once.
+    const { project, warnings } = opened.result;
+    useEditor.getState().setProject(project, {});
+    const s = useEditor.getState();
+    s.pushToast('info', `Imported the Lottie animation "${project.meta.name}".`);
+    warnings.forEach((w) => s.pushToast('info', w));
+    return;
+  }
   const { asset, warnings } = importSvg(opened.source, picked.name);
   const project = createProject({
     name: picked.name.replace(/\.svg$/i, ''),
@@ -129,6 +139,17 @@ function loadPickedFile(picked: PickedFile): void {
   useEditor.getState().setProject(project, {});
   const s = useEditor.getState();
   warnings.forEach((w) => s.pushToast('info', w));
+}
+
+/** File › Import Lottie…: pick a .json / .lottie and add it to the open document as a symbol. */
+export async function importLottie(): Promise<void> {
+  try {
+    const picked = await platformHost().openFile({ accept: ['.json', '.lottie'] });
+    if (!picked) return;
+    importLottieIntoDocument(picked.name, picked.bytes);
+  } catch (err) {
+    useEditor.getState().pushToast('error', (err as Error).message);
+  }
 }
 
 export async function exportProject(): Promise<void> {

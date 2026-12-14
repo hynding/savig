@@ -7,6 +7,7 @@ import { useEditorVM } from '../../store/store';
 import { readFileBytes, readFileText } from './readFile';
 import { decodeAudioDuration } from '../../audio/decode';
 import { SymbolThumbnail } from './SymbolThumbnail';
+import { importLottieFile } from './importLottieFile';
 import styles from './AssetPanel.module.css';
 
 /** Drag payload for filing library items and folders (roadmap 11): the dragged id. */
@@ -24,6 +25,7 @@ export function AssetPanel() {
   const audioId = useId();
   const imageId = useId();
   const sequenceId = useId();
+  const lottieId = useId();
 
   const onSvg = async (file: File | undefined) => {
     if (!file) return;
@@ -255,6 +257,15 @@ export function AssetPanel() {
           accept="image/png,image/jpeg,image/gif,image/webp"
           aria-label="Import Sequence"
           onChange={(e) => { void onSequence(e.target.files); e.target.value = ''; }}
+        />
+        <label className={styles.fileBtn} htmlFor={lottieId} title="A Lottie animation (.json or .lottie) joins the library as a symbol and is placed on the Stage">Import Lottie</label>
+        <input
+          id={lottieId}
+          className={styles.hidden}
+          type="file"
+          accept=".json,.lottie,application/json"
+          aria-label="Import Lottie"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLottieFile(f); e.target.value = ''; }}
         />
         <label className={styles.fileBtn} htmlFor={audioId}>Import Audio</label>
         <input

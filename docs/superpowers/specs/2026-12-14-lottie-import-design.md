@@ -70,5 +70,11 @@ than thrown on. Only the top level throws `LottieImportError` (not JSON, no laye
    export → import raster round trips (`core/src/node/lottieImport.test.ts`).
 2. Precomps as symbols (time remap, stretch, start offset), parenting, track mattes as masks, layer
    masks, image and text layers, dotLottie archives.
-3. Editor File > Import > Lottie (and drop), the warnings toast; core `importLottieFile`, MCP
-   `import_lottie`, CLI `savig import`.
+3. Editor and agents. File › Open takes a `.json` / `.lottie` as a new document. Library
+   "Import Lottie", File › Import Lottie… (`file.importLottie`) and a Lottie dropped on the Stage add
+   it to the open document as ONE symbol (stage box `0..w × 0..h`, duration = the Lottie's) plus a
+   placed instance centred on the artboard or the drop point, in one undo step ("Import Lottie").
+   Ids get a prefix no id in the document uses (`lottie-`, `lottie2-`…), so importing twice never
+   collides. Warnings toast once each. Agents: core `openLottie` / `importLottieInto`, MCP
+   `import_lottie` (`as: "symbol"` default, or `"document"`), CLI `savig import` (and every CLI
+   command reads a Lottie as a converted project).

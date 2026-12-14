@@ -59,6 +59,9 @@ export interface CommandHost {
   exportCssSvg(): void;
   /** Lottie JSON for lottie-web / iOS / Android players (spec 2026-11-15-lottie-export). */
   exportLottie(): void;
+  /** Import a Lottie (.json / .lottie) into the open document as a symbol (roadmap 16). Hosts
+   *  without file access leave it out. */
+  importLottie?(): void;
   /** Open the Export Video dialog (browser ffmpeg.wasm export — spec 2026-09-12). `format: 'gif'`
    *  opens it on Animated GIF, `'sprites'` on Sprite sheet (roadmap 11). */
   openExportVideo(opts?: { format?: 'gif' | 'sprites' }): void;

@@ -25,6 +25,10 @@ import {
   loadSavig,
   migrateProjectWithReport,
   saveSavig,
+  importLottieBytes,
+  isDotLottieArchive,
+  isLottieData,
+  importLottie,
   type AssetBinaries,
   type VersionReport,
 } from '@savig/services';
@@ -42,7 +46,8 @@ class InputError extends Error {}
 
 export const USAGE = `savig <command> <file> [options]
 
-Files: a .savig, a ShortDoc .json (the DSL), or a project .json.
+Files: a .savig, a ShortDoc .json (the DSL), a project .json, or a Lottie animation
+(bodymovin .json or .lottie), which every command reads as a converted project.
 
 Commands:
   describe <file>              Summarize the project: scenes, objects, animated tracks.
@@ -60,6 +65,8 @@ Commands:
                                In place unless -o; an upgrade across a major keeps the
                                old file as name.vNN.savig. --check only reports, and
                                exits 1 when the file needs upgrading. --json for data.
+  import <file> [-o out.savig] Convert a Lottie (.json / .lottie) to a .savig (default: beside
+                               it, same name). What can't carry over is listed on stderr.
   version                      Print the Savig and file format versions (also --version).
 
 Preview options (render, sheet, gif):
@@ -93,11 +100,24 @@ interface Loaded {
   project: Project;
   binaries: AssetBinaries;
   /** How the input was read: a ShortDoc is compiled, a project file is migrated. */
-  kind: 'savig' | 'shortdoc' | 'project-json';
+  kind: 'savig' | 'shortdoc' | 'project-json' | 'lottie';
   /** Schema problems in the input (ShortDoc or project JSON). */
   schema: SchemaIssue[];
   /** For a .savig or project .json: its file format and what loading did to it. */
   versionReport?: VersionReport;
+  /** For a Lottie: what the import could not carry over. */
+  warnings?: string[];
+}
+
+function loadLottie(path: string, source: Uint8Array | unknown): Loaded {
+  try {
+    const name = path.replace(/^.*[\\/]/, '').replace(/\.(json|lottie)$/i, '');
+    const opts = name ? { name } : {};
+    const { project, warnings } = source instanceof Uint8Array ? importLottieBytes(source, opts) : importLottie(source, opts);
+    return { project, binaries: {}, kind: 'lottie', schema: [], warnings };
+  } catch (e) {
+    throw new InputError(`${path}: ${(e as Error).message}`);
+  }
 }
 
 function isProjectJson(v: unknown): boolean {
@@ -116,6 +136,7 @@ function load(path: string, strict: boolean): Loaded {
     throw new InputError(`cannot read ${path}: ${(e as Error).message}`);
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    if (isDotLottieArchive(bytes)) return loadLottie(path, bytes);
     try {
       const file = loadSavig(bytes);
       return {
@@ -132,6 +153,7 @@ function load(path: string, strict: boolean): Loaded {
   } catch (e) {
     throw new InputError(`${path} is neither a .savig nor JSON: ${(e as Error).message}`);
   }
+  if (isLottieData(data)) return loadLottie(path, data);
   if (isProjectJson(data)) {
     let migrated: { project: Project; report: VersionReport };
     try {
@@ -223,6 +245,14 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
         io.out(`${JSON.stringify({ path, kind, ...report, needsUpgrade, ...(wrote ? { wrote } : {}), ...(backup ? { backup } : {}) }, null, 2)}\n`);
       } else io.out(`${result.message}\n`);
       return opts.check && result.needsUpgrade ? 1 : 0;
+    }
+    case 'import': {
+      const loaded = load(file, true);
+      if (loaded.kind !== 'lottie') throw new InputError(`${file} is not a Lottie animation (.json or .lottie)`);
+      const out = opts.output ? resolve(opts.output) : resolve(file).replace(/\.(json|lottie)$/i, '') + '.savig';
+      write(out.toLowerCase().endsWith('.savig') ? out : `${out}.savig`, saveSavig({ project: loaded.project, binaries: {} }), io);
+      for (const w of loaded.warnings ?? []) io.err(`warning: ${w}\n`);
+      return 0;
     }
     case 'validate': {
       const { project, schema, kind } = load(file, false);

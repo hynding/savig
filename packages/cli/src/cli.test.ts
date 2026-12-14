@@ -28,6 +28,18 @@ function setup() {
   return { dir, doc };
 }
 
+const LOTTIE = {
+  v: '5.7.0', fr: 30, ip: 0, op: 45, w: 200, h: 100, nm: 'Box anim', ddd: 0, assets: [],
+  layers: [{
+    ddd: 0, ind: 1, ty: 4, nm: 'Box', sr: 1, ip: 0, op: 45, st: 0, bm: 0, ao: 0,
+    ks: { a: { a: 0, k: [0, 0] }, p: { a: 1, k: [{ t: 0, s: [20, 50], o: { x: [0.4], y: [0] }, i: { x: [0.6], y: [1] } }, { t: 45, s: [180, 50] }] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } },
+    shapes: [
+      { ty: 'rc', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [40, 40] }, r: { a: 0, k: 0 } },
+      { ty: 'fl', c: { a: 0, k: [1, 0, 0, 1] }, o: { a: 0, k: 100 }, r: 1 },
+    ],
+  }],
+};
+
 const isPng = (p: string) => [...readFileSync(p).subarray(0, 4)].join() === '137,80,78,71';
 
 describe('savig CLI (roadmap 15 slice 5)', () => {
@@ -172,6 +184,23 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
   it('migrate refuses a ShortDoc', () => {
     const { doc } = setup();
     expect(cli('migrate', doc)).toMatchObject({ code: 1, err: expect.stringContaining('A ShortDoc has no file format') });
+  });
+  it('import converts a Lottie to a .savig, and every command reads a Lottie', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-lottie-'));
+    const json = join(dir, 'box.json');
+    writeFileSync(json, JSON.stringify(LOTTIE));
+    const r = cli('import', json);
+    expect(r.code).toBe(0);
+    const out = loadSavig(new Uint8Array(readFileSync(join(dir, 'box.savig')))).project;
+    expect(out.meta).toMatchObject({ name: 'box', width: 200 });
+    const dot = join(dir, 'box.lottie');
+    writeFileSync(dot, zipSync({ 'manifest.json': strToU8('{"animations":[{"id":"a"}]}'), 'animations/a.json': strToU8(JSON.stringify(LOTTIE)) }));
+    expect(cli('import', dot, '-o', join(dir, 'other')).code).toBe(0);
+    expect(existsSync(join(dir, 'other.savig'))).toBe(true);
+    expect(cli('describe', dot).out).toContain('box');
+    expect(cli('render', json, '-o', join(dir, 'f.png')).code).toBe(0);
+    expect(isPng(join(dir, 'f.png'))).toBe(true);
+    expect(cli('import', join(dir, 'box.savig'))).toMatchObject({ code: 1 });
   });
 });
 
