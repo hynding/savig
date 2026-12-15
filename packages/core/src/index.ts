@@ -78,6 +78,7 @@ export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransiti
 export { createProject } from '@savig/engine';
 export type { Project, SceneObject, PathData, VectorStyle, AnimatableProperty, Easing, Transform2D, RepeatSpec } from '@savig/engine';
 export { setTextAnimation, type TextAnimationInput } from './textAnimator';
+export { bakeTextBreaks, setTextField, setTextStyle, type TextLayoutInput, type TextStyleInput } from './richText';
 export {
   pathFromSvg, twoLinkIK, buildCharacter, blinkKeys, walkCycleKeys, bounceInKeys, textToVisemes, lipSyncTextKeys,
   type CharacterJoint, type CharacterRig, type JointPose, type CharacterKey, type BuildCharacterOpts, type WalkJoints, type Viseme,

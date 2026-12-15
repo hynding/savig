@@ -2664,6 +2664,43 @@
         "textAnimation": {
           "$ref": "#/definitions/TextAnimationInput",
           "description": "Per-character animation (spec 2026-11-16-text-animator): a full animator, or `preset` (typewriter, fadeUp, dropIn, wordsUp, scatter, fadeOut) plus overrides."
+        },
+        "width": {
+          "type": "number",
+          "description": "Wrap width in px (absent = no wrapping)."
+        },
+        "align": {
+          "$ref": "#/definitions/TextAlign"
+        },
+        "lineHeight": {
+          "type": "number",
+          "description": "Multiple of the line's largest font size (default 1.2)."
+        },
+        "paragraphSpacing": {
+          "type": "number"
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "underline": {
+          "type": "boolean"
+        },
+        "letterSpacing": {
+          "type": "number"
+        },
+        "styles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TextStyleRange"
+          },
+          "description": "Per-character styles over code points [start, end) of `content`."
+        },
+        "field": {
+          "$ref": "#/definitions/TextField",
+          "description": "A dynamic (`{name}` placeholders) or input (viewer types into `variable`) field."
         }
       },
       "required": [
@@ -2745,6 +2782,82 @@
           "description": "The pose a unit animates from (in) or to (out). Missing fields = rest."
         }
       }
+    },
+    "TextAlign": {
+      "type": "string",
+      "enum": [
+        "left",
+        "center",
+        "right",
+        "justify"
+      ]
+    },
+    "TextStyleRange": {
+      "type": "object",
+      "properties": {
+        "fontSize": {
+          "type": "number"
+        },
+        "fontFamily": {
+          "type": "string"
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "underline": {
+          "type": "boolean"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "letterSpacing": {
+          "type": "number"
+        },
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "description": "A style override over code points [start, end) of the content."
+    },
+    "TextField": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dynamic",
+            "input"
+          ]
+        },
+        "variable": {
+          "type": "string",
+          "description": "Input fields: the variable the typed text goes to."
+        },
+        "maxChars": {
+          "type": "number",
+          "description": "Input fields: the most characters the viewer may type."
+        },
+        "restrict": {
+          "type": "string",
+          "description": "Input fields: the characters the viewer may type, as a character-class body (`0-9`, `a-zA-Z `)."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "A text field (Flash's dynamic / input text). A dynamic field's content is a template: each `{name}` shows the SavigScript variable `name`. An input field is typed into by the viewer in the player and the editor's preview, and keeps its text in `variable` (initially `content`). Static exports show the initial text."
     },
     "ShortImage": {
       "type": "object",
