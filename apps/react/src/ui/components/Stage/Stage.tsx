@@ -5,6 +5,9 @@ import { projectToCubic } from '@savig/engine/geom/boolean-curves';
 import type { CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
 import { guideSnapTargets, groupBBox, groupAABB, instanceAABB, entityAABB, isSymbolInstance, multiSelectionAABB, objectAABB, resolveObjectAnchor, nodeSnapVertices, type AABB } from '@savig/interaction';
 import { rotateHandleLocal } from '@savig/interaction';
+import { TextEditOverlay } from './TextEditOverlay';
+import { TextWidthHandle } from './TextWidthHandle';
+import type { TextAsset } from '@savig/engine';
 import { setStageCursor } from '@savig/interaction';
 import { makeStageCoordinates } from '@savig/interaction';
 import { usePanZoom } from './usePanZoom';
@@ -178,6 +181,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   const selectedId = useEditor((s) => s.selectedObjectId);
   const selectedIds = useEditor((s) => s.selectedObjectIds);
   const zoom = useEditor((s) => s.zoom);
+  const textEdit = useEditor((s) => s.textEdit);
   const onionSkin = useEditor((s) => s.onionSkin);
   const targetFrameLayer = useEditor(selectTargetFrameLayer);
   const gridEnabled = useEditor((s) => s.gridEnabled);
@@ -963,7 +967,11 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       // One-shot click-to-place: create a text object at the press point and revert to Select
       // (addTextObject itself reverts the tool) — no drag-to-size.
       const p = clientToLocal(e.clientX, e.clientY);
-      if (p) useEditor.getState().addTextObject(p.x, p.y);
+      if (p) {
+        useEditor.getState().addTextObject(p.x, p.y);
+        const placed = useEditor.getState().selectedObjectId;
+        if (placed) useEditor.getState().beginTextEdit(placed); // type at once, as in Flash
+      }
       return;
     }
     if (
@@ -1096,6 +1104,8 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const proj = selectEditProject(useEditor.getState());
     const obj = proj.objects.find((o) => o.id === id);
     if (obj && isSymbolInstance(obj, proj.assets)) useEditor.getState().enterSymbol(obj.assetId);
+    // Rich text (roadmap 17): double-click a text to type in it on the Stage.
+    else if (obj && proj.assets.find((a) => a.id === obj.assetId)?.kind === 'text') useEditor.getState().beginTextEdit(obj.id);
   };
 
   const onObjectPointerDown = (id: string, e: ReactPointerEvent) => {
@@ -2225,6 +2235,23 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                 );
               })}
             </g>
+          )}
+          {selectedScalable && assetsById.get(selectedScalable.obj.assetId)?.kind === 'text' && !selectedScalable.obj.textPath && (
+            textEdit && textEdit.objectId === selectedScalable.obj.id ? (
+              <TextEditOverlay
+                objectId={selectedScalable.obj.id}
+                asset={assetsById.get(selectedScalable.obj.assetId) as TextAsset}
+                bbox={selectedScalable.bbox}
+                transform={selectedScalable.transform}
+              />
+            ) : (
+              <TextWidthHandle
+                asset={assetsById.get(selectedScalable.obj.assetId) as TextAsset}
+                bbox={selectedScalable.bbox}
+                transform={selectedScalable.transform}
+                zoom={zoom}
+              />
+            )
           )}
           {selectedGradient && (
             <g

@@ -32,3 +32,30 @@ describe('rich text line breaks bake on commit', () => {
     expect('breaks' in asset()).toBe(false);
   });
 });
+
+describe('typing and styling text', () => {
+  it('styles the selected characters while typing, else the whole block', () => {
+    seed({ content: 'Hello world' });
+    const s = store.getState();
+    s.applyTextStyle({ bold: true });
+    expect(asset().bold).toBe(true);
+    s.applyTextStyle({ bold: false });
+    expect('bold' in asset()).toBe(false);
+    s.beginTextEdit('o');
+    expect(store.getState().textEdit).toEqual({ objectId: 'o', start: 0, end: 11 });
+    s.setTextEditSelection(6, 11);
+    s.applyTextStyle({ italic: true, fill: '#ff0000' });
+    expect(asset().styles).toEqual([{ start: 6, end: 11, italic: true, fill: '#ff0000' }]);
+    s.setTextContent('Hello big world');
+    expect(asset().styles).toEqual([{ start: 10, end: 15, italic: true, fill: '#ff0000' }]);
+    s.endTextEdit();
+    expect(store.getState().textEdit).toBeNull();
+  });
+  it('refuses a locked text', () => {
+    seed({});
+    const s = store.getState();
+    s.commit({ ...s.history.present, objects: s.history.present.objects.map((o) => ({ ...o, locked: true })) });
+    s.beginTextEdit('o');
+    expect(store.getState().textEdit).toBeNull();
+  });
+});

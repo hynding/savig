@@ -14,7 +14,7 @@
 // A text with a per-character animator nests one <tspan data-savig-unit> per (line, unit) piece.
 import { fmt } from './transform';
 import { sampleTextAnimator, textUnits, type TextUnitAttrs, type TextUnitPose } from './textAnimator';
-import type { TextAnimator, TextAsset, TextAlign, TextStyleRange } from './types';
+import type { TextAnimator, TextAsset, TextAlign, TextSpanStyle, TextStyleRange } from './types';
 
 export const DEFAULT_LINE_HEIGHT = 1.2;
 /** Estimated ascent as a fraction of the font size (where the baseline sits below the top). */
@@ -474,4 +474,103 @@ export function richTextAnimatorAttrs(a: TextAsset, anim: TextAnimator, time: nu
 /** The <text> element of a rich text for an object (its animator posed at `time`). */
 export function richTextElement(a: TextAsset, anim: TextAnimator | undefined, time: number, measure: TextRunMeasure = estimateRunWidth): string {
   return richTextSvg(a, anim ? { by: anim.by, attrs: richTextAnimatorAttrs(a, anim, time) } : undefined, measure);
+}
+
+// ── Editing helpers (roadmap 17 slice 2) ─────────────────────────────────────────────────────
+
+const STYLE_KEYS = ['fontSize', 'fontFamily', 'bold', 'italic', 'underline', 'fill', 'letterSpacing'] as const;
+
+/** Canonical style ranges: the fewest ranges that give every character its current style, each
+ *  carrying only what differs from the block style. Absent when no character differs. */
+export function normalizeTextStyles(a: TextAsset): TextAsset {
+  const per = textStylesPerChar(a);
+  const base = baseTextStyle(a);
+  const out: TextStyleRange[] = [];
+  let i = 0;
+  while (i < per.length) {
+    let j = i + 1;
+    while (j < per.length && sameTextStyle(per[j], per[i])) j++;
+    if (!sameTextStyle(per[i], base)) {
+      const r: TextStyleRange = { start: i, end: j };
+      for (const k of STYLE_KEYS) if (per[i][k] !== base[k]) (r as unknown as Record<string, unknown>)[k] = per[i][k];
+      out.push(r);
+    }
+    i = j;
+  }
+  const next = { ...a };
+  if (out.length > 0) next.styles = out;
+  else delete next.styles;
+  return next;
+}
+
+/** Block-style fields kept absent at their defaults (parity: a plain text stays plain). */
+function tidyBlock(a: TextAsset): TextAsset {
+  const next = { ...a };
+  if (next.bold === false) delete next.bold;
+  if (next.italic === false) delete next.italic;
+  if (next.underline === false) delete next.underline;
+  if (next.letterSpacing === 0) delete next.letterSpacing;
+  return next;
+}
+
+/** Apply `patch` to code points [start, end); with an empty or full range, to the whole block
+ *  (the block style changes and the ranges lose those properties). */
+export function applyTextStyle(a: TextAsset, start: number, end: number, patch: TextSpanStyle): TextAsset {
+  const n = Array.from(a.content).length;
+  const s = Math.max(0, Math.min(n, start));
+  const e = Math.max(s, Math.min(n, end));
+  const keys = STYLE_KEYS.filter((k) => patch[k] !== undefined);
+  if (keys.length === 0) return a;
+  if (e <= s || (s === 0 && e === n)) {
+    const next: TextAsset = { ...a };
+    for (const k of keys) (next as unknown as Record<string, unknown>)[k] = patch[k];
+    if (next.styles) {
+      next.styles = next.styles.map((r) => {
+        const c = { ...r };
+        for (const k of keys) delete (c as unknown as Record<string, unknown>)[k];
+        return c;
+      });
+    }
+    return normalizeTextStyles(tidyBlock(next));
+  }
+  return normalizeTextStyles({ ...a, styles: [...(a.styles ?? []), { start: s, end: e, ...patch }] });
+}
+
+/** Style ranges after the content changes from `before` to `after` (one edited region: the
+ *  common prefix and suffix stay put). Typed text takes the style of the character before it. */
+export function remapTextStyles(before: string, after: string, styles: TextStyleRange[] | undefined): TextStyleRange[] | undefined {
+  if (!styles || styles.length === 0) return styles;
+  const a = Array.from(before);
+  const b = Array.from(after);
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let sfx = 0;
+  while (sfx < a.length - p && sfx < b.length - p && a[a.length - 1 - sfx] === b[b.length - 1 - sfx]) sfx++;
+  const oldEnd = a.length - sfx;
+  const newEnd = b.length - sfx;
+  const delta = b.length - a.length;
+  // A pure insertion at a range's start stays outside it (it takes the style before it); a
+  // replacement that starts there keeps the range's style.
+  const mapStart = (x: number) => (x < p ? x : x === p ? (p === oldEnd ? newEnd : p) : x >= oldEnd ? x + delta : newEnd);
+  const mapEnd = (x: number) => (x < p ? x : x >= oldEnd ? x + delta : x === p && p === oldEnd ? newEnd : p);
+  const out = styles
+    .map((r) => ({ ...r, start: mapStart(r.start), end: Math.max(mapStart(r.start), r.end === p && oldEnd === p ? newEnd : mapEnd(r.end)) }))
+    .filter((r) => r.end > r.start);
+  return out;
+}
+
+/** Replace a text's content, keeping its styles on the characters they were on. */
+export function setTextContent(a: TextAsset, content: string): TextAsset {
+  if (content === a.content) return a;
+  const styles = remapTextStyles(a.content, content, a.styles);
+  const next: TextAsset = { ...a, content };
+  if (styles && styles.length > 0) next.styles = styles;
+  else delete next.styles;
+  delete next.breaks;
+  return normalizeTextStyles(next);
+}
+
+/** UTF-16 offset (a textarea's selection) → code-point offset. */
+export function codePointOffset(s: string, utf16: number): number {
+  return Array.from(s.slice(0, Math.max(0, utf16))).length;
 }

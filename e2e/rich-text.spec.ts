@@ -55,3 +55,47 @@ test('a wrapped, styled text draws as lines inside its box and re-wraps when edi
   await field.blur();
   await expect(text.locator(':scope > tspan')).toHaveCount(1);
 });
+
+test('type on the Stage: double-click opens a field, Mod+B bolds the selection, Escape closes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  const svg = page.locator('section[aria-label="Stage"] svg').first();
+  const box = (await svg.boundingBox())!;
+  await page.mouse.click(box.x + 150, box.y + 150);
+  // Placing a text opens it for typing with everything selected.
+  const field = page.getByLabel('Type text');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Hello world');
+  // Select "world" and bold it.
+  await page.keyboard.press('Shift+ArrowLeft');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await expect(page.getByTestId('text-style-scope')).toHaveText('Style: selected characters');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  const text = page.locator('section[aria-label="Stage"] [data-savig-object] text');
+  await expect(text.locator('tspan[font-weight="bold"]')).toHaveText('world');
+  // A second paragraph: Enter in the Inspector's content field.
+  await page.getByLabel('text content', { exact: true }).fill('Hello world\nSecond line');
+  await page.getByLabel('text content', { exact: true }).blur();
+  await expect(text.locator(':scope > tspan')).toHaveCount(2);
+  // Double-click reopens it; the wrap handle shows when not typing.
+  await expect(page.getByTestId('text-width-handle')).toBeVisible();
+  await text.dblclick();
+  await expect(page.getByLabel('Type text')).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('dragging the wrap handle gives the text a wrap box', async ({ page }) => {
+  await page.goto('/');
+  await drop(page, 'Rich.savig', savig());
+  await page.locator('[data-savig-object="para"] text tspan').first().click();
+  const handle = page.getByTestId('text-width-handle');
+  const hb = (await handle.boundingBox())!;
+  await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hb.x + 200, hb.y + 5, { steps: 5 });
+  await page.mouse.up();
+  const width = await page.getByLabel('wrap width', { exact: true }).inputValue();
+  expect(Number(width)).toBeGreaterThan(300);
+});

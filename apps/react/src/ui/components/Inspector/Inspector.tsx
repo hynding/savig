@@ -105,6 +105,35 @@ function NumberField({
 // per edit session, not one per keystroke; tracks the store value while unfocused so playback/
 // external updates are reflected). Used by the Text panel's content/fontFamily fields (text-tool
 // task 3) — there's no other plain-text-input precedent elsewhere in this file to match instead.
+/** A multi-line text field that commits on blur (Enter adds a line). */
+function TextAreaField({ label, value, onCommit }: { label: string; value: string; onCommit: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focused.current) setDraft(value);
+  }, [value]);
+  return (
+    <textarea
+      id={`insp-${label}`}
+      aria-label={label}
+      rows={Math.min(6, Math.max(2, draft.split('\n').length))}
+      value={draft}
+      onFocus={() => (focused.current = true)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        focused.current = false;
+        if (draft !== value) onCommit(draft);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setDraft(value);
+          (e.target as HTMLTextAreaElement).blur();
+        }
+      }}
+    />
+  );
+}
+
 function TextField({
   label,
   value,
@@ -1710,16 +1739,34 @@ export function Inspector() {
           <div className={styles.group}>Text</div>
           <div className={styles.row}>
             <label htmlFor="insp-text content">content</label>
-            <TextField label="text content" value={text.content} onCommit={(v) => intents.setTextAssetFields({ content: v })} />
+            <TextAreaField label="text content" value={text.content} onCommit={(v) => intents.setTextContent(v)} />
+          </div>
+          <div className={styles.row}>
+            <button onClick={() => (text.editing ? intents.endTextEdit() : intents.beginTextEdit(obj.id))}>
+              {text.editing ? 'Done typing' : 'Type on Stage'}
+            </button>
+          </div>
+          <div className={styles.group} data-testid="text-style-scope">
+            {text.scope === 'selection' ? 'Style: selected characters' : 'Style: whole text'}
+          </div>
+          <div className={styles.row}>
+            {(['bold', 'italic', 'underline'] as const).map((k) => (
+              <button
+                key={k}
+                aria-label={`text ${k}`}
+                aria-pressed={text[k]}
+                // Keep the Stage's text field focused (and its selection) while styling.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => intents.applyTextStyle({ [k]: !text[k] })}
+                style={{ fontWeight: k === 'bold' ? 'bold' : undefined, fontStyle: k === 'italic' ? 'italic' : undefined, textDecoration: k === 'underline' ? 'underline' : undefined }}
+              >
+                {k === 'bold' ? 'B' : k === 'italic' ? 'I' : 'U'}
+              </button>
+            ))}
           </div>
           <div className={styles.row}>
             <label htmlFor="insp-font size">font size</label>
-            <NumberField
-              label="font size"
-              value={text.fontSize}
-              min={1}
-              onCommit={(n) => intents.setTextAssetFields({ fontSize: n })}
-            />
+            <NumberField label="font size" value={text.fontSize} min={1} onCommit={(n) => intents.applyTextStyle({ fontSize: n })} />
           </div>
           <div className={styles.row}>
             <label htmlFor="insp-text-fill">fill</label>
@@ -1728,25 +1775,60 @@ export function Inspector() {
               aria-label="text fill"
               type="color"
               value={text.fill}
-              onChange={(e) => intents.setTextAssetFields({ fill: e.target.value })}
+              onChange={(e) => intents.applyTextStyle({ fill: e.target.value })}
             />
           </div>
           <div className={styles.row}>
             <label htmlFor="insp-font family">font family</label>
-            <TextField label="font family" value={text.fontFamily} onCommit={(v) => intents.setTextAssetFields({ fontFamily: v })} />
+            <TextField label="font family" value={text.fontFamily} onCommit={(v) => (v ? intents.applyTextStyle({ fontFamily: v }) : text.scope === 'block' && intents.setTextAssetFields({ fontFamily: undefined }))} />
           </div>
           <div className={styles.row}>
-            <label htmlFor="insp-text-anchor">text anchor</label>
+            <label htmlFor="insp-letter spacing">letter spacing</label>
+            <NumberField label="letter spacing" value={text.letterSpacing} step={0.5} onCommit={(n) => intents.applyTextStyle({ letterSpacing: n })} />
+          </div>
+          <div className={styles.group}>Paragraph</div>
+          <div className={styles.row}>
+            <label htmlFor="insp-text-align">align</label>
             <select
-              id="insp-text-anchor"
-              aria-label="text anchor"
-              value={text.textAnchor}
-              onChange={(e) => intents.setTextAssetFields({ textAnchor: e.target.value as 'start' | 'middle' | 'end' })}
+              id="insp-text-align"
+              aria-label="text align"
+              value={text.align}
+              onChange={(e) => {
+                const v = e.target.value as 'left' | 'center' | 'right' | 'justify';
+                // Without a wrap box, alignment is the text anchor (a plain text stays plain).
+                if (text.width === null) intents.setTextAssetFields({ align: undefined, textAnchor: v === 'center' ? 'middle' : v === 'right' ? 'end' : 'start' });
+                else intents.setTextAssetFields({ align: v });
+              }}
             >
-              <option value="start">start</option>
-              <option value="middle">middle</option>
-              <option value="end">end</option>
+              <option value="left">left</option>
+              <option value="center">center</option>
+              <option value="right">right</option>
+              <option value="justify" disabled={text.width === null}>justify</option>
             </select>
+          </div>
+          <div className={styles.row}>
+            <label htmlFor="insp-text-autowidth">auto width</label>
+            <input
+              id="insp-text-autowidth"
+              aria-label="text auto width"
+              type="checkbox"
+              checked={text.width === null}
+              onChange={(e) => intents.setTextAssetFields({ width: e.target.checked ? undefined : 200, ...(e.target.checked && text.align === 'justify' ? { align: undefined } : {}) })}
+            />
+          </div>
+          {text.width !== null && (
+            <div className={styles.row}>
+              <label htmlFor="insp-wrap width">wrap width</label>
+              <NumberField label="wrap width" value={text.width} min={1} onCommit={(n) => intents.setTextAssetFields({ width: n })} />
+            </div>
+          )}
+          <div className={styles.row}>
+            <label htmlFor="insp-line height">line height</label>
+            <NumberField label="line height" value={text.lineHeight} min={0.1} step={0.1} onCommit={(n) => intents.setTextAssetFields({ lineHeight: n })} />
+          </div>
+          <div className={styles.row}>
+            <label htmlFor="insp-paragraph spacing">paragraph spacing</label>
+            <NumberField label="paragraph spacing" value={text.paragraphSpacing} min={0} onCommit={(n) => intents.setTextAssetFields({ paragraphSpacing: n || undefined })} />
           </div>
         </>
       )}

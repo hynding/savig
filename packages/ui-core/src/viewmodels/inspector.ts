@@ -5,6 +5,10 @@
 // instead, so it would read identically if the component were rewritten in Svelte or Vue.
 // `inspectorIntents` are thin wrappers around store actions — no logic beyond dispatch.
 import {
+  baseTextStyle,
+  DEFAULT_LINE_HEIGHT,
+  textAlignOf,
+  textStyleAt,
   WIDTH_PRESETS,
   sceneMarkers,
   buttonStatesOf,
@@ -37,6 +41,7 @@ import {
   scale9Of,
 } from '@savig/engine';
 import type { TracedRegion,
+  TextSpanStyle,
   ButtonState,
   WidthPreset,
   CameraAxis,
@@ -575,6 +580,21 @@ export interface InspectorTextVM {
   fill: string;
   fontFamily: string;
   textAnchor: 'start' | 'middle' | 'end';
+  /** Rich text (roadmap 17): what the style controls act on — the characters selected while
+   *  typing on the Stage, or the whole block. fontSize/fill/fontFamily above and the flags below
+   *  are that target's style (the first selected character's). */
+  scope: 'selection' | 'block';
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  letterSpacing: number;
+  align: 'left' | 'center' | 'right' | 'justify';
+  /** Wrap width, or null for auto width (no wrapping). */
+  width: number | null;
+  lineHeight: number;
+  paragraphSpacing: number;
+  /** The text is open for typing on the Stage. */
+  editing: boolean;
 }
 
 /** Per-character text animation (spec 2026-11-16-text-animator), on a text object. */
@@ -1066,12 +1086,25 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
   // so the Inspector's controlled inputs always have a defined value.
   let text: InspectorTextVM | null = null;
   if (asset?.kind === 'text') {
+    const te = s.textEdit && s.textEdit.objectId === obj.id ? s.textEdit : null;
+    const scope = te && te.end > te.start ? 'selection' : 'block';
+    const st = scope === 'selection' ? textStyleAt(asset, te!.start) : baseTextStyle(asset);
     text = {
       content: asset.content,
-      fontSize: asset.fontSize,
-      fill: asset.fill,
-      fontFamily: asset.fontFamily ?? '',
+      fontSize: st.fontSize,
+      fill: st.fill,
+      fontFamily: st.fontFamily ?? '',
       textAnchor: asset.textAnchor ?? 'start',
+      scope,
+      bold: st.bold,
+      italic: st.italic,
+      underline: st.underline,
+      letterSpacing: st.letterSpacing,
+      align: textAlignOf(asset),
+      width: asset.width ?? null,
+      lineHeight: asset.lineHeight ?? DEFAULT_LINE_HEIGHT,
+      paragraphSpacing: asset.paragraphSpacing ?? 0,
+      editing: te !== null,
     };
   }
 
@@ -1329,6 +1362,10 @@ export function inspectorIntents(store: InspectorStore) {
     setMotionPathOrient: (objectId: string, orient: boolean) => s().setMotionPathOrient(objectId, orient),
     setMotionProgress: (value: number) => s().setMotionProgress(value),
     setTextAssetFields: (patch: Parameters<EditorState['setTextAssetFields']>[0]) => s().setTextAssetFields(patch),
+    setTextContent: (content: string) => s().setTextContent(content),
+    applyTextStyle: (patch: TextSpanStyle) => s().applyTextStyle(patch),
+    beginTextEdit: (objectId: string) => s().beginTextEdit(objectId),
+    endTextEdit: () => s().endTextEdit(),
     bindTextPath: (pathObjectId: string) => s().bindTextPath(pathObjectId),
     unbindTextPath: () => s().unbindTextPath(),
     setTextAnimator: (patch: Partial<TextAnimator> | null, preset?: string) => s().setTextAnimator(patch, preset),

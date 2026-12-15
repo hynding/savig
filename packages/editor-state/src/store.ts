@@ -99,6 +99,7 @@ import { createSwatchSlice } from './slices/swatchSlice';
 import { createSpraySlice } from './slices/spraySlice';
 import { createLipSyncSlice } from './slices/lipSyncSlice';
 import { createDriverSlice } from './slices/driverSlice';
+import { createTextEditSlice } from './slices/textEditSlice';
 import { createFilterSlice } from './slices/filterSlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
@@ -2277,6 +2278,8 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     set({ selectedNodeIndex: index, selectedNodeRing: ring });
   },
   selectObject(id) {
+    // Selecting anything else closes a text that was open for typing.
+    if (get().textEdit && get().textEdit!.objectId !== id) set({ textEdit: null });
     set({ selectedObjectId: id, selectedObjectIds: id ? [id] : [], ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null });
   },
   toggleObjectSelection(id) {
@@ -2285,6 +2288,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     set({ selectedObjectIds: next, selectedObjectId: next.at(-1) ?? null, ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null });
   },
   selectObjects(ids) {
+    if (get().textEdit && !(ids.length === 1 && ids[0] === get().textEdit!.objectId)) set({ textEdit: null });
     set({ selectedObjectIds: [...ids], selectedObjectId: ids.at(-1) ?? null, ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null });
   },
 
@@ -2849,6 +2853,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createSpraySlice(set, get),
   ...createLipSyncSlice(set, get),
   ...createDriverSlice(set, get),
+  ...createTextEditSlice(set, get),
   ...createFilterSlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),
