@@ -1,6 +1,6 @@
 import type { EditorState } from '@savig/editor-state';
 import type { CommandCategory } from '../commands/types';
-import { COMMANDS } from '../commands/registry';
+import { commandsFor } from '../commands/userCommands';
 import { formatChord } from '../commands/chord';
 
 export interface PaletteResult {
@@ -24,7 +24,7 @@ function matchesQuery(title: string, category: string, keywords: string[] | unde
 /** The command-palette list for a query: every matching command, enabled ones first (stable),
  *  each annotated with its shortcut label + availability. */
 export function commandPaletteViewModel(state: EditorState, query: string, isMac: boolean): PaletteResult[] {
-  const results: PaletteResult[] = COMMANDS.filter(
+  const results: PaletteResult[] = commandsFor(state).filter(
     (c) => (!c.visible || c.visible()) && matchesQuery(c.title, c.category, c.keywords, query),
   ).map((c) => ({
     id: c.id,

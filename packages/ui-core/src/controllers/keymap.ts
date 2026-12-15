@@ -7,9 +7,8 @@
 // selection/draft-context action with no palette value, kept here as a special case.
 import type { ControllerStore } from './store';
 import type { KeyEvent, CommandHost } from '../commands/types';
-import { COMMANDS, findMatchingCommand } from '../commands/registry';
 import { chordMatches } from '../commands/chord';
-import { withHistoryLabel } from '@savig/editor-state';
+import { commandsFor, findUserCommand, runCommand } from '../commands/userCommands';
 
 export function makeKeymapController(store: ControllerStore, host: CommandHost) {
   /** Dispatch a keydown. Returns true if the caller should preventDefault. */
@@ -33,17 +32,18 @@ export function makeKeymapController(store: ControllerStore, host: CommandHost) 
       return false;
     }
 
-    const cmd = findMatchingCommand(state, e);
+    const cmd = findUserCommand(state, e);
     if (cmd) {
-      // A command's title names its undo step in the History panel (roadmap 13).
-      withHistoryLabel(cmd.title, () => cmd.run({ state, host }, e));
+      // A command's title names its undo step in the History panel (roadmap 13); the step is
+      // recorded as replayable for saved commands (roadmap 17).
+      runCommand(cmd, { state, host, getState: () => store.getState() as typeof state }, e);
       return cmd.preventDefault ?? false;
     }
     // No runnable command for this chord, but if the chord is "owned" by a preventDefault binding
     // (e.g. Cmd+D with nothing selected), still block the browser default — matching the old keymap,
     // which called self-gating no-op actions and preventDefaulted these keys unconditionally. An
     // invisible command (see `Command.visible`) owns nothing.
-    return COMMANDS.some((c) => (!c.visible || c.visible()) && !!c.chord && !!c.preventDefault && chordMatches(c.chord, e));
+    return commandsFor(state).some((c) => (!c.visible || c.visible()) && !!c.chord && !!c.preventDefault && chordMatches(c.chord, e));
   };
 
   return { handleKey };

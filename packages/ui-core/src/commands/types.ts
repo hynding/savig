@@ -41,7 +41,9 @@ export type CommandCategory =
   | 'Symbols'
   | 'Scenes'
   | 'View'
-  | 'File';
+  | 'File'
+  /** The user's saved commands (roadmap 17). */
+  | 'Commands';
 
 /** App-provided boundary for effects a neutral store action cannot perform (browser file pickers,
  *  overlay visibility). apps/react implements it; Svelte can implement the same interface later. */
@@ -88,6 +90,8 @@ export interface CommandHost {
 export interface CommandContext {
   state: EditorState;
   host: CommandHost;
+  /** The live state (a saved command's later steps see the earlier ones' edits). Absent = `state`. */
+  getState?: () => EditorState;
 }
 
 export interface Command {

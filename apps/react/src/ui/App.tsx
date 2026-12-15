@@ -12,6 +12,7 @@ import { useDesktopMenu } from './hooks/useDesktopMenu';
 import { useAutosave } from './hooks/useAutosave';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { usePresetLibrary } from './hooks/usePresetLibrary';
+import { useUserCommands } from './hooks/useUserCommands';
 import { setTextMeasurer, setTextCharMeasurer } from '@savig/interaction';
 import { setTextRunMeasurer } from '@savig/engine';
 import { domCharStarts } from './text/textOutline';
@@ -105,6 +106,7 @@ export function App() {
   useAutosave();
   useDocumentTitle();
   usePresetLibrary();
+  useUserCommands();
   useCloudSession(); // mounts the live Supabase auth session -> store.cloudUser; no-op when unconfigured
   // Real glyph metrics for editor-chrome text bboxes (selection/marquee/snap/align): the
   // neutral interaction package consults this registry and falls back to its estimate when
