@@ -91,7 +91,7 @@ describe('core rich text (roadmap 17 slice 4)', () => {
     expect(a.width).toBe(200);
     expect(a.field).toEqual({ kind: 'dynamic' });
     const back = decompileProject(p);
-    const t = back.objects!.find((o) => o.id === 't') as Record<string, unknown>;
+    const t = back.objects!.find((o) => o.id === 't') as unknown as Record<string, unknown>;
     expect(t.align).toBe('right');
     expect(t.styles).toEqual([{ start: 6, end: 11, italic: true }]);
     expect(t.field).toEqual({ kind: 'dynamic' });
