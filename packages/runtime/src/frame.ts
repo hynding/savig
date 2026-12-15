@@ -1,4 +1,6 @@
 import {
+  isRichText,
+  richTextAnimatorAttrs,
   sampleTextAnimator,
   textUnitAttrs,
   buildTransform,
@@ -188,7 +190,12 @@ export function computeFrameForScene(
         item.textPathStartOffset = fmt(resolvedTextPath.startOffset);
       }
       if (asset?.kind === 'text' && obj.textAnimator) {
-        item.textUnits = textUnitAttrs(sampleTextAnimator(obj.textAnimator, asset.content, leaf.localTime));
+        // Rich text (roadmap 17) draws one unit tspan per (line, unit) piece; a text on a path
+        // keeps the one-line markup.
+        item.textUnits =
+          !resolvedTextPath && isRichText(asset)
+            ? richTextAnimatorAttrs(asset, obj.textAnimator, leaf.localTime)
+            : textUnitAttrs(sampleTextAnimator(obj.textAnimator, asset.content, leaf.localTime));
       }
       if (shapeType && shapeType !== 'path' && state.geometry) {
         item.geometry = geometryToSvgAttrs(shapeType, state.geometry);

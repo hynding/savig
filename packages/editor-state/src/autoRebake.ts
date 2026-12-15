@@ -4,6 +4,7 @@
 // no stale morphs. Key-timing edits already re-bake themselves (the layer's key list changed).
 import { bakeObjectDrivers, bakeProjectDrivers, bakeSprings, collectReferencedAssetIds, computeProjectDuration, rebakeShapeTweens, staleShapeTweens } from '@savig/engine';
 import type { Asset, Project, SceneObject } from '@savig/engine';
+import { withMeasuredBreaks } from '@savig/interaction';
 
 /** Drop vector/svg/text assets that `before` referenced and nothing references any more (a
  *  shape tween replaces each drawing's asset with a fresh path asset). */
@@ -102,4 +103,21 @@ export function autoBakeDrivers(prev: Project, next: Project): Project {
     if (changed) out = writeList(out, ref, baked, out.assets);
   }
   return out;
+}
+
+/** Rich text (roadmap 17): every text asset the commit changed gets its wrapped line breaks
+ *  re-measured with the registered fonts, so `breaks` always matches content, style and width
+ *  (one undo step with the edit). Untouched assets are skipped, so commits stay cheap. */
+export function autoBakeTextBreaks(prev: Project, next: Project): Project {
+  if (prev.assets === next.assets) return next;
+  const before = new Map(prev.assets.map((a) => [a.id, a]));
+  let changed = false;
+  const assets = next.assets.map((a) => {
+    if (a.kind !== 'text' || before.get(a.id) === a) return a;
+    if (a.width === undefined && a.breaks === undefined) return a;
+    const baked = withMeasuredBreaks(a);
+    if (baked !== a) changed = true;
+    return baked;
+  });
+  return changed ? { ...next, assets } : next;
 }

@@ -39,6 +39,7 @@ export * from './morph/hints';
 export * from './sample';
 export * from './modifiers';
 export * from './textPath';
+export * from './richText';
 export * from './symbol';
 export * from './button';
 export * from './keyRange';

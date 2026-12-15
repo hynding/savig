@@ -1,6 +1,9 @@
 import {
   isBoxAsset,
   textAnimatorMarkup,
+  isRichText,
+  richTextElement,
+  measureTextRun,
   buildTransform,
   cameraLayerOf,
   computeCameraTransform,
@@ -692,7 +695,11 @@ function renderLeaf(
         `<textPath href="#${escapeAttr(pathId)}" startOffset="${fmt(resolvedTextPath.startOffset)}">${body}</textPath></text>`;
       return `<g data-savig-object="${escapeAttr(leaf.renderId)}" opacity="${opacity}"${vis}>${t}</g>`;
     }
-    const t = `<text x="0" y="0" font-size="${fmt(asset.fontSize)}"${fontFamily} fill="${escapeAttr(asset.fill)}"${strokeAttr}${anchorAttr} dominant-baseline="text-before-edge">${body}</text>`;
+    // Rich text (roadmap 17): wrapped lines, paragraphs, alignment and per-character styles from
+    // the shared engine layout. Plain texts keep the one-line markup above byte for byte.
+    const t = isRichText(asset)
+      ? richTextElement(asset, obj.textAnimator, leaf.localTime, measureTextRun)
+      : `<text x="0" y="0" font-size="${fmt(asset.fontSize)}"${fontFamily} fill="${escapeAttr(asset.fill)}"${strokeAttr}${anchorAttr} dominant-baseline="text-before-edge">${body}</text>`;
     return `<g data-savig-object="${escapeAttr(leaf.renderId)}" transform="${transform}" opacity="${opacity}"${vis}>${t}</g>`;
   }
   if (!isBoxAsset(asset)) {

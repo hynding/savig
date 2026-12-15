@@ -20,6 +20,7 @@ import { sanitizeLibraryFolders } from './sanitizeLibraryFolders';
 import { sanitizeSwatches } from './sanitizeSwatches';
 import { sanitizeDrivers } from './sanitizeDrivers';
 import { sanitizeCameraDepth } from './sanitizeCameraDepth';
+import { sanitizeRichText } from './sanitizeRichText';
 import { FORMAT_MAJOR, FORMAT_VERSION, SAVIG_VERSION, compareSemver, formatSemver, parseSemver, sanitizeScale9, type SemVer } from '@savig/engine';
 
 /** The file format major: what `meta.version` holds after a load (see FORMAT_VERSION). */
@@ -62,6 +63,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.2.0: camera depth and attach to camera (depth, attachToCamera). An older 13.x build draws
   // the file at rest exactly; it only loses the parallax when the camera moves.
   { to: '13.2.0', note: 'camera depth and attach to camera', up: stampOnly },
+  // 13.3.0: rich text (wrap width, paragraphs, alignment, spacing, per-character styles). An older
+  // 13.x build draws such a text on one line in its block style.
+  { to: '13.3.0', note: 'rich text: wrapping, paragraphs and per-character styles', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */
@@ -137,7 +141,7 @@ export function migrateProjectWithReport(doc: unknown): { project: Project; repo
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return { project: sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))))), report };
+  return { project: sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))))))), report };
 }
 
 export function migrateProject(doc: unknown): Project {

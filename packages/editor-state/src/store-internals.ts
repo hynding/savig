@@ -560,7 +560,17 @@ export interface EditorState {
    *  resolved via selectActiveObjects so a text object inside a symbol still finds its (global)
    *  asset. No-op (silent) when the selected object's asset isn't `kind: 'text'` — mirrors
    *  setVectorStyle/setVectorColor/setVectorGradient's silent kind-mismatch guard. One commit. */
-  setTextAssetFields(patch: Partial<Pick<TextAsset, 'content' | 'fontSize' | 'fill' | 'fontFamily' | 'textAnchor'>>): void;
+  /** Patch the selected text's asset. A key set to `undefined` is removed (rich-text fields stay
+   *  absent, for parity). */
+  setTextAssetFields(
+    patch: Partial<
+      Pick<
+        TextAsset,
+        | 'content' | 'fontSize' | 'fill' | 'fontFamily' | 'textAnchor' | 'width' | 'align' | 'lineHeight'
+        | 'paragraphSpacing' | 'bold' | 'italic' | 'underline' | 'letterSpacing' | 'styles'
+      >
+    >,
+  ): void;
   deleteSelectedNode(): void;
   insertNode(ring: number, segmentIndex: number, t: number): void;
   toggleSelectedNodeSmooth(): void;

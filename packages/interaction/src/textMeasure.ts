@@ -1,4 +1,5 @@
-import type { LocalRect, PathData } from '@savig/engine';
+import { computeTextBreaks, measureTextRun } from '@savig/engine';
+import type { LocalRect, PathData, TextAsset } from '@savig/engine';
 
 /** Everything that affects glyph metrics for a text asset (mirrors the Stage's `<text>`
  *  attributes: x=0 y=0, dominant-baseline text-before-edge, plus these). */
@@ -81,4 +82,26 @@ export function charStarts(t: TextMeasureInput): number[] {
 /** A stable key for an outline request (hosts that outline asynchronously pass results by key). */
 export function textOutlineKey(t: TextMeasureInput): string {
   return `${t.fontSize}|${t.fontFamily ?? ''}|${t.textAnchor ?? 'start'}|${t.content}`;
+}
+
+/** A wrapped text's soft line breaks, measured with the registered fonts (or the estimate). The
+ *  editor and agent tools store the result in `TextAsset.breaks`. Undefined without `width`. */
+export function measureTextBreaks(asset: TextAsset): number[] | undefined {
+  if (asset.width === undefined) return undefined;
+  return computeTextBreaks(asset, measureTextRun);
+}
+
+/** A copy of `asset` with `breaks` matching its content and wrap width (the same object when
+ *  nothing changes), so every renderer breaks lines where the author saw them. */
+export function withMeasuredBreaks(asset: TextAsset): TextAsset {
+  const next = measureTextBreaks(asset);
+  const cur = asset.breaks;
+  if (next === undefined) {
+    if (cur === undefined) return asset;
+    const rest = { ...asset };
+    delete rest.breaks;
+    return rest;
+  }
+  if (cur && cur.length === next.length && cur.every((b, i) => b === next[i])) return asset;
+  return { ...asset, breaks: next };
 }

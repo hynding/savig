@@ -15,6 +15,7 @@
 import {
   bakeGroupIntoChild,
   buttonStatesOf,
+  isRichText,
   mapPoint,
   sampleObject,
   type Asset,
@@ -113,6 +114,7 @@ export function breakApart(objects: SceneObject[], assets: Asset[], ids: string[
     else if (asset?.kind === 'text') {
       if (obj.textPath) r = 'it is set on a path';
       else if (obj.isMask) r = 'it is a mask';
+      else if (isRichText(asset)) r = 'it has several lines or styles (rich text)';
       else r = Array.from(asset.content).length > 1
         ? breakText(state.objects, state.assets, obj, asset, notes)
         : outlineText(state.objects, state.assets, obj, asset, outline, notes);

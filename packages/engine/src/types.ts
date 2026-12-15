@@ -525,6 +525,47 @@ export interface TextAsset {
   /** Global swatch links (roadmap 12), as on `VectorStyle`. */
   fillSwatch?: string;
   strokeSwatch?: string;
+  // Rich text (roadmap 17, spec 2026-12-15-rich-text-design). Every field is optional; a text
+  // with none of them (and no newline in `content`) renders exactly as before.
+  /** Wrap width in px. Absent = no wrapping (each paragraph is one line). */
+  width?: number;
+  /** Paragraph alignment. Absent = from `textAnchor` (start/middle/end). `justify` needs `width`. */
+  align?: TextAlign;
+  /** Line height as a multiple of the line's largest font size (default 1.2). */
+  lineHeight?: number;
+  /** Extra space after each paragraph, px. */
+  paragraphSpacing?: number;
+  /** Block-wide style (style ranges override per character). */
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  /** Extra space between letters, px. */
+  letterSpacing?: number;
+  /** Per-character style overrides over code-point ranges of `content`; later ranges win. */
+  styles?: TextStyleRange[];
+  /** Baked soft line breaks: code-point offsets where a wrapped line starts. Measured with real
+   *  fonts by the editor / agent tools so every renderer breaks lines in the same places; absent
+   *  = computed from estimated glyph widths. Ignored without `width`. */
+  breaks?: number[];
+}
+
+export type TextAlign = 'left' | 'center' | 'right' | 'justify';
+
+/** Style overrides for one run of characters in a text (roadmap 17 rich text). */
+export interface TextSpanStyle {
+  fontSize?: number;
+  fontFamily?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  fill?: string;
+  letterSpacing?: number;
+}
+
+/** A style override over code points [start, end) of the content. */
+export interface TextStyleRange extends TextSpanStyle {
+  start: number;
+  end: number;
 }
 
 /** A bitmap image asset (spec 2026-11-15-bitmap-import): a `SceneObject` referencing it renders the

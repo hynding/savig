@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla';
-import { autoBakeDrivers, autoBakeSprings, autoRebakeTweens } from './autoRebake';
+import { autoBakeDrivers, autoBakeSprings, autoBakeTextBreaks, autoRebakeTweens } from './autoRebake';
 import { currentHistoryLabel, labelActions, DEFAULT_HISTORY_LABEL } from './historyLabels';
 import {
   createProject,
@@ -290,7 +290,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     // driven tracks re-bake (2026-12-14-data-drivers).
     const prev = get().history.present;
     set({
-      history: pushHistory(get().history, autoBakeSprings(prev, autoRebakeTweens(prev, autoBakeDrivers(prev, next)))),
+      history: pushHistory(get().history, autoBakeSprings(prev, autoRebakeTweens(prev, autoBakeTextBreaks(prev, autoBakeDrivers(prev, next))))),
       historyLabels: pushHistory(syncedLabels(get()), currentHistoryLabel()),
     });
   },
@@ -2216,6 +2216,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     const asset = project.assets.find((a) => a.id === obj.assetId);
     if (!asset || asset.kind !== 'text') return; // silent guard — setVectorStyle/Color/Gradient precedent
     const next: TextAsset = { ...asset, ...patch };
+    for (const k of Object.keys(patch) as (keyof typeof patch)[]) if (patch[k] === undefined) delete next[k];
     get().commit({ ...project, assets: project.assets.map((a) => (a.id === asset.id ? next : a)) });
   },
   selectShapeKeyframe(ref) {

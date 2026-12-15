@@ -1,7 +1,7 @@
 // Pure object-snapping for the select-tool move drag (editor-only chrome; never
 // touches geometry data, export, the runtime, or persistence). See spec slice 33.
 
-import { pathBounds, resolveAnchor, sampleObject, shapeLocalBBox, parentGroupOf, mapPoint, skewOffset, tiltOffset } from '@savig/engine';
+import { isRichText, measureTextRun, richTextBox, pathBounds, resolveAnchor, sampleObject, shapeLocalBBox, parentGroupOf, mapPoint, skewOffset, tiltOffset } from '@savig/engine';
 import type { Asset, LocalRect, RenderState, SceneObject } from '@savig/engine';
 import { getTextMeasurer } from './textMeasure';
 
@@ -160,6 +160,10 @@ export function resolveObjectAnchor(
   if (asset.kind === 'svg' || asset.kind === 'image') {
     const anchor = resolveAnchor(obj, state, undefined);
     return { anchorX: anchor.anchorX, anchorY: anchor.anchorY, bbox: { x: 0, y: 0, width: asset.width, height: asset.height } };
+  }
+  if (asset.kind === 'text' && isRichText(asset) && !obj.textPath) {
+    // Rich text (roadmap 17): the wrap box, or the widest line measured with the registered fonts.
+    return { anchorX: obj.anchorX, anchorY: obj.anchorY, bbox: richTextBox(asset, measureTextRun) };
   }
   if (asset.kind === 'text') {
     // Real glyph metrics when the app registered a DOM measurer (setTextMeasurer); the
