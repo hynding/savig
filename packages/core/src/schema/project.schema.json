@@ -2355,6 +2355,50 @@
         },
         "strokeSwatch": {
           "type": "string"
+        },
+        "width": {
+          "type": "number",
+          "description": "Wrap width in px. Absent = no wrapping (each paragraph is one line)."
+        },
+        "align": {
+          "$ref": "#/definitions/TextAlign",
+          "description": "Paragraph alignment. Absent = from `textAnchor` (start/middle/end). `justify` needs `width`."
+        },
+        "lineHeight": {
+          "type": "number",
+          "description": "Line height as a multiple of the line's largest font size (default 1.2)."
+        },
+        "paragraphSpacing": {
+          "type": "number",
+          "description": "Extra space after each paragraph, px."
+        },
+        "bold": {
+          "type": "boolean",
+          "description": "Block-wide style (style ranges override per character)."
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "underline": {
+          "type": "boolean"
+        },
+        "letterSpacing": {
+          "type": "number",
+          "description": "Extra space between letters, px."
+        },
+        "styles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TextStyleRange"
+          },
+          "description": "Per-character style overrides over code-point ranges of `content`; later ranges win."
+        },
+        "breaks": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Baked soft line breaks: code-point offsets where a wrapped line starts. Measured with real fonts by the editor / agent tools so every renderer breaks lines in the same places; absent = computed from estimated glyph widths. Ignored without `width`."
         }
       },
       "required": [
@@ -2367,6 +2411,53 @@
       ],
       "additionalProperties": false,
       "description": "A text asset (M5 slice 9): a `SceneObject` referencing it renders as an SVG `<text>`. Positioned by the object's base transform (text-before-edge baseline, so base.y is the top); animates via the generic transform/opacity tracks (content/style are static in v1)."
+    },
+    "TextAlign": {
+      "type": "string",
+      "enum": [
+        "left",
+        "center",
+        "right",
+        "justify"
+      ]
+    },
+    "TextStyleRange": {
+      "type": "object",
+      "properties": {
+        "fontSize": {
+          "type": "number"
+        },
+        "fontFamily": {
+          "type": "string"
+        },
+        "bold": {
+          "type": "boolean"
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "underline": {
+          "type": "boolean"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "letterSpacing": {
+          "type": "number"
+        },
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "description": "A style override over code points [start, end) of the content."
     },
     "ImageAsset": {
       "type": "object",

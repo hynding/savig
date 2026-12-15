@@ -15,8 +15,12 @@ import {
   renderGif,
   renderSpriteSheet,
   migrateFile,
+  installNodeTextMetrics,
   type Region,
 } from '@savig/core/node';
+
+// Real font metrics (resvg) for Break Apart and rich text layout, as the MCP server does.
+installNodeTextMetrics();
 import { FORMAT_VERSION, SAVIG_VERSION, type Project } from '@savig/engine';
 import {
   describeVersionReport,

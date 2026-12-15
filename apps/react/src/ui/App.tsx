@@ -13,8 +13,9 @@ import { useAutosave } from './hooks/useAutosave';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { usePresetLibrary } from './hooks/usePresetLibrary';
 import { setTextMeasurer, setTextCharMeasurer } from '@savig/interaction';
+import { setTextRunMeasurer } from '@savig/engine';
 import { domCharStarts } from './text/textOutline';
-import { domTextMeasurer } from './text/measureText';
+import { domTextMeasurer, domTextRunWidth } from './text/measureText';
 import { FileToolbar } from './components/FileToolbar/FileToolbar';
 import { TransportControls } from './components/TransportControls/TransportControls';
 import { ToolPalette } from './components/Toolbar/ToolPalette';
@@ -109,9 +110,11 @@ export function App() {
   useEffect(() => {
     setTextMeasurer(domTextMeasurer);
     setTextCharMeasurer(domCharStarts); // Break Apart's letter positions (roadmap 16)
+    setTextRunMeasurer(domTextRunWidth); // rich text line breaks (roadmap 17)
     return () => {
       setTextMeasurer(null);
       setTextCharMeasurer(null);
+      setTextRunMeasurer(null);
     };
   }, []);
 

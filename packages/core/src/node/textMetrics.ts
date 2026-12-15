@@ -3,7 +3,7 @@
  *  renders). resvg's `toString()` turns text into paths, one per differently-filled span, so
  *  colour-coding each character tells us which path is which. */
 import { Resvg } from '@resvg/resvg-js';
-import { parsePathD, type PathData, type PathNode } from '@savig/engine';
+import { getTextRunMeasurer, parsePathD, setTextRunMeasurer, type PathData, type PathNode, type ResolvedTextStyle } from '@savig/engine';
 import {
   getTextCharMeasurer, getTextOutliner, setTextCharMeasurer, setTextOutliner,
   type TextMeasureInput, type TextOutlineRegion,
@@ -154,8 +154,38 @@ export function resvgOutline(t: TextMeasureInput): TextOutlineRegion[] | null {
   return [{ path: rings[0], rings: rings.slice(1) }];
 }
 
+const runCache = new Map<string, number | null>();
+
+/** Rich text (roadmap 17): the advance of a styled run (letter spacing excluded), from where a
+ *  probe glyph lands after it compared with the probe set alone. */
+export function resvgRunWidth(text: string, style: ResolvedTextStyle): number | null {
+  if (text.length > MAX_CHARS || !(style.fontSize > 0)) return null;
+  if (text === '') return 0;
+  const key = `${style.fontSize}|${style.fontFamily ?? ''}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${text}`;
+  const hit = runCache.get(key);
+  if (hit !== undefined) return hit;
+  const attrs =
+    `x="0" y="0" font-size="${style.fontSize}"${style.fontFamily ? ` font-family="${esc(style.fontFamily)}"` : ''}` +
+    ` font-weight="${style.bold ? 'bold' : 'normal'}" font-style="${style.italic ? 'italic' : 'normal'}" dominant-baseline="text-before-edge"`;
+  const line = `<text ${attrs} xml:space="preserve" fill="#000001">${esc(text)}<tspan fill="#000002">H</tspan></text>`;
+  const alone = `<text ${attrs} fill="#000003">H</text>`;
+  let w: number | null = null;
+  try {
+    const paths = pathsByFill(dump(line + alone, style.fontSize * (Array.from(text).length + 2) * 2));
+    const a = minX(paths.get('#000002') ?? []);
+    const b = minX(paths.get('#000003') ?? []);
+    if (a !== null && b !== null) w = Math.max(0, a - b);
+  } catch {
+    w = null;
+  }
+  runCache.set(key, w);
+  if (runCache.size > 4096) runCache.delete(runCache.keys().next().value!);
+  return w;
+}
+
 /** Register the resvg measurer and outliner unless the host already registered its own. */
 export function installNodeTextMetrics(): void {
   if (!getTextCharMeasurer()) setTextCharMeasurer(resvgCharStarts);
   if (!getTextOutliner()) setTextOutliner(resvgOutline);
+  if (!getTextRunMeasurer()) setTextRunMeasurer(resvgRunWidth);
 }

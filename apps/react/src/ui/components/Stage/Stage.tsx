@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of } from '@savig/engine';
+import { isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of } from '@savig/engine';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
 import type { CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
 import { guideSnapTargets, groupBBox, groupAABB, instanceAABB, entityAABB, isSymbolInstance, multiSelectionAABB, objectAABB, resolveObjectAnchor, nodeSnapVertices, type AABB } from '@savig/interaction';
@@ -1860,6 +1860,23 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                 // identity transform (frame.ts), so no JSX-level branching is needed here.
                 const resolvedTextPath = o.textPath ? resolveTextPath(project, o, time) : null;
                 const textPathId = `savig-textpath-${renderId}`;
+                if (!resolvedTextPath && isRichText(asset)) {
+                  // Rich text (roadmap 17): the shared engine markup (lines, styles, animator
+                  // pieces), exactly what the export writes.
+                  return (
+                    <g
+                      key={renderId}
+                      ref={register(renderId)}
+                      data-testid={`object-${renderId}`}
+                      data-savig-object={renderId}
+                      data-selected={topId === selectedId}
+                      className={styles.object}
+                      onPointerDown={(e) => onObjectPointerDown(topId, e)}
+                      onDoubleClick={() => onObjectDoubleClick(topId)}
+                      dangerouslySetInnerHTML={{ __html: richTextElement(asset, o.textAnimator, time, measureTextRun) }}
+                    />
+                  );
+                }
                 return (
                   <g
                     key={renderId}
