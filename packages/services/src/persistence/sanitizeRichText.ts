@@ -1,10 +1,10 @@
-import { TEXT_ALIGNS, TEXT_MAX_LINE_HEIGHT, TEXT_MAX_STYLES, TEXT_MAX_WIDTH, validTextBreaks } from '@savig/engine';
+import { isTextField, TEXT_ALIGNS, TEXT_MAX_LINE_HEIGHT, TEXT_MAX_STYLES, TEXT_MAX_WIDTH, validTextBreaks } from '@savig/engine';
 import type { Project, TextAsset, TextStyleRange } from '@savig/engine';
 
 // Rich text (roadmap 17, spec 2026-12-15-rich-text-design): load-time check of a text asset's
 // optional layout and style fields. Malformed values are dropped (never guessed), numbers are
 // clamped to the supported ranges, and a text with none of them is returned untouched.
-const RICH_KEYS = ['width', 'align', 'lineHeight', 'paragraphSpacing', 'bold', 'italic', 'underline', 'letterSpacing', 'styles', 'breaks'] as const;
+const RICH_KEYS = ['width', 'align', 'lineHeight', 'paragraphSpacing', 'bold', 'italic', 'underline', 'letterSpacing', 'styles', 'breaks', 'field'] as const;
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -42,6 +42,7 @@ export function sanitizeTextAssetRich(a: TextAsset): TextAsset {
     if (styles.length > 0) out.styles = styles;
   }
   if (out.width !== undefined && validTextBreaks(raw.breaks, n)) out.breaks = (raw.breaks as number[]).slice();
+  if (isTextField(raw.field)) out.field = { ...raw.field };
   return out;
 }
 

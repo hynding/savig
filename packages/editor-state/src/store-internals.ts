@@ -571,7 +571,7 @@ export interface EditorState {
       Pick<
         TextAsset,
         | 'content' | 'fontSize' | 'fill' | 'fontFamily' | 'textAnchor' | 'width' | 'align' | 'lineHeight'
-        | 'paragraphSpacing' | 'bold' | 'italic' | 'underline' | 'letterSpacing' | 'styles'
+        | 'paragraphSpacing' | 'bold' | 'italic' | 'underline' | 'letterSpacing' | 'styles' | 'field'
       >
     >,
   ): void;

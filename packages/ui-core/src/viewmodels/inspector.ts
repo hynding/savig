@@ -9,6 +9,7 @@ import {
   DEFAULT_LINE_HEIGHT,
   textAlignOf,
   textStyleAt,
+  textFieldPlaceholders,
   WIDTH_PRESETS,
   sceneMarkers,
   buttonStatesOf,
@@ -595,6 +596,8 @@ export interface InspectorTextVM {
   paragraphSpacing: number;
   /** The text is open for typing on the Stage. */
   editing: boolean;
+  /** Dynamic / input field settings (roadmap 17), or null for static text. */
+  field: { kind: 'dynamic' | 'input'; variable: string; maxChars: number | null; restrict: string; placeholders: string[] } | null;
 }
 
 /** Per-character text animation (spec 2026-11-16-text-animator), on a text object. */
@@ -1105,6 +1108,9 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
       lineHeight: asset.lineHeight ?? DEFAULT_LINE_HEIGHT,
       paragraphSpacing: asset.paragraphSpacing ?? 0,
       editing: te !== null,
+      field: asset.field
+        ? { kind: asset.field.kind, variable: asset.field.variable ?? '', maxChars: asset.field.maxChars ?? null, restrict: asset.field.restrict ?? '', placeholders: textFieldPlaceholders(asset.content) }
+        : null,
     };
   }
 

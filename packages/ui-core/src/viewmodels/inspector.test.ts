@@ -492,6 +492,7 @@ describe('inspectorViewModel — text content/style panel (add-text tool, task 3
       lineHeight: 1.2,
       paragraphSpacing: 0,
       editing: false,
+      field: null,
     });
   });
 

@@ -8,6 +8,7 @@ import { buttonInstanceIds } from '../button';
 import type { Behavior, BehaviorAction, ButtonState, GlobalEventKind, ObjectOverride, PointerEventKind, Project, SceneObject } from '../types';
 import { parse, type ParseResult, type Value } from './parse';
 import { evaluate, type EvalEnv } from './evaluate';
+import { inputFieldInitials } from '../textFields';
 
 /** Injected by the consumer (editor preview / exported runtime). The session never touches DOM
  *  or WebAudio directly — every playback intent and clock read goes through this. `seek(t)`
@@ -34,6 +35,9 @@ export interface InteractiveSession {
   tickTo(masterTime: number, playing: boolean): void;
   overrides(): ReadonlyMap<string, ObjectOverride>;
   vars(): ReadonlyMap<string, Value>;
+  /** Set a variable from outside a handler (an input text field the viewer types in). Notifies
+   *  when the value changed. */
+  setVar(name: string, value: Value): void;
   /** Button symbols (spec 2026-11-19-button-symbols): the state of every button instance that is
    *  not in Up — 'over' while hovered, 'down' while hovered and pressed. Keyed by authored id;
    *  pass it to the frame painter as `buttonStates`. */
@@ -62,6 +66,8 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
   // --- State --------------------------------------------------------------------------------
   const declaredInitials = new Map<string, Value>();
   for (const v of project.interactions?.variables ?? []) declaredInitials.set(v.name, v.initial);
+  // Input text fields (roadmap 17) start with their own text.
+  for (const [k, v] of inputFieldInitials(project)) if (!declaredInitials.has(k)) declaredInitials.set(k, v);
   const vars = new Map<string, Value>(declaredInitials);
   const overrides = new Map<string, ObjectOverride>();
   let hoverChain: string[] = [];
@@ -416,6 +422,11 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     tickTo,
     overrides: () => overrides,
     vars: () => vars,
+    setVar: (name: string, value: Value) => {
+      if (vars.get(name) === value) return;
+      vars.set(name, value);
+      notify();
+    },
     buttonStates: () => buttonStateMap,
     onChange: (cb: () => void) => {
       listeners.add(cb);

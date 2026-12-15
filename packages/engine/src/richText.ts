@@ -51,6 +51,7 @@ export function isRichText(a: TextAsset): boolean {
     a.underline !== undefined ||
     a.letterSpacing !== undefined ||
     (a.styles !== undefined && a.styles.length > 0) ||
+    a.field !== undefined ||
     a.content.includes('\n')
   );
 }

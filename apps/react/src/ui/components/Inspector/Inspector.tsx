@@ -1830,6 +1830,59 @@ export function Inspector() {
             <label htmlFor="insp-paragraph spacing">paragraph spacing</label>
             <NumberField label="paragraph spacing" value={text.paragraphSpacing} min={0} onCommit={(n) => intents.setTextAssetFields({ paragraphSpacing: n || undefined })} />
           </div>
+          <div className={styles.group}>Field</div>
+          <div className={styles.row}>
+            <label htmlFor="insp-text-field">type</label>
+            <select
+              id="insp-text-field"
+              aria-label="text field type"
+              value={text.field?.kind ?? 'static'}
+              onChange={(e) => {
+                const k = e.target.value;
+                if (k === 'static') intents.setTextAssetFields({ field: undefined });
+                else if (k === 'dynamic') intents.setTextAssetFields({ field: { kind: 'dynamic' } });
+                else intents.setTextAssetFields({ field: { kind: 'input', variable: text.field?.variable || 'answer' } });
+              }}
+            >
+              <option value="static">static</option>
+              <option value="dynamic">dynamic (shows {'{variables}'})</option>
+              <option value="input">input (viewer types)</option>
+            </select>
+          </div>
+          {text.field?.kind === 'dynamic' && (
+            <div className={styles.row} data-testid="text-field-hint">
+              {text.field.placeholders.length > 0 ? `Shows: ${text.field.placeholders.join(', ')}` : 'Write {name} in the text to show the variable name.'}
+            </div>
+          )}
+          {text.field?.kind === 'input' && (
+            <>
+              <div className={styles.row}>
+                <label htmlFor="insp-field variable">variable</label>
+                <TextField
+                  label="field variable"
+                  value={text.field.variable}
+                  onCommit={(v) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) && intents.setTextAssetFields({ field: { ...text.field!, kind: 'input', variable: v, maxChars: text.field!.maxChars ?? undefined, restrict: text.field!.restrict || undefined } })}
+                />
+              </div>
+              <div className={styles.row}>
+                <label htmlFor="insp-max characters">max characters</label>
+                <NumberField
+                  label="max characters"
+                  value={text.field.maxChars ?? 0}
+                  min={0}
+                  onCommit={(n) => intents.setTextAssetFields({ field: { kind: 'input', variable: text.field!.variable, ...(n > 0 ? { maxChars: Math.round(n) } : {}), ...(text.field!.restrict ? { restrict: text.field!.restrict } : {}) } })}
+                />
+              </div>
+              <div className={styles.row}>
+                <label htmlFor="insp-allowed characters">allowed characters</label>
+                <TextField
+                  label="allowed characters"
+                  value={text.field.restrict}
+                  onCommit={(v) => intents.setTextAssetFields({ field: { kind: 'input', variable: text.field!.variable, ...(text.field!.maxChars ? { maxChars: text.field!.maxChars } : {}), ...(v ? { restrict: v } : {}) } })}
+                />
+              </div>
+            </>
+          )}
         </>
       )}
       {textAnimation && <TextAnimationSection vm={textAnimation} intents={intents} />}

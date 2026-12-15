@@ -1,4 +1,10 @@
 import {
+  filterFieldInput,
+  measureTextRun,
+  richTextElement,
+  textAlignOf,
+  textFieldDisplay,
+  withFieldDisplay,
   isRichText,
   richTextAnimatorAttrs,
   sampleTextAnimator,
@@ -27,7 +33,7 @@ import {
   trimToDashAttrs,
   widthStrokeD,
 } from '@savig/engine';
-import type { ButtonState, Camera, FilterPrimitive, Gradient, InstanceLeaf, Project, TextUnitAttrs } from '@savig/engine';
+import type { ButtonState, Camera, FilterPrimitive, Gradient, InstanceLeaf, Project, SceneObject, TextAsset, TextUnitAttrs, Value } from '@savig/engine';
 
 /** `CSS.escape` where the platform has it (browsers), else the CSSOM serialization algorithm. Bare
  *  Node (headless renders through jsdom, the MCP server, the CLI) has no global `CSS`, which used
@@ -189,7 +195,7 @@ export function computeFrameForScene(
         item.textPathD = resolvedTextPath.worldD;
         item.textPathStartOffset = fmt(resolvedTextPath.startOffset);
       }
-      if (asset?.kind === 'text' && obj.textAnimator) {
+      if (asset?.kind === 'text' && obj.textAnimator && !asset.field) {
         // Rich text (roadmap 17) draws one unit tspan per (line, unit) piece; a text on a path
         // keeps the one-line markup.
         item.textUnits =
@@ -516,5 +522,104 @@ export function applyProjectFrame(
     }
   } else if (existingOverlay) {
     (existingOverlay as unknown as { style: CSSStyleDeclaration }).style.display = 'none';
+  }
+}
+
+// ── Dynamic and input text fields (roadmap 17 slice 3) ───────────────────────────────────────
+// One DOM pass shared by the exported player and the editor's preview: a field's <text> is
+// rebuilt whenever the text it shows changes, and an input field gets a typing box (a
+// foreignObject inside the object's own <g>, so it moves with it) whose edits set the variable.
+
+const XHTML_NS = 'http://www.w3.org/1999/xhtml';
+
+/** The authored object id of a node's renderId (`scene:inst/leaf` → `leaf`). */
+function leafObjectId(renderId: string): string {
+  const afterScene = renderId.slice(renderId.lastIndexOf(':') + 1);
+  return afterScene.slice(afterScene.lastIndexOf('/') + 1);
+}
+
+export function applyTextFields(
+  nodes: Map<string, Element>,
+  fields: Map<string, { object: SceneObject; asset: TextAsset }>,
+  vars: ReadonlyMap<string, Value>,
+  onInput: (variable: string, value: string) => void,
+): void {
+  if (fields.size === 0) return;
+  for (const [renderId, node] of nodes) {
+    const f = fields.get(leafObjectId(renderId));
+    if (!f) continue;
+    const { asset } = f;
+    const display = textFieldDisplay(asset, vars);
+    const doc = node.ownerDocument;
+    let textEl = node.querySelector(':scope > text');
+    if (node.getAttribute('data-savig-field-text') !== display || !textEl) {
+      const holder = doc.createElementNS(SVG_NS, 'g');
+      holder.innerHTML = richTextElement(withFieldDisplay(asset, display), undefined, 0, measureTextRun);
+      const fresh = holder.firstElementChild;
+      if (fresh) {
+        if (textEl) textEl.replaceWith(fresh);
+        else node.insertBefore(fresh, node.firstChild);
+        textEl = fresh;
+      }
+      node.setAttribute('data-savig-field-text', display);
+    }
+    const field = asset.field!;
+    if (field.kind !== 'input' || !field.variable || !textEl) continue;
+    (textEl as SVGElement).style.visibility = 'hidden';
+    let fo = node.querySelector(':scope > foreignObject[data-savig-input]');
+    const multiline = asset.width !== undefined || asset.content.includes('\n');
+    if (!fo) {
+      fo = doc.createElementNS(SVG_NS, 'foreignObject');
+      fo.setAttribute('data-savig-input', field.variable);
+      const box = doc.createElementNS(XHTML_NS, multiline ? 'textarea' : 'input') as HTMLInputElement | HTMLTextAreaElement;
+      box.setAttribute('aria-label', asset.name || field.variable);
+      if (field.maxChars) box.maxLength = field.maxChars;
+      const lh = asset.lineHeight ?? 1.2;
+      box.setAttribute(
+        'style',
+        `box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;border:none;outline:1px solid rgba(127,127,127,.5);` +
+          `background:transparent;resize:none;overflow:hidden;color:${asset.fill};` +
+          `font:${asset.italic ? 'italic ' : ''}${asset.bold ? 'bold ' : ''}${asset.fontSize}px/${lh} ${asset.fontFamily ?? 'sans-serif'};` +
+          `text-align:${textAlignOf(asset) === 'center' ? 'center' : textAlignOf(asset) === 'right' ? 'right' : 'left'}`,
+      );
+      const variable = field.variable;
+      box.addEventListener('input', () => {
+        const clean = filterFieldInput(field, box.value);
+        if (clean !== box.value) box.value = clean;
+        onInput(variable, clean);
+      });
+      // Typing never reaches the player's key behaviors.
+      box.addEventListener('keydown', (e) => e.stopPropagation());
+      box.addEventListener('keyup', (e) => e.stopPropagation());
+      fo.appendChild(box);
+      node.appendChild(fo);
+    }
+    const lines = Math.max(1, display.split('\n').length);
+    const lh = asset.lineHeight ?? 1.2;
+    const width = asset.width ?? Math.max(asset.fontSize * 6, measureTextRun(display, { fontSize: asset.fontSize, fontFamily: asset.fontFamily, bold: !!asset.bold, italic: !!asset.italic, underline: false, fill: asset.fill, letterSpacing: 0 }) + asset.fontSize);
+    const align = textAlignOf(asset);
+    const x = asset.width !== undefined ? 0 : align === 'center' ? -width / 2 : align === 'right' ? -width : 0;
+    fo.setAttribute('x', String(x));
+    fo.setAttribute('y', '0');
+    fo.setAttribute('width', String(width));
+    fo.setAttribute('height', String(Math.max(lines, multiline ? 2 : 1) * asset.fontSize * lh));
+    const box = fo.firstElementChild as HTMLInputElement | HTMLTextAreaElement | null;
+    if (box && doc.activeElement !== box && box.value !== display) box.value = display;
+  }
+}
+
+/** Undo `applyTextFields` (the editor leaving preview): typing boxes go, each field shows its
+ *  authored text again. */
+export function clearTextFields(nodes: Map<string, Element>, fields: Map<string, { object: SceneObject; asset: TextAsset }>): void {
+  for (const [renderId, node] of nodes) {
+    if (!node.hasAttribute('data-savig-field-text')) continue;
+    node.removeAttribute('data-savig-field-text');
+    node.querySelector(':scope > foreignObject[data-savig-input]')?.remove();
+    const f = fields.get(leafObjectId(renderId));
+    const textEl = node.querySelector(':scope > text');
+    if (!f || !textEl) continue;
+    const holder = node.ownerDocument.createElementNS(SVG_NS, 'g');
+    holder.innerHTML = richTextElement(f.asset, undefined, 0, measureTextRun);
+    if (holder.firstElementChild) textEl.replaceWith(holder.firstElementChild);
   }
 }

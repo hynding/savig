@@ -2399,6 +2399,10 @@
             "type": "number"
           },
           "description": "Baked soft line breaks: code-point offsets where a wrapped line starts. Measured with real fonts by the editor / agent tools so every renderer breaks lines in the same places; absent = computed from estimated glyph widths. Ignored without `width`."
+        },
+        "field": {
+          "$ref": "#/definitions/TextField",
+          "description": "Dynamic or input text field (roadmap 17 slice 3). Absent = static text."
         }
       },
       "required": [
@@ -2458,6 +2462,35 @@
       ],
       "additionalProperties": false,
       "description": "A style override over code points [start, end) of the content."
+    },
+    "TextField": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dynamic",
+            "input"
+          ]
+        },
+        "variable": {
+          "type": "string",
+          "description": "Input fields: the variable the typed text goes to."
+        },
+        "maxChars": {
+          "type": "number",
+          "description": "Input fields: the most characters the viewer may type."
+        },
+        "restrict": {
+          "type": "string",
+          "description": "Input fields: the characters the viewer may type, as a character-class body (`0-9`, `a-zA-Z `)."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "A text field (Flash's dynamic / input text). A dynamic field's content is a template: each `{name}` shows the SavigScript variable `name`. An input field is typed into by the viewer in the player and the editor's preview, and keeps its text in `variable` (initially `content`). Static exports show the initial text."
     },
     "ImageAsset": {
       "type": "object",
