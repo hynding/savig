@@ -42,6 +42,14 @@ interface CreateOptions {
   svg: SVGSVGElement;
   project: Project;
   audio: Record<string, string>; // assetId -> base64
+  /** HTML publish settings (roadmap 17): false = start paused on `startTime`; the first click or
+   *  tap on the page starts playback (and audio). Absent = autoplay (parity). */
+  autoplay?: boolean;
+  /** Overrides `project.meta.loop`. */
+  loop?: boolean;
+  /** Seconds: with autoplay off, the frame shown until the first click (playback then starts
+   *  from the beginning, in step with the audio). */
+  posterTime?: number;
 }
 
 const POINTER_KINDS: readonly PointerEventKind[] = ['click', 'pointerdown', 'pointerup'];
@@ -97,6 +105,7 @@ function applyOverridesPassRuntime(nodes: Map<string, Element>, expanded: Map<st
 function create(options: CreateOptions): void {
   const { svg, project, audio } = options;
   const duration = computeProjectDuration(project);
+  const loops = options.loop ?? project.meta.loop;
   const nodes = new Map<string, Element>();
   svg.querySelectorAll('[data-savig-object]').forEach((node) => {
     const id = node.getAttribute('data-savig-object');
@@ -118,7 +127,11 @@ function create(options: CreateOptions): void {
   // to true (existing, pre-M9 behavior: every export autoplays); `host.pause()` clears it,
   // `host.play()` sets it back (so an explicit `play` in the SAME initial handler, or later,
   // still autoplays/resumes normally).
-  let autoplayIntent = true;
+  let autoplayIntent = options.autoplay !== false;
+  const poster = options.autoplay === false && options.posterTime !== undefined && Number.isFinite(options.posterTime) && options.posterTime > 0
+    ? Math.min(options.posterTime, duration > 0 ? duration : options.posterTime)
+    : 0;
+  if (poster > 0) clock = seek(clock, poster);
 
   // Repaints the CURRENT overrides on top of whatever frame is already painted — never calls
   // `tickTo`/`fire*` (binding contract: the paused-repaint path must repaint ONLY, or a `tick`/
@@ -143,7 +156,7 @@ function create(options: CreateOptions): void {
   };
   function loop(timestamp: number): void {
     loopPending = false;
-    clock = advance(clock, timestamp / 1000, duration, project.meta.loop);
+    clock = advance(clock, timestamp / 1000, duration, loops);
     apply(clock.time);
     if (interactiveSession) {
       // tickTo runs exactly once per frame, BEFORE the overrides pass (binding contract).
@@ -249,6 +262,18 @@ function create(options: CreateOptions): void {
   if (autoplayIntent) {
     clock = play(clock, performance.now() / 1000);
     createAudioStarter(project.audioClips, project.audioTracks, audio)();
+  } else if (options.autoplay === false) {
+    // Click to play (publish setting): the first click or tap starts playback and audio.
+    const doc = svg.ownerDocument;
+    const start = (): void => {
+      doc.removeEventListener('pointerdown', start);
+      if (clock.playing) return;
+      if (poster > 0) clock = seek(clock, 0);
+      clock = play(clock, performance.now() / 1000);
+      createAudioStarter(project.audioClips, project.audioTracks, audio)();
+      scheduleLoop();
+    };
+    doc.addEventListener('pointerdown', start);
   }
   // else: an initial sceneStart handler called `host.pause()`/the `stop` action (a "click-to-
   // start" bundle) — `clock.playing` is already false from that call, so leave it there and skip

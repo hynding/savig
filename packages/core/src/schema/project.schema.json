@@ -94,6 +94,10 @@
             "$ref": "#/definitions/TimeMarker"
           },
           "description": "Named timeline markers of a single-scene project (a multi-scene project keeps them on each scene). Absent = none (parity)."
+        },
+        "publish": {
+          "$ref": "#/definitions/PublishSettings",
+          "description": "Publish settings (roadmap 17, spec 2026-12-15-html-publish-settings): how File > Export writes the HTML bundle. Absent = the original bundle, byte for byte (parity)."
         }
       },
       "required": [
@@ -3145,6 +3149,68 @@
       ],
       "additionalProperties": false,
       "description": "A color in the project palette (roadmap 12). A GLOBAL swatch stays linked to the fills and strokes painted from it: changing its color recolors them all."
+    },
+    "PublishSettings": {
+      "type": "object",
+      "properties": {
+        "html": {
+          "$ref": "#/definitions/HtmlPublishSettings"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HtmlPublishSettings": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "fit",
+            "fill",
+            "stretch",
+            "none"
+          ],
+          "description": "How the artboard fills the window: 'fit' (letterbox, the default), 'fill' (cover, crops), 'stretch' (distorts), 'none' (the artboard's own pixel size)."
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "center",
+            "top-left"
+          ],
+          "description": "With scale 'none': centre the artboard in the window (default) or pin it top-left."
+        },
+        "background": {
+          "type": "string",
+          "description": "Page background behind the artboard (CSS color; default #111)."
+        },
+        "autoplay": {
+          "type": "boolean",
+          "description": "false = start paused on the poster frame; a click or tap starts playback. Default true."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "Overrides the document's loop setting in the bundle."
+        },
+        "posterTime": {
+          "type": "number",
+          "description": "Seconds: the frame shown before playback when autoplay is off (default 0)."
+        },
+        "preloader": {
+          "type": "boolean",
+          "description": "A \"Loading…\" screen until the player has started."
+        },
+        "title": {
+          "type": "string",
+          "description": "Page title (default: the document name)."
+        },
+        "separateFiles": {
+          "type": "boolean",
+          "description": "Put the project and audio in separate JSON files next to index.html (needs a web server; smaller HTML, cacheable data). Default false: everything inline, opens from disk."
+        }
+      },
+      "additionalProperties": false,
+      "description": "HTML publish settings. Every field is optional; absent = the original bundle's behavior."
     }
   }
 }

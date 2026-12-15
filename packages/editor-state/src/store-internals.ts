@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -826,6 +826,8 @@ export interface EditorState {
   renameFilterPreset(id: string, name: string): void;
   deleteFilterPreset(id: string): void;
   setFilterPresetLibrary(presets: FilterPreset[]): void;
+  /** HTML publish settings saved in the document (null clears them). One undo step. */
+  setHtmlPublishSettings(settings: HtmlPublishSettings | null): void;
   importFilterPresetPack(json: unknown): { added: number; skipped: number };
   filterPresetPack(name?: string): import('@savig/engine').FilterPresetPack;
   selectFilterKeyframe(ref: FilterKeyframeRef | null): void;

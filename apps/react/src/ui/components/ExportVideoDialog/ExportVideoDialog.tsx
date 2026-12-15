@@ -3,8 +3,8 @@
 // passes overlay !== null to useKeyboard). Snapshot semantics (spec §8): project + binaries
 // are captured ONCE at Export-click and handed to the orchestrator.
 import { useEffect, useRef, useState } from 'react';
-import { computeProjectDuration } from '@savig/engine';
-import { FRAME_SEQUENCE_MAX_FPS, FRAME_SEQUENCE_MAX_WIDTH, SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planFrameSequence, planSpriteSheet, platformHost, zipFrameSequence, type FrameSequenceFormat, type NativeVideoEncoder } from '@savig/services';
+import { computeProjectDuration, type HtmlPublishSettings } from '@savig/engine';
+import { exportProject as buildHtmlBundle, FRAME_SEQUENCE_MAX_FPS, FRAME_SEQUENCE_MAX_WIDTH, SPRITE_SHEET_MAX_FPS, WEBM_MAX_FRAMES, planFrameSequence, planSpriteSheet, platformHost, zipFrameSequence, type FrameSequenceFormat, type NativeVideoEncoder } from '@savig/services';
 import { saveExport } from '../../fileOps';
 import { useEditor } from '../../store/store';
 import { exportVideo, type VideoPhase } from '../../export/videoExport';
@@ -21,7 +21,7 @@ const PHASE_LABEL: Record<VideoPhase, string> = {
   finalize: 'finalizing…',
 };
 
-export type ExportFormat = 'mp4' | 'webm' | 'gif' | 'sprites' | 'apng' | 'webp' | 'frames';
+export type ExportFormat = 'mp4' | 'webm' | 'gif' | 'sprites' | 'apng' | 'webp' | 'frames' | 'html';
 
 /** Default sprite cell width: the artboard, scaled down to at most 256px. */
 const spriteDefaultWidth = (artboardWidth: number) => Math.min(artboardWidth, 256);
@@ -45,6 +45,16 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
   const [rangeTo, setRangeTo] = useState(0); // 0 = to the last frame
   const canSaveFolder = !!platformHost().saveFolder;
   const [asFolder, setAsFolder] = useState(true);
+  // HTML bundle (roadmap 17): publish settings, saved in the document on Export.
+  const isHtml = format === 'html';
+  const [pub, setPub] = useState<HtmlPublishSettings>(() => ({ ...useEditor.getState().history.present.publish?.html }));
+  const setPubField = <K extends keyof HtmlPublishSettings>(k: K, v: HtmlPublishSettings[K] | undefined) =>
+    setPub((p) => {
+      const next = { ...p };
+      if (v === undefined) delete next[k];
+      else next[k] = v;
+      return next;
+    });
   // Sprite sheet only (roadmap 11): grid columns (0 = auto, near-square), cell gap, transparency.
   const isSprites = format === 'sprites';
   const [columns, setColumns] = useState(0);
@@ -106,6 +116,17 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
   }
 
   const start = async () => {
+    if (isHtml) {
+      try {
+        useEditor.getState().setHtmlPublishSettings(Object.keys(pub).length ? pub : null);
+        const s = useEditor.getState();
+        await saveExport(buildHtmlBundle(s.history.present, s.binaries), `${s.history.present.meta.name}.zip`, 'application/zip');
+        onClose();
+      } catch (err) {
+        useEditor.getState().pushToast('error', `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return;
+    }
     const s = useEditor.getState();
     const snapshot = s.history.present; // snapshot (spec §8)
     const binaries = s.binaries;
@@ -200,7 +221,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
       }}
     >
       <div className={styles.panel}>
-        <h2>{isFrames ? 'Export Frame Sequence' : format === 'apng' ? 'Export APNG' : format === 'webp' ? 'Export Animated WebP' : isSprites ? 'Export Sprite Sheet' : isGif ? 'Export GIF' : 'Export Video'}</h2>
+        <h2>{isHtml ? 'Export HTML' : isFrames ? 'Export Frame Sequence' : format === 'apng' ? 'Export APNG' : format === 'webp' ? 'Export Animated WebP' : isSprites ? 'Export Sprite Sheet' : isGif ? 'Export GIF' : 'Export Video'}</h2>
         <label>
           Format
           <select aria-label="Format" value={format} disabled={!!running} onChange={(e) => {
@@ -216,6 +237,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             <option value="apng">Animated PNG (APNG, lossless)</option>
             <option value="webp">Animated WebP (lossless)</option>
             <option value="frames">Frame sequence (PNG / JPEG / SVG)</option>
+            <option value="html">HTML page (zip)</option>
             <option value="sprites">Sprite sheet (PNG + JSON)</option>
           </select>
         </label>
@@ -229,18 +251,71 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             </select>
           </label>
         )}
-        {!isGif && !isSprites && !isAnimImage && !isFrames && !nativeEncoder?.webm && (
+        {isHtml && (
+          <div data-testid="publish-settings">
+            <label>
+              Scale
+              <select aria-label="Scale" value={pub.scale ?? 'fit'} onChange={(e) => setPubField('scale', e.target.value === 'fit' ? undefined : (e.target.value as HtmlPublishSettings['scale']))}>
+                <option value="fit">Fit the window (letterbox)</option>
+                <option value="fill">Fill the window (crop)</option>
+                <option value="stretch">Stretch to the window</option>
+                <option value="none">Artboard size</option>
+              </select>
+            </label>
+            {pub.scale === 'none' && (
+              <label>
+                <input aria-label="Center in the window" type="checkbox" checked={pub.align !== 'top-left'} onChange={(e) => setPubField('align', e.target.checked ? undefined : 'top-left')} />
+                Center in the window
+              </label>
+            )}
+            <label>
+              Background
+              <input aria-label="Page background" type="color" value={/^#[0-9a-f]{6}$/i.test(pub.background ?? '') ? pub.background : '#111111'} onChange={(e) => setPubField('background', e.target.value)} />
+            </label>
+            <label>
+              <input aria-label="Autoplay" type="checkbox" checked={pub.autoplay !== false} onChange={(e) => setPubField('autoplay', e.target.checked ? undefined : false)} />
+              Autoplay (off: click to play)
+            </label>
+            {pub.autoplay === false && (
+              <label>
+                Poster frame at (s)
+                <input aria-label="Poster time" type="number" min={0} step={0.1} value={pub.posterTime ?? 0} onChange={(e) => setPubField('posterTime', Number(e.target.value) > 0 ? Number(e.target.value) : undefined)} />
+              </label>
+            )}
+            <label>
+              Loop
+              <select aria-label="Loop" value={pub.loop === undefined ? 'doc' : pub.loop ? 'on' : 'off'} onChange={(e) => setPubField('loop', e.target.value === 'doc' ? undefined : e.target.value === 'on')}>
+                <option value="doc">As the document ({meta.loop ? 'loops' : 'plays once'})</option>
+                <option value="on">Loop</option>
+                <option value="off">Play once</option>
+              </select>
+            </label>
+            <label>
+              <input aria-label="Preloader" type="checkbox" checked={pub.preloader === true} onChange={(e) => setPubField('preloader', e.target.checked ? true : undefined)} />
+              Loading screen
+            </label>
+            <label>
+              Page title
+              <input aria-label="Page title" type="text" placeholder={meta.name} value={pub.title ?? ''} onChange={(e) => setPubField('title', e.target.value.trim() ? e.target.value : undefined)} />
+            </label>
+            <label>
+              <input aria-label="Separate data files" type="checkbox" checked={pub.separateFiles === true} onChange={(e) => setPubField('separateFiles', e.target.checked ? true : undefined)} />
+              Separate data files (needs a web server)
+            </label>
+          </div>
+        )}
+        {!isGif && !isSprites && !isAnimImage && !isFrames && !isHtml && !nativeEncoder?.webm && (
           <p className={styles.warning} data-testid="webm-disabled-note">
             WebM is temporarily unavailable: the bundled in-browser encoder (ffmpeg.wasm) crashes on real frame
             content. Export MP4 — WebM returns with the server-side encoder.
           </p>
         )}
-        <label>
+        {!isHtml && <label>
           Frames per second
           <input aria-label="Frames per second" type="number" min={1} max={isGif ? GIF_MAX_FPS : isSprites ? SPRITE_SHEET_MAX_FPS : isAnimImage ? ANIMATED_IMAGE_MAX_FPS : isFrames ? FRAME_SEQUENCE_MAX_FPS : 60} value={fps} disabled={!!running}
             onChange={(e) => setFps(Number(e.target.value))} />
-        </label>
-        {!(isFrames && frameFormat === 'svg') && (
+        </label>}
+        {!(isFrames && frameFormat === 'svg') && !isHtml && (
           <label>
             {isSprites ? 'Frame width' : 'Width'}
             <input aria-label="Width" type="number" min={16} max={isGif ? GIF_MAX_WIDTH : isAnimImage ? ANIMATED_IMAGE_MAX_WIDTH : isFrames ? FRAME_SEQUENCE_MAX_WIDTH : 3840} step={2} value={width} disabled={!!running}
@@ -313,7 +388,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             Loop forever
           </label>
         )}
-        {isFrames ? (
+        {isHtml ? null : isFrames ? (
           <p data-testid="export-video-summary">
             {framesPlan
               ? `${framesPlan.frames.length} frames · ${framesPlan.frames[0].name} … · ${framesPlan.width}×${framesPlan.height}px`
@@ -339,7 +414,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         {nativeEncoder && (format === 'mp4' || format === 'webm') && (
           <p data-testid="video-encoder-note">Native encoder: {format === 'mp4' ? nativeEncoder.h264Label : 'VP9 (libvpx)'}</p>
         )}
-        {!running && !isGif && !isSprites && !isAnimImage && !isFrames && !nativeEncoder && duration > 60 && (
+        {!running && !isGif && !isSprites && !isAnimImage && !isFrames && !isHtml && !nativeEncoder && duration > 60 && (
           <p className={styles.warning}>Long project (&gt;60s): single-threaded encoding may take several minutes.</p>
         )}
         {!running && format === 'webm' && !nativeEncoder?.webm && frameCount > WEBM_MAX_FRAMES && (

@@ -68,3 +68,47 @@ describe('buildExportBundle', () => {
     expect(a).toBe(b);
   });
 });
+
+// HTML publish settings (roadmap 17, spec 2026-12-15-html-publish-settings).
+describe('buildExportBundle publish settings', () => {
+  const withSettings = (html: Record<string, unknown>) => ({ ...svgProject(), publish: { html } }) as Project;
+
+  it('parity: no or empty settings give the original page, without the settings embedded', () => {
+    const plain = buildExportBundle(svgProject(), {}, 'X')['index.html'];
+    expect(buildExportBundle(withSettings({}), {}, 'X')['index.html']).toBe(plain);
+    expect(buildExportBundle(withSettings({ scale: 'bogus' }), {}, 'X')['index.html']).toBe(plain);
+  });
+
+  it('scale modes set preserveAspectRatio or a fixed size; background and title are applied safely', () => {
+    expect(buildExportBundle(withSettings({ scale: 'fill' }), {}, 'X')['index.html']).toContain('<svg preserveAspectRatio="xMidYMid slice"');
+    expect(buildExportBundle(withSettings({ scale: 'stretch' }), {}, 'X')['index.html']).toContain('<svg preserveAspectRatio="none"');
+    const none = buildExportBundle(withSettings({ scale: 'none' }), {}, 'X')['index.html'];
+    expect(none).toContain('justify-content:center');
+    const { width, height } = svgProject().meta;
+    expect(none).toContain(`width:${width}px;height:${height}px`);
+    expect(buildExportBundle(withSettings({ scale: 'none', align: 'top-left' }), {}, 'X')['index.html']).not.toContain('justify-content');
+    const page = buildExportBundle(withSettings({ background: '#ff0000', title: '<b>Hi</b>' }), {}, 'X')['index.html'];
+    expect(page).toContain('background:#ff0000');
+    expect(page).toContain('<title>&lt;b&gt;Hi&lt;/b&gt;</title>');
+    expect(buildExportBundle(withSettings({ background: 'red}body{display:none' }), {}, 'X')['index.html']).toContain('background:#111');
+    expect(page).not.toContain('"publish"');
+  });
+
+  it('autoplay, poster, loop and preloader reach the player', () => {
+    const page = buildExportBundle(withSettings({ autoplay: false, posterTime: 1.5, loop: false, preloader: true }), {}, 'X')['index.html'];
+    expect(page).toContain('autoplay: false');
+    expect(page).toContain('posterTime: 1.5');
+    expect(page).toContain('loop: false');
+    expect(page).toContain('<div id="savig-loader" role="status">Loading…</div>');
+    expect(page).toContain("getElementById('savig-loader')");
+    expect(buildExportBundle(withSettings({ posterTime: 2 }), {}, 'X')['index.html']).not.toContain('posterTime');
+  });
+
+  it('separate files move the project and audio out of the page', () => {
+    const files = buildExportBundle(withSettings({ separateFiles: true }), { aud: new Uint8Array([1, 2]) }, 'X');
+    expect(files['index.html']).not.toContain('id="savig-project"');
+    expect(files['index.html']).toContain("fetch('savig-project.json')");
+    expect(JSON.parse(files['savig-project.json']!).meta.name).toBe('Demo');
+    expect(JSON.parse(files['savig-audio.json']!)).toEqual({});
+  });
+});
