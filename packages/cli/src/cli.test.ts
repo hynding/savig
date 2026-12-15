@@ -64,6 +64,7 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
   it('describe and dsl read a ShortDoc', () => {
     const { dir, doc } = setup();
     expect(cli('describe', doc).out).toContain('Short "Demo"');
+    expect(cli('describe', doc, '--outline').out).toMatch(/^- Scene "One"/);
     const back = JSON.parse(cli('dsl', doc).out);
     expect(back.scenes.map((s: { name: string }) => s.name)).toEqual(['One', 'Two']);
     expect(cli('dsl', doc, '-o', join(dir, 'out', 'back.json')).code).toBe(0);
