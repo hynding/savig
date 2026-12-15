@@ -1,11 +1,11 @@
 // Find and Replace (roadmap 17 slice 5, spec 2026-12-15-find-replace-design). The search itself is
 // engine `findInProject` / `replaceInProject`, shared with agents; this slice keeps the panel's
 // query and walks the editor to a hit (scene, symbols to enter, object to select).
-import { ROOT_SCENE_ID, findInProject, findQueryError, replaceInProject, type FindHit, type FindQuery, type Project } from '@savig/engine';
+import { ROOT_SCENE_ID, findInProject, findQueryError, replaceInProject, type FindHit, type FindQuery } from '@savig/engine';
 import { selectActiveSceneId } from '../selectors';
 import type { EditorState, FindPanelQuery, SliceCreator } from '../store-internals';
 
-type FindKeys = 'openFind' | 'closeFind' | 'setFindQuery' | 'setFindReplacement' | 'findNext' | 'goToFindHit' | 'replaceCurrent' | 'replaceAll';
+type FindKeys = 'openFind' | 'closeFind' | 'setFindQuery' | 'setFindReplacement' | 'findNext' | 'goToFindHit' | 'replaceCurrent' | 'replaceAll' | 'revealObject';
 
 /** The engine query for the panel's settings (scope 'scene' = the scene being edited). */
 export function engineFindQuery(s: EditorState): FindQuery {
@@ -25,22 +25,26 @@ export function selectFindResults(s: EditorState): { hits: FindHit[]; error: str
   return { hits: findInProject(s.history.present, q), error: '' };
 }
 
-/** Bring the editor to a hit: its scene, its symbol path, its object selected. */
-function goTo(project: Project, get: () => EditorState, hit: FindHit): void {
+/** Bring the editor to an object: its scene, its symbol path (outermost first), selected. */
+function reveal(get: () => EditorState, target: { sceneId?: string; path?: string[]; objectId?: string }): void {
   const s = get();
-  if (hit.sceneId && project.scenes && hit.sceneId !== selectActiveSceneId(s)) s.selectScene(hit.sceneId);
-  if (!hit.objectId) return;
-  const path = hit.path ?? [];
+  const project = s.history.present;
+  if (target.sceneId && project.scenes && target.sceneId !== selectActiveSceneId(s)) s.selectScene(target.sceneId);
+  if (!target.objectId) return;
+  const path = target.path ?? [];
   const now = get().editPath;
   const same = now.length === path.length && now.every((id, i) => id === path[i]);
   if (!same) {
     get().exitToDepth(0);
     for (const id of path) get().enterSymbol(id);
   }
-  get().selectObject(hit.objectId);
+  get().selectObject(target.objectId);
 }
 
 export const createFindSlice: SliceCreator<FindKeys> = (set, get) => ({
+  revealObject(target) {
+    reveal(get, target);
+  },
   openFind(kind) {
     const f = get().find;
     set({ find: { ...f, open: true, focusRequest: f.focusRequest + 1, query: kind ? { ...f.query, kind } : f.query } });
@@ -64,13 +68,13 @@ export const createFindSlice: SliceCreator<FindKeys> = (set, get) => ({
     const at = hits.findIndex((h) => h.id === get().find.current);
     const next = hits[at < 0 ? (direction > 0 ? 0 : hits.length - 1) : (at + direction + hits.length) % hits.length];
     set({ find: { ...get().find, current: next.id } });
-    goTo(get().history.present, get, next);
+    reveal(get, next);
   },
   goToFindHit(id) {
     const hit = selectFindResults(get()).hits.find((h) => h.id === id);
     if (!hit) return;
     set({ find: { ...get().find, current: hit.id } });
-    goTo(get().history.present, get, hit);
+    reveal(get, hit);
   },
   replaceCurrent() {
     const s = get();
