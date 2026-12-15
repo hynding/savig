@@ -76,6 +76,40 @@ describe('filterPrimitives', () => {
   });
 });
 
+describe('bevel and gradient filters (roadmap 17)', () => {
+  const tags = (o: SceneObject, t = 0) => filterPrimitives(sampleFilters(o, t)).map((p) => p.tag);
+  it('structure depends only on the kind, never on type / knockout / ramp values', () => {
+    for (const kind of ['bevel', 'gradientGlow', 'gradientBevel'] as const) {
+      const base = tags(rect('a', { filters: [createFilter(kind, 'f')] }));
+      expect(base.length).toBeGreaterThan(3);
+      for (const params of [{ type: 1 }, { type: 2, knockout: 1 }, { distance: 0, angle: 200 }] as Record<string, number>[]) {
+        expect(tags(rect('a', { filters: [createFilter(kind, 'f', { params })] }))).toEqual(base);
+      }
+      const ramp = [{ offset: 0, color: '#ff0000', opacity: 0 }, { offset: 0.3, color: '#00ff00' }, { offset: 1, color: '#0000ff' }];
+      expect(tags(rect('a', { filters: [createFilter(kind, 'f', { ramp })] }))).toEqual(base);
+    }
+  });
+
+  it('defaults: bevel is inner, white highlight over black shadow; gradient glow is outer with a ramp', () => {
+    const [b] = sampleFilters(rect('a', { filters: [createFilter('bevel', 'b')] }), 0);
+    expect(b.params).toMatchObject({ type: 0, distance: 4, knockout: 0 });
+    expect(b.color).toBe('#ffffff');
+    expect(b.shadowColor).toBe('#000000');
+    const [g] = sampleFilters(rect('a', { filters: [createFilter('gradientGlow', 'g')] }), 0);
+    expect(g.params).toMatchObject({ type: 1, distance: 0 });
+    expect(g.ramp!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('clamps type and knockout and chains on the previous filter', () => {
+    const o = rect('a', { filters: [createFilter('blur', 'x'), { id: 'v', kind: 'bevel', params: { type: 9, knockout: -1 } }] });
+    const [, v] = sampleFilters(o, 0);
+    expect(v.params.type).toBe(2);
+    expect(v.params.knockout).toBe(0);
+    const prims = filterPrimitives(sampleFilters(o, 0));
+    expect(prims[1].attrs.in).toBe('f0');
+  });
+});
+
 describe('flattenInstances wrapChain', () => {
   const blur = (id = 'fb') => [createFilter('blur', id)];
 

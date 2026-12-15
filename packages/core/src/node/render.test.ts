@@ -250,6 +250,40 @@ describe('core/render filters', () => {
     expect(g).toBeGreaterThan(100);
     expect(b).toBeGreaterThan(100);
   });
+
+  it('bevel lights the top-left inner edge and shades the bottom-right', () => {
+    const img = renderFrameRgba(withFilters(square(), [{ id: 'v', kind: 'bevel', params: { blur: 2, strength: 1, distance: 3, angle: 45 } }]), 0, { width: 100 });
+    const lit = px(img, 41, 41);
+    const shaded = px(img, 58, 58);
+    expect(lit[1]).toBeGreaterThan(shaded[1]);
+    expect(lit[1]).toBeGreaterThan(40);
+    expect(shaded[0]).toBeLessThan(200);
+    // inner bevel stays inside the shape
+    expect(px(img, 36, 36)).toEqual([255, 255, 255]);
+    expect(px(img, 50, 50)[0]).toBeGreaterThan(200);
+  });
+
+  it('gradient glow paints its ramp outside the shape', () => {
+    const img = renderFrameRgba(
+      withFilters(square(), [
+        { id: 'g', kind: 'gradientGlow', params: { blur: 6, strength: 2, distance: 0 }, ramp: [{ offset: 0, color: '#00ff00', opacity: 0 }, { offset: 1, color: '#0000ff', opacity: 1 }] },
+      ]),
+      0,
+      { width: 100 },
+    );
+    const [r, , b] = px(img, 38, 50);
+    expect(b).toBeGreaterThan(r);
+    expect(px(img, 5, 5)).toEqual([255, 255, 255]);
+    expect(px(img, 50, 50)[0]).toBeGreaterThan(200);
+  });
+
+  it('gradient bevel renders and keeps the centre', () => {
+    const img = renderFrameRgba(withFilters(square(), [{ id: 'gb', kind: 'gradientBevel', params: { blur: 2, strength: 1, distance: 3 } }]), 0, { width: 100 });
+    expect(px(img, 50, 50)[0]).toBeGreaterThan(200);
+    expect(px(img, 36, 36)).toEqual([255, 255, 255]);
+    const edge = px(img, 41, 41);
+    expect(edge).not.toEqual([255, 0, 0]);
+  });
 });
 
 // Bitmap import (spec 2026-11-15-bitmap-import): resvg draws an embedded PNG, and guides never raster.

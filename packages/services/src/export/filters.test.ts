@@ -130,6 +130,24 @@ describe('filters — animated SVG (SMIL)', () => {
   });
 });
 
+describe('filters — bevel and gradient filters', () => {
+  it('render in the static export and animate in place in SMIL', () => {
+    const p = fixture();
+    p.objects[0] = {
+      ...p.objects[0],
+      filters: [createFilter('bevel', 'fv'), createFilter('gradientGlow', 'fg')],
+      filterTracks: { 'fv.distance': [createKeyframe(0, 0), createKeyframe(1, 8)] },
+    };
+    const svg = parse(renderSvgDocument(p));
+    const filter = svg.querySelector('filter#savig-filter-a')!;
+    expect(filter).not.toBeNull();
+    expect(filter.querySelectorAll('feComponentTransfer').length).toBeGreaterThan(0);
+    const anim = parse(renderAnimatedSvgDocument(p));
+    const offsets = anim.querySelectorAll('filter#savig-filter-a > feOffset > animate');
+    expect(offsets.length).toBeGreaterThan(0);
+  });
+});
+
 describe('filters — multi-scene', () => {
   it('scene-prefixes filter def ids and wrapper references', () => {
     const base = fixture();
@@ -174,6 +192,29 @@ describe('filters — persistence', () => {
       { id: 'c', kind: 'glow', params: {} },
     ]);
     expect(Object.keys(m.objects[0].filterTracks!)).toEqual(['ok.blur']);
+  });
+
+  it('keeps bevel colors and a clean gradient ramp; drops short or out-of-range ramps', () => {
+    const p = fixture();
+    p.objects[0] = {
+      ...p.objects[0],
+      filters: [
+        { id: 'v', kind: 'bevel', params: { type: 2, knockout: 1 }, color: '#ffffff', shadowColor: '#112233' },
+        { id: 'g', kind: 'gradientGlow', params: {}, ramp: [{ offset: 0, color: '#ff0000', opacity: 0 }, { offset: 2, color: '#00ff00', opacity: 1 }] },
+        { id: 'h', kind: 'gradientBevel', params: {}, ramp: [{ offset: 0, color: '#ff0000' }] },
+        { id: 'k', kind: 'gradientBevel', params: {}, ramp: [{ offset: 0, color: '#ff0000' }, { offset: 0.5, color: '#0000ff' }] },
+        { id: 'x', kind: 'bevel', params: {}, shadowColor: 7 as never },
+      ],
+      filterTracks: undefined,
+    };
+    const m = migrateProject(p);
+    expect(m.objects[0].filters).toEqual([
+      { id: 'v', kind: 'bevel', params: { type: 2, knockout: 1 }, color: '#ffffff', shadowColor: '#112233' },
+      { id: 'g', kind: 'gradientGlow', params: {} },
+      { id: 'h', kind: 'gradientBevel', params: {} },
+      { id: 'k', kind: 'gradientBevel', params: {}, ramp: [{ offset: 0, color: '#ff0000' }, { offset: 0.5, color: '#0000ff' }] },
+      { id: 'x', kind: 'bevel', params: {} },
+    ]);
   });
 
   it('a clean project is returned unchanged', () => {

@@ -205,8 +205,9 @@ export interface BoneSpring {
   baked?: { fps: number; offsets: number[] };
 }
 
-/** Filter kinds (spec 2026-11-13-filters). */
-export type FilterKind = 'blur' | 'dropShadow' | 'glow' | 'adjustColor';
+/** Filter kinds (spec 2026-11-13-filters; bevel and the gradient filters: roadmap 17, spec
+ *  2026-12-15-bevel-gradient-filters). */
+export type FilterKind = 'blur' | 'dropShadow' | 'glow' | 'adjustColor' | 'bevel' | 'gradientGlow' | 'gradientBevel';
 
 /** One entry of an object's filter stack. `params` holds static numeric values (missing ones take
  *  FILTER_DEFAULTS); `color` applies to dropShadow/glow; `enabled: false` skips the filter. */
@@ -215,6 +216,12 @@ export interface ObjectFilter {
   kind: FilterKind;
   params: Record<string, number>;
   color?: string;
+  /** Bevel only: the shadow color (`color` is the highlight). Absent = black. */
+  shadowColor?: string;
+  /** Gradient glow / gradient bevel: the color ramp. Glow maps glow strength 0..1 along it (0 =
+   *  the faint outer edge); bevel maps shadow (0) .. flat (0.5) .. highlight (1). Absent = the
+   *  kind's default ramp. */
+  ramp?: GradientStop[];
   enabled?: boolean;
 }
 

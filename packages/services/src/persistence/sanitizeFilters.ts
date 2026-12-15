@@ -1,4 +1,4 @@
-import { FILTER_PARAMS, isFilterKind } from '@savig/engine';
+import { FILTER_PARAMS, RAMP_FILTER_KINDS, isFilterKind } from '@savig/engine';
 import type { Keyframe, ObjectFilter, Project, SceneObject } from '@savig/engine';
 import { sanitizeAllObjects } from './sanitizeMasks';
 
@@ -24,8 +24,27 @@ function cleanFilter(f: unknown): ObjectFilter | null {
     kind: r.kind,
     params,
     ...(typeof r.color === 'string' ? { color: r.color } : {}),
+    ...(r.kind === 'bevel' && typeof r.shadowColor === 'string' ? { shadowColor: r.shadowColor } : {}),
+    ...(RAMP_FILTER_KINDS.includes(r.kind) ? cleanRamp(r.ramp) : {}),
     ...(r.enabled === false ? { enabled: false } : {}),
   };
+}
+
+const MAX_RAMP_STOPS = 32;
+
+/** A gradient filter's ramp (roadmap 17): 2..32 stops with a finite 0..1 offset and a string
+ *  color; anything else drops the ramp (the kind's default is used). */
+function cleanRamp(v: unknown): { ramp?: ObjectFilter['ramp'] } {
+  if (!Array.isArray(v) || v.length < 2 || v.length > MAX_RAMP_STOPS) return {};
+  const stops: NonNullable<ObjectFilter['ramp']> = [];
+  for (const st of v) {
+    if (!st || typeof st !== 'object') return {};
+    const o = st as Record<string, unknown>;
+    if (typeof o.offset !== 'number' || !Number.isFinite(o.offset) || o.offset < 0 || o.offset > 1 || typeof o.color !== 'string') return {};
+    if (o.opacity !== undefined && !(typeof o.opacity === 'number' && o.opacity >= 0 && o.opacity <= 1)) return {};
+    stops.push({ offset: o.offset, color: o.color, ...(o.opacity !== undefined ? { opacity: o.opacity as number } : {}) });
+  }
+  return { ramp: stops };
 }
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

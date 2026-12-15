@@ -1786,6 +1786,17 @@
         "color": {
           "type": "string"
         },
+        "shadowColor": {
+          "type": "string",
+          "description": "Bevel only: the shadow color (`color` is the highlight). Absent = black."
+        },
+        "ramp": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          },
+          "description": "Gradient glow / gradient bevel: the color ramp. Glow maps glow strength 0..1 along it (0 = the faint outer edge); bevel maps shadow (0) .. flat (0.5) .. highlight (1). Absent = the kind's default ramp."
+        },
         "enabled": {
           "type": "boolean"
         }
@@ -1804,9 +1815,12 @@
         "blur",
         "dropShadow",
         "glow",
-        "adjustColor"
+        "adjustColor",
+        "bevel",
+        "gradientGlow",
+        "gradientBevel"
       ],
-      "description": "Filter kinds (spec 2026-11-13-filters)."
+      "description": "Filter kinds (spec 2026-11-13-filters; bevel and the gradient filters: roadmap 17, spec 2026-12-15-bevel-gradient-filters)."
     },
     "BoneSpec": {
       "type": "object",

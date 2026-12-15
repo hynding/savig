@@ -189,6 +189,39 @@ const BUTTON_STATE_OPTIONS: readonly { state: ButtonState; label: string; title:
   { state: 'hit', label: 'Hit', title: 'Never drawn: widens the area that reacts to the pointer' },
 ];
 
+/** A gradient filter's color ramp (roadmap 17): one row per stop (color, position, opacity). */
+function FilterRampEditor({ label, ramp, onChange }: { label: string; ramp: { offset: number; color: string; opacity: number }[]; onChange: (r: { offset: number; color: string; opacity: number }[]) => void }) {
+  const put = (i: number, patch: Partial<{ offset: number; color: string; opacity: number }>) => onChange(ramp.map((st, k) => (k === i ? { ...st, ...patch } : st)));
+  return (
+    <div className={styles.rampEditor} role="group" aria-label={`${label} ramp`}>
+      <div
+        className={styles.rampPreview}
+        aria-hidden
+        style={{ background: `linear-gradient(to right, ${ramp.map((st) => `${st.color}${Math.round(st.opacity * 255).toString(16).padStart(2, '0')} ${Math.round(st.offset * 100)}%`).join(', ')}), repeating-conic-gradient(#999 0% 25%, #ddd 0% 50%) 0 0 / 8px 8px` }}
+      />
+      {ramp.map((st, i) => (
+        <div key={i} className={styles.row}>
+          <input type="color" aria-label={`${label} stop ${i + 1} color`} value={st.color} onChange={(e) => put(i, { color: e.target.value })} />
+          <NumberField label={`${label} stop ${i + 1} position`} value={st.offset} min={0} max={1} step={0.05} onCommit={(n) => put(i, { offset: n })} />
+          <NumberField label={`${label} stop ${i + 1} opacity`} value={st.opacity} min={0} max={1} step={0.05} onCommit={(n) => put(i, { opacity: n })} />
+          <button type="button" aria-label={`remove ${label} stop ${i + 1}`} title="Remove stop" disabled={ramp.length <= 2} onClick={() => onChange(ramp.filter((_, k) => k !== i))}>✕</button>
+        </div>
+      ))}
+      <button
+        type="button"
+        aria-label={`add ${label} stop`}
+        onClick={() => {
+          const a = ramp[ramp.length - 2];
+          const b = ramp[ramp.length - 1];
+          onChange([...ramp, { offset: (a.offset + b.offset) / 2, color: b.color, opacity: (a.opacity + b.opacity) / 2 }]);
+        }}
+      >
+        + stop
+      </button>
+    </div>
+  );
+}
+
 /** Filters & color effects (spec 2026-11-13-filters): an "Add filter" menu and one card per
  *  filter in stack order — enable toggle, params (keyframed at the playhead when auto-key is on),
  *  color, reorder and remove. Shared by the single-object and group panels. */
@@ -228,27 +261,44 @@ function FiltersSection({ filters, intents }: { filters: InspectorFilterVM[]; in
           {f.params.map((p) => (
             <div key={p.name} className={styles.row}>
               <label>{p.name}{p.animated ? (p.keyedHere ? ' ◆' : ' ◇') : ''}</label>
-              <NumberField
-                label={`${f.label} ${p.name}`}
-                value={p.value}
-                min={p.min}
-                max={p.max}
-                step={p.step}
-                onCommit={(n) => intents.setFilterParam(f.id, p.name, n)}
-              />
+              {p.options ? (
+                <select aria-label={`${f.label} ${p.name}`} value={String(Math.round(p.value))} onChange={(e) => intents.setFilterParam(f.id, p.name, Number(e.target.value))}>
+                  {p.options.map((o, k) => (
+                    <option key={o} value={k}>{o}</option>
+                  ))}
+                </select>
+              ) : p.toggle ? (
+                <input type="checkbox" aria-label={`${f.label} ${p.name}`} title="Show only the effect, not the object" checked={p.value >= 0.5} onChange={(e) => intents.setFilterParam(f.id, p.name, e.target.checked ? 1 : 0)} />
+              ) : (
+                <NumberField
+                  label={`${f.label} ${p.name}`}
+                  value={p.value}
+                  min={p.min}
+                  max={p.max}
+                  step={p.step}
+                  onCommit={(n) => intents.setFilterParam(f.id, p.name, n)}
+                />
+              )}
             </div>
           ))}
           {f.color !== null && (
             <div className={styles.row}>
-              <label>color</label>
+              <label>{f.kind === 'bevel' ? 'highlight' : 'color'}</label>
               <input
                 type="color"
-                aria-label={`${f.label} color`}
+                aria-label={`${f.label} ${f.kind === 'bevel' ? 'highlight color' : 'color'}`}
                 value={f.color}
                 onChange={(e) => intents.setFilterColor(f.id, e.target.value)}
               />
             </div>
           )}
+          {f.shadowColor !== null && (
+            <div className={styles.row}>
+              <label>shadow</label>
+              <input type="color" aria-label={`${f.label} shadow color`} value={f.shadowColor} onChange={(e) => intents.setFilterShadowColor(f.id, e.target.value)} />
+            </div>
+          )}
+          {f.ramp && <FilterRampEditor label={f.label} ramp={f.ramp} onChange={(ramp) => intents.setFilterRamp(f.id, ramp)} />}
         </div>
       ))}
     </>

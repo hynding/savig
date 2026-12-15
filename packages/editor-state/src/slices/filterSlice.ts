@@ -1,7 +1,7 @@
 // Filters & color effects authoring verbs (spec 2026-11-13-filters-design.md, slice 2). Each verb
 // acts on the single selected object (leaf, group or symbol instance) in the active scene (root, a
 // Scene, or an edited symbol), commits one undoable step, and is a no-op without a target.
-import { createFilter, createKeyframe, filterTrackKey, FILTER_DEFAULT_COLOR, FILTER_PARAMS, newId, removeKeyframeAt, snapToFrame, upsertKeyframe, withoutFilterModifiers } from '@savig/engine';
+import { createFilter, createKeyframe, filterTrackKey, FILTER_DEFAULT_COLOR, FILTER_PARAMS, RAMP_FILTER_KINDS, newId, removeKeyframeAt, snapToFrame, upsertKeyframe, withoutFilterModifiers } from '@savig/engine';
 import type { FilterKind, ObjectFilter, SceneObject } from '@savig/engine';
 import { selectActiveObjects, selectActiveScope } from '../selectors';
 import { KF_EPS, NO_KEYFRAME_SELECTION, replaceObjectInScene, type SliceCreator, type StoreGet } from '../store-internals';
@@ -13,6 +13,8 @@ type FilterKeys =
   | 'toggleFilter'
   | 'setFilterParam'
   | 'setFilterColor'
+  | 'setFilterShadowColor'
+  | 'setFilterRamp'
   | 'selectFilterKeyframe'
   | 'removeSelectedFilterKeyframe';
 
@@ -106,6 +108,28 @@ export const createFilterSlice: SliceCreator<FilterKeys> = (set, get) => ({
     const f = t?.obj.filters?.find((x) => x.id === filterId);
     if (!t || !f || FILTER_DEFAULT_COLOR[f.kind] === undefined || typeof color !== 'string') return;
     const next = t.obj.filters!.map((x) => (x.id === filterId ? { ...x, color } : x));
+    t.commit(withFilters(t.obj, next, t.obj.filterTracks));
+  },
+
+  setFilterShadowColor(filterId, color) {
+    const t = target(get);
+    const f = t?.obj.filters?.find((x) => x.id === filterId);
+    if (!t || !f || f.kind !== 'bevel' || typeof color !== 'string') return;
+    const next = t.obj.filters!.map((x) => (x.id === filterId ? { ...x, shadowColor: color } : x));
+    t.commit(withFilters(t.obj, next, t.obj.filterTracks));
+  },
+
+  setFilterRamp(filterId, ramp) {
+    const t = target(get);
+    const f = t?.obj.filters?.find((x) => x.id === filterId);
+    if (!t || !f || !RAMP_FILTER_KINDS.includes(f.kind) || !Array.isArray(ramp) || ramp.length < 2) return;
+    const clean = ramp
+      .filter((st) => st && typeof st.color === 'string' && Number.isFinite(st.offset))
+      .map((st) => ({ offset: Math.min(1, Math.max(0, st.offset)), color: st.color, ...(st.opacity !== undefined && st.opacity !== 1 ? { opacity: Math.min(1, Math.max(0, st.opacity)) } : {}) }))
+      .sort((a, b) => a.offset - b.offset)
+      .slice(0, 32); // the file sanitizer's cap
+    if (clean.length < 2) return;
+    const next = t.obj.filters!.map((x) => (x.id === filterId ? { ...x, ramp: clean } : x));
     t.commit(withFilters(t.obj, next, t.obj.filterTracks));
   },
 
