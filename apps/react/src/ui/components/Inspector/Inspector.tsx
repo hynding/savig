@@ -14,6 +14,7 @@ import { EasingEditor } from '../EasingEditor/EasingEditor';
 import { BehaviorsSection, POINTER_EVENT_KINDS } from './BehaviorsSection';
 import { InteractionsPanel } from './InteractionsPanel';
 import styles from './Inspector.module.css';
+import { FilterPresets } from './FilterPresets';
 import { TraceBitmapSection } from './TraceBitmapSection';
 import { LipSyncSection } from './LipSyncSection';
 import { DriversSection } from './DriversSection';
@@ -244,6 +245,7 @@ function FiltersSection({ filters, intents }: { filters: InspectorFilterVM[]; in
           ))}
         </select>
       </div>
+      <FilterPresets />
       {filters.map((f, i) => (
         <div key={f.id} className={styles.filterCard} data-testid={`filter-card-${i}`} data-filter-kind={f.kind}>
           <div className={styles.filterHead}>
@@ -971,6 +973,8 @@ export function Inspector() {
           <button onClick={() => intents.duplicateSelected()}>Duplicate</button>
           <button onClick={() => intents.deleteSelectedObject()}>Delete</button>
         </div>
+        <div className={styles.group}>Filter presets</div>
+        <FilterPresets allowSave={false} />
       </div>
     );
   }

@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -341,6 +341,9 @@ export interface EditorState {
    *  shared by every project. Not part of the project or its undo history; the app loads and
    *  saves it (browser storage). */
   presetLibrary: MotionPreset[];
+  /** Filter presets (spec 2026-12-15-filter-presets): the user's own filter stacks, shared by every
+   *  project like `presetLibrary`. Not part of the project or its undo history. */
+  filterPresetLibrary: FilterPreset[];
   /** Stage-frame overlay: outline the artboard + dim everything outside it. */
   frameEnabled: boolean;
   /** Timeline horizontal zoom: a multiplier on the base 100 px/s scale (1 = 100%). */
@@ -814,6 +817,17 @@ export interface EditorState {
   setFilterShadowColor(filterId: string, color: string): void;
   /** Gradient glow / bevel: the color ramp (at least two stops). */
   setFilterRamp(filterId: string, ramp: GradientStop[]): void;
+  /** Filter presets (spec 2026-12-15-filter-presets). Save the selected object's filter stack
+   *  (params at the playhead) to the library; returns the new id, or null without filters. */
+  saveFilterPreset(name: string): string | null;
+  /** Apply a preset (own or built-in) to every selected unlocked object in one undo step.
+   *  Returns how many objects changed. */
+  applyFilterPreset(presetId: string, mode?: 'replace' | 'append'): number;
+  renameFilterPreset(id: string, name: string): void;
+  deleteFilterPreset(id: string): void;
+  setFilterPresetLibrary(presets: FilterPreset[]): void;
+  importFilterPresetPack(json: unknown): { added: number; skipped: number };
+  filterPresetPack(name?: string): import('@savig/engine').FilterPresetPack;
   selectFilterKeyframe(ref: FilterKeyframeRef | null): void;
   removeSelectedFilterKeyframe(): void;
   selectObjectOrGroup(id: string): void;
