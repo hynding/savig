@@ -1,7 +1,8 @@
 /** A compact, token-cheap textual summary of a Project, for an agent to reason over instead of
  *  parsing raw JSON. Pure; root + symbol assets covered. */
 import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of, describeDriverSource, CAMERA_FOCAL } from '@savig/engine';
-import type { Asset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
+import { textFieldPlaceholders } from '@savig/engine';
+import type { Asset, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
   if (o.isGroup) return o.frames ? 'frames' : o.bone ? 'bone' : 'group';
@@ -21,6 +22,30 @@ function quoteNotes(notes: string, max = 160): string {
 
 function markerList(markers: TimeMarker[] | undefined): string {
   return (markers ?? []).map((m) => `${JSON.stringify(m.label)}@${round(m.time)}s`).join(', ');
+}
+
+/** Rich text (roadmap 17): "wrap 240 justify lh 1.5 3 styled runs bold FIELD input→name". */
+function richTextParts(a: TextAsset): string[] {
+  const parts: string[] = [`text ${JSON.stringify(a.content.length > 60 ? `${a.content.slice(0, 59)}…` : a.content)}`];
+  const fmt = [
+    a.width !== undefined ? `wrap ${round(a.width)}` : '',
+    a.align && a.align !== 'left' ? a.align : '',
+    a.lineHeight !== undefined ? `lh ${round(a.lineHeight)}` : '',
+    a.paragraphSpacing ? `para +${round(a.paragraphSpacing)}` : '',
+    a.bold ? 'bold' : '',
+    a.italic ? 'italic' : '',
+    a.underline ? 'underline' : '',
+    a.letterSpacing ? `tracking ${round(a.letterSpacing)}` : '',
+    a.styles?.length ? `${a.styles.length} styled run${a.styles.length === 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  if (fmt.length) parts.push(fmt.join(' '));
+  if (a.field?.kind === 'dynamic') {
+    const vars = textFieldPlaceholders(a.content);
+    parts.push(`FIELD dynamic${vars.length ? ` shows {${vars.join('}, {')}}` : ' (no placeholders)'}`);
+  } else if (a.field?.kind === 'input') {
+    parts.push(`FIELD input→${a.field.variable}${a.field.maxChars ? ` max ${a.field.maxChars}` : ''}${a.field.restrict ? ` [${a.field.restrict}]` : ''}`);
+  }
+  return parts;
 }
 
 function describeObject(project: Project, o: SceneObject): string {
@@ -68,6 +93,7 @@ function describeObject(project: Project, o: SceneObject): string {
   const img = !o.isGroup ? project.assets.find((x) => x.id === o.assetId) : undefined;
   if (img?.kind === 'image') parts.push(`image ${img.width}×${img.height}px ${img.mimeType.slice(6)}`);
   if (o.skin) parts.push(`skin → ${o.skin.bones.join(', ')}`);
+  if (img?.kind === 'text') parts.push(...richTextParts(img));
   if (o.textAnimator) {
     const a = o.textAnimator;
     const from = Object.entries(a.from).map(([k, v]) => `${k} ${v}`).join(', ');

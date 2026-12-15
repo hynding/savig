@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle } from '@savig/engine';
+import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -37,7 +37,7 @@ import { setTextAnimation, type TextAnimationInput } from './textAnimator';
 import { groupObjects, placeInstance } from './groups';
 import { setDocumentNotes, setObjectNotes } from './notes';
 import { createSymbolAsset } from '@savig/engine';
-import { sceneContentAABB } from '@savig/interaction';
+import { sceneContentAABB, withMeasuredBreaks } from '@savig/interaction';
 
 export interface ShortKeyframe {
   /** Time in seconds. */
@@ -184,6 +184,21 @@ export interface ShortText extends ShortObjectCommon {
   /** Per-character animation (spec 2026-11-16-text-animator): a full animator, or `preset`
    *  (typewriter, fadeUp, dropIn, wordsUp, scatter, fadeOut) plus overrides. */
   textAnimation?: TextAnimationInput;
+  // Rich text (roadmap 17): a newline in `content` starts a paragraph.
+  /** Wrap width in px (absent = no wrapping). */
+  width?: number;
+  align?: TextAlign;
+  /** Multiple of the line's largest font size (default 1.2). */
+  lineHeight?: number;
+  paragraphSpacing?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  letterSpacing?: number;
+  /** Per-character styles over code points [start, end) of `content`. */
+  styles?: TextStyleRange[];
+  /** A dynamic (`{name}` placeholders) or input (viewer types into `variable`) field. */
+  field?: TextField;
 }
 /** A bitmap image (spec 2026-11-15-bitmap-import): `src` is a base64 PNG/JPEG/GIF/WebP data URL;
  *  (x, y) is the top-left; width/height default to the natural size (one given keeps the aspect). */
@@ -662,6 +677,7 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
         break;
       case 'text':
         ({ project, id } = addText(project, { content: o.content, x: o.x, y: o.y, fontSize: o.fontSize, fontFamily: o.fontFamily, textAnchor: o.textAnchor, fill: o.style?.fill, stroke: o.style?.stroke, strokeWidth: o.style?.strokeWidth, id: o.id, name: o.name }));
+        project = applyShortRichText(project, id, o);
         if (o.textAnimation) project = setTextAnimation(project, id, o.textAnimation);
         break;
       default:
@@ -1195,6 +1211,7 @@ function decompileObjects(project: Project, all: SceneObject[] = project.objects
         ...(o.repeat ? { repeat: o.repeat } : {}),
         ...(o.behaviors?.length ? { behaviors: decompileBehaviors(o.behaviors) } : {}),
         ...(o.textAnimator ? { textAnimation: structuredClone(o.textAnimator) } : {}),
+        ...richTextFieldsOf(asset),
         ...maskFieldsOf(o),
         ...filterFieldsOf(o),
       });
@@ -1368,4 +1385,28 @@ export function decompileProject(source: Project): ShortDoc {
   Object.assign(doc, notesFieldsOf(project));
   if (project.markers?.length) doc.markers = decompileMarkers(project.markers);
   return doc;
+}
+
+const RICH_TEXT_KEYS = ['width', 'align', 'lineHeight', 'paragraphSpacing', 'bold', 'italic', 'underline', 'letterSpacing', 'styles', 'field'] as const;
+
+/** Rich text fields of a ShortText onto its new asset (breaks baked with the registered metrics). */
+function applyShortRichText(project: Project, id: string, o: ShortText): Project {
+  if (!RICH_TEXT_KEYS.some((k) => o[k] !== undefined)) return project;
+  const obj = project.objects.find((x) => x.id === id)!;
+  return {
+    ...project,
+    assets: project.assets.map((a) => {
+      if (a.id !== obj.assetId || a.kind !== 'text') return a;
+      const next: TextAsset = { ...a };
+      for (const k of RICH_TEXT_KEYS) if (o[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = structuredClone(o[k]);
+      return withMeasuredBreaks(next);
+    }),
+  };
+}
+
+/** The rich text fields of a text asset, for the DSL (breaks are re-baked on compile). */
+function richTextFieldsOf(a: TextAsset): Partial<ShortText> {
+  const out: Partial<ShortText> = {};
+  for (const k of RICH_TEXT_KEYS) if (a[k] !== undefined) (out as Record<string, unknown>)[k] = structuredClone(a[k]);
+  return out;
 }

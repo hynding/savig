@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains } from '@savig/engine';
+import { CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -135,6 +135,44 @@ function validateTextAnimators(project: Project, objects: SceneObject[], issues:
       issues.push({ severity: 'error', code: 'text-animator-invalid', message: `object "${o.id}" has a malformed text animation`, objectId: o.id });
     } else if (!isTextObject(project, o)) {
       issues.push({ severity: 'warn', code: 'text-animator-not-text', message: `object "${o.id}" has a text animation but is not a text object (no effect)`, objectId: o.id });
+    }
+  }
+}
+
+/** Rich text and fields (roadmap 17, spec 2026-12-15-rich-text-design): asset-level checks. */
+function validateRichTexts(project: Project, issues: ValidationIssue[]): void {
+  const inputVars = new Map<string, string>();
+  for (const a of project.assets) {
+    if (a.kind !== 'text') continue;
+    const where = `text "${a.id}"`;
+    const n = Array.from(a.content).length;
+    if (a.width !== undefined && !(typeof a.width === 'number' && a.width > 0 && Number.isFinite(a.width))) {
+      issues.push({ severity: 'error', code: 'text-width-invalid', message: `${where} has an invalid wrap width (must be > 0)` });
+    }
+    if (a.align !== undefined && !TEXT_ALIGNS.includes(a.align)) {
+      issues.push({ severity: 'error', code: 'text-align-invalid', message: `${where} has an unknown align "${String(a.align)}"` });
+    } else if (a.align === 'justify' && a.width === undefined) {
+      issues.push({ severity: 'warn', code: 'text-justify-no-width', message: `${where} is justified but has no wrap width (renders left-aligned)` });
+    }
+    if (a.styles !== undefined) {
+      const bad = !Array.isArray(a.styles) || a.styles.some((r) => !r || !Number.isInteger(r.start) || !Number.isInteger(r.end) || r.start < 0 || r.end > n || r.start >= r.end);
+      if (bad) issues.push({ severity: 'error', code: 'text-styles-invalid', message: `${where} has style ranges outside its ${n} characters` });
+    }
+    if (a.width !== undefined && a.breaks !== undefined && !validTextBreaks(a.breaks, n)) {
+      issues.push({ severity: 'error', code: 'text-breaks-invalid', message: `${where} has malformed line breaks (re-bake with bakeTextBreaks)` });
+    }
+    if (a.field === undefined) continue;
+    if (!isTextField(a.field)) {
+      issues.push({ severity: 'error', code: 'text-field-invalid', message: `${where} has a malformed field` });
+      continue;
+    }
+    if (a.field.kind === 'dynamic' && textFieldPlaceholders(a.content).length === 0) {
+      issues.push({ severity: 'warn', code: 'text-field-no-placeholders', message: `${where} is a dynamic field with no {name} placeholders (shows its text unchanged)` });
+    }
+    if (a.field.kind === 'input' && a.field.variable) {
+      const prev = inputVars.get(a.field.variable);
+      if (prev) issues.push({ severity: 'warn', code: 'text-field-shared-variable', message: `${where} and text "${prev}" are both input fields for "${a.field.variable}" (the last one typed wins)` });
+      else inputVars.set(a.field.variable, a.id);
     }
   }
 }
@@ -629,6 +667,9 @@ export function validateProject(project: Project): ValidationIssue[] {
 
   // Drivers (roadmap 16): a driver whose table or column is gone keeps its last bake.
   validateDrivers(project, issues);
+
+  // Rich text + fields (roadmap 17) are asset-level.
+  validateRichTexts(project, issues);
 
   // Interactions (M9) are project-wide too (object behaviors can target ANY scene) — validate
   // once regardless of scenes.

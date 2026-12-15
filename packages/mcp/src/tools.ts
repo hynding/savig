@@ -3,7 +3,7 @@
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
 import { FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
-import type { DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
+import type { DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,6 +33,9 @@ import {
   bakePerspective,
   setCameraModifier,
   setTextAnimation,
+  setTextStyle,
+  setTextField,
+  type TextStyleInput,
   setModifier,
   createMask,
   createButton,
@@ -159,6 +162,9 @@ import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
 import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
 import { toBase64 } from './base64';
+
+/** add_text's paragraph/character keys, applied with setTextStyle after the text exists. */
+const RICH_TEXT_KEYS = ['width', 'align', 'lineHeight', 'paragraphSpacing', 'bold', 'italic', 'underline', 'letterSpacing'] as const;
 
 // Break Apart measures and outlines text with resvg (the same fonts as the PNG renders).
 installNodeTextMetrics();
@@ -1214,8 +1220,15 @@ export const tools: ToolDef[] = [
   },
   {
     name: 'add_text',
-    description: 'Add a text object (title/caption) at (x,y) = its top-left. Optional fontSize, fontFamily, fill, stroke, textAnchor (start/middle/end), id.' + KEY_TARGET_DOC,
-    inputSchema: obj({ content: str, x: num, y: num, fontSize: num, fontFamily: str, fill: str, stroke: str, textAnchor: { type: 'string', enum: ['start', 'middle', 'end'] }, id: str, ...KEY_TARGET }, ['content', 'x', 'y']),
+    description:
+      'Add a text object (title/caption/paragraph) at (x,y) = its top-left. Optional fontSize, fontFamily, fill, stroke, textAnchor (start/middle/end), id. ' +
+      'Paragraph text: `width` wraps lines at that many px, `align` left|center|right|justify, `lineHeight` (x font size, default 1.2), `paragraphSpacing` (px between "\\n" paragraphs), ' +
+      '`bold`, `italic`, `underline`, `letterSpacing` (px). Style part of the text afterwards with set_text_style.' + KEY_TARGET_DOC,
+    inputSchema: obj({
+      content: str, x: num, y: num, fontSize: num, fontFamily: str, fill: str, stroke: str, textAnchor: { type: 'string', enum: ['start', 'middle', 'end'] }, id: str,
+      width: num, align: { type: 'string', enum: ['left', 'center', 'right', 'justify'] }, lineHeight: num, paragraphSpacing: num, bold: bool, italic: bool, underline: bool, letterSpacing: num,
+      ...KEY_TARGET,
+    }, ['content', 'x', 'y']),
     run(session, a) {
       const r = addInScene(session, a, (p) =>
         addText(p, {
@@ -1230,6 +1243,8 @@ export const tools: ToolDef[] = [
           id: a.id as string | undefined,
         }),
       );
+      const rich = Object.fromEntries(RICH_TEXT_KEYS.map((k) => [k, a[k]]).filter(([, v]) => v !== undefined));
+      if (Object.keys(rich).length) session.project = scoped(session, (p) => ({ project: setTextStyle(p, r.id, rich as TextStyleInput) })).project;
       return edited(session, `Added text "${r.id}"${r.where}.`);
     },
   },
@@ -2509,6 +2524,39 @@ export const tools: ToolDef[] = [
       const input = remove ? null : (Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as never);
       session.project = scoped(session, (p) => ({ project: setTextAnimation(p, id as string, input) })).project;
       return edited(session, remove ? `Text animation removed from "${id}".` : `Text animation on "${id}" set.`);
+    },
+  },
+  {
+    name: 'set_text_style',
+    description:
+      'Style a text object. Character style (fontSize, fontFamily, bold, italic, underline, fill, letterSpacing) applies to the whole text, or only to code points ' +
+      '[start, end) when given (mixed styles in one block). Paragraph settings: `width` wraps lines (null = auto width, one line per "\\n"), `align` left|center|right|justify ' +
+      '(justify needs a width), `lineHeight` (x font size), `paragraphSpacing` (px); null clears a setting. `content` replaces the text first (styles follow the edit). ' +
+      'Line breaks are measured with real font metrics and saved in the file.',
+    inputSchema: obj({
+      id: str, content: str, start: num, end: num, fontSize: num, fontFamily: str, bold: bool, italic: bool, underline: bool, fill: str, letterSpacing: num,
+      width: { type: ['number', 'null'] }, align: { type: ['string', 'null'], enum: ['left', 'center', 'right', 'justify', null] },
+      lineHeight: { type: ['number', 'null'] }, paragraphSpacing: { type: ['number', 'null'] },
+    }, ['id']),
+    run(session, a) {
+      const { id, ...fields } = a as Record<string, unknown>;
+      const input = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as TextStyleInput;
+      session.project = scoped(session, (p) => ({ project: setTextStyle(p, id as string, input) })).project;
+      return edited(session, `Text "${id}" styled.`);
+    },
+  },
+  {
+    name: 'set_text_field',
+    description:
+      'Make a text object a field. `kind` "dynamic": every {name} in its text shows that SavigScript variable live (set it with a setVar action or script). ' +
+      '`kind` "input": the viewer types into it in the exported player and preview, and what they type is stored in `variable` (optional `maxChars`, ' +
+      '`restrict` = allowed characters as a regex class body, e.g. "0-9"). The text itself is the starting value. `kind` "static" (or remove: true) makes it plain text again.',
+    inputSchema: obj({ id: str, kind: { type: 'string', enum: ['dynamic', 'input', 'static'] }, variable: str, maxChars: num, restrict: str, remove: bool }, ['id']),
+    run(session, a) {
+      const off = a.remove === true || a.kind === 'static' || a.kind === undefined;
+      const field = off ? null : ({ kind: a.kind, variable: a.variable, maxChars: a.maxChars, restrict: a.restrict } as TextField);
+      session.project = scoped(session, (p) => ({ project: setTextField(p, a.id as string, field) })).project;
+      return edited(session, off ? `Text "${a.id}" is static text.` : `Text "${a.id}" is now a${a.kind === 'input' ? 'n input' : ' dynamic'} field.`);
     },
   },
   {
