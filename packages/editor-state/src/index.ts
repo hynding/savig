@@ -1,5 +1,5 @@
 export { store } from './store';
-export { withHistoryLabel, humanizeAction, transformLabel, DEFAULT_HISTORY_LABEL } from './historyLabels';
+export { withHistoryLabel, humanizeAction, transformLabel, DEFAULT_HISTORY_LABEL, historyStepOf, actionStep, type ReplayStep } from './historyLabels';
 export { TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_STEPS } from './store-internals';
 export { activeSceneDims, canRepeat, isShapeBuilderEligible, isBlendEligible } from './store-internals';
 export * from './selectors';
@@ -12,3 +12,5 @@ export { DEFAULT_SPRAY_OPTIONS } from './store-internals';
 export { CAMERA_AXES, cameraEditable } from './slices/cameraSlice';
 export { DEFAULT_FIND_STATE, type FindState, type FindPanelQuery } from './store-internals';
 export { engineFindQuery, selectFindResults } from './slices/findSlice';
+export type { StoredChord, SavedCommand } from './store-internals';
+export { SAVED_COMMAND_PREFIX, SAVED_COMMAND_MAX_STEPS } from './slices/userCommandsSlice';

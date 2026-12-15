@@ -4,6 +4,7 @@ export * from './commands/chord';
 export * from './commands/shortcutLabel';
 export * from './commands/predicates';
 export * from './commands/registry';
+export * from './commands/userCommands';
 export * from './viewmodels/commandPalette';
 export * from './viewmodels/shortcutsSheet';
 export * from './viewmodels/gettingStarted';

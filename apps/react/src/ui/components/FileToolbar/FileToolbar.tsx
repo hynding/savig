@@ -1,4 +1,5 @@
 import { commandShortcutLabel } from '@savig/ui-core';
+import { useEditor } from '../../store/store';
 import { requestNewProject } from '../../confirmReplace';
 import * as fileOps from '../../fileOps';
 import { isMac } from '../../platform';
@@ -9,7 +10,7 @@ import styles from './FileToolbar.module.css';
 /** Hover tooltip: "Save (⌘S)" when the action has a shortcut, else the plain label. aria-label stays
  *  the plain label (accessible name; keeps `getByRole({ name })` selectors stable). */
 function tooltip(commandId: string, label: string): string {
-  const key = commandShortcutLabel(commandId, isMac);
+  const key = commandShortcutLabel(commandId, isMac, useEditor.getState());
   return key ? `${label} (${key})` : label;
 }
 

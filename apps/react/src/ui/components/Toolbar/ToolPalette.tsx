@@ -33,7 +33,7 @@ const TOOLS: { id: ToolMode; icon: IconName; label: string }[] = [
 /** Hover tooltip text: "Rectangle (R)" when the tool has a shortcut, else "Rectangle". The shortcut
  *  is only in the title — aria-label stays the plain name (accessible name; keeps selectors stable). */
 function tooltip(commandId: string, label: string): string {
-  const key = commandShortcutLabel(commandId, isMac);
+  const key = commandShortcutLabel(commandId, isMac, useEditor.getState());
   return key ? `${label} (${key})` : label;
 }
 

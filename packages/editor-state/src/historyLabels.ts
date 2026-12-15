@@ -7,14 +7,23 @@
 // from the menu, palette or a shortcut wraps itself in its title (withHistoryLabel), which
 // wins over the action name because it is outermost.
 
-const stack: string[] = [];
+/** How to redo an undo step on another selection (roadmap 17 saved commands): run a palette
+ *  command again, or call a store action with the same (JSON) arguments. */
+export type ReplayStep = { command: string } | { action: string; args: unknown[] };
+
+interface Frame {
+  label: string;
+  /** Computed on first commit only (most action calls never commit). */
+  step: ReplayStep | null | (() => ReplayStep | null);
+}
+const stack: Frame[] = [];
 
 /** The fallback label for a commit with no named action around it. */
 export const DEFAULT_HISTORY_LABEL = 'Edit';
 
 /** Run `fn` with `label` as the history label of any commit it makes (outermost label wins). */
-export function withHistoryLabel<T>(label: string, fn: () => T): T {
-  stack.push(label);
+export function withHistoryLabel<T>(label: string, fn: () => T, step: Frame['step'] = null): T {
+  stack.push({ label, step });
   try {
     return fn();
   } finally {
@@ -24,7 +33,68 @@ export function withHistoryLabel<T>(label: string, fn: () => T): T {
 
 /** The label the next commit gets: the outermost running action or command. */
 export function currentHistoryLabel(): string {
-  return stack[0] ?? DEFAULT_HISTORY_LABEL;
+  return stack[0]?.label ?? DEFAULT_HISTORY_LABEL;
+}
+
+/** How the next commit could be replayed: the outermost command or action, if replayable. */
+export function currentHistoryStep(): ReplayStep | null {
+  const f = stack[0];
+  if (!f) return null;
+  if (typeof f.step === 'function') f.step = f.step();
+  return f.step;
+}
+
+// Replay steps ride beside the undo history, keyed by the project each step produced (history
+// snapshots are distinct objects), so undo/redo/jump need no bookkeeping.
+const steps = new WeakMap<object, ReplayStep>();
+
+export function recordHistoryStep(project: object, step: ReplayStep | null): void {
+  if (step) steps.set(project, step);
+  else steps.delete(project);
+}
+
+/** The replay step that produced this history snapshot, if any. */
+export function historyStepOf(project: object): ReplayStep | undefined {
+  return steps.get(project);
+}
+
+// Actions that replace the whole document or move through history: never replayable.
+const NOT_REPLAYABLE = new Set([
+  'commit', 'commitActiveScene', 'applyExternalEdit', 'jumpToHistory', 'undo', 'redo', 'setProject', 'newProject',
+  'openProject', 'loadProject', 'squashHistorySince', 'runReplaySteps',
+]);
+const MAX_REPLAY_ARGS = 64 * 1024;
+
+/** Whether a saved step may call store action `name` (own state functions only, never the
+ *  whole-document ones). */
+export function isReplayableAction(state: object, name: string): boolean {
+  return !NOT_REPLAYABLE.has(name) && Object.prototype.hasOwnProperty.call(state, name) && typeof (state as Record<string, unknown>)[name] === 'function';
+}
+
+/** A store action call as a replay step, when its arguments survive JSON. */
+export function actionStep(name: string, args: readonly unknown[]): ReplayStep | null {
+  if (NOT_REPLAYABLE.has(name)) return null;
+  try {
+    const json = JSON.stringify(args);
+    if (json === undefined || json.length > MAX_REPLAY_ARGS) return null;
+    const back = JSON.parse(json) as unknown[];
+    // Functions, typed arrays and class instances do not survive: refuse rather than replay wrong.
+    if (back.length !== args.length || !sameShape(args, back)) return null;
+    return { action: name, args: back };
+  } catch {
+    return null;
+  }
+}
+
+function sameShape(a: unknown, b: unknown): boolean {
+  if (a === undefined || typeof a === 'function') return false;
+  if (typeof a === 'number' && !Number.isFinite(a)) return false;
+  if (a === null || typeof a !== 'object') return a === b;
+  if (ArrayBuffer.isView(a) || a instanceof Map || a instanceof Set || a instanceof Date) return false;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((x, i) => sameShape(x, (b as unknown[])[i]));
+  const ka = Object.keys(a as object).filter((k) => (a as Record<string, unknown>)[k] !== undefined);
+  const bo = b as Record<string, unknown>;
+  return !!b && typeof b === 'object' && ka.length === Object.keys(bo).length && ka.every((k) => sameShape((a as Record<string, unknown>)[k], bo[k]));
 }
 
 /** Name a transform edit by the fields it touches: only x/y is a Move, only rotation a Rotate... */
@@ -138,7 +208,7 @@ export function labelActions<S extends object>(state: S): S {
     out[key] = function labeled(this: unknown, ...args: unknown[]) {
       // Only the outermost action names the step, so skip the work for nested calls.
       if (stack.length > 0) return fn.apply(this, args);
-      return withHistoryLabel(humanizeAction(key, args), () => fn.apply(this, args));
+      return withHistoryLabel(humanizeAction(key, args), () => fn.apply(this, args), () => actionStep(key, args));
     };
   }
   return out as S;

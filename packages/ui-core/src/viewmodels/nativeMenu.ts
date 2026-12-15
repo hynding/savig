@@ -3,10 +3,10 @@
 // when the palette would. Framework- and Electron-neutral: the main process turns this plain data
 // into a Menu, and clicks come back as command ids for `runCommandById`.
 import type { EditorState } from '@savig/editor-state';
-import { withHistoryLabel } from '@savig/editor-state';
 import { COMMANDS } from '../commands/registry';
+import { commandsFor } from '../commands/userCommands';
 import { formatChord } from '../commands/chord';
-import type { Command, CommandCategory, CommandHost, KeyChord } from '../commands/types';
+import type { Command, CommandCategory, KeyChord } from '../commands/types';
 
 export interface NativeMenuItem {
   id: string;
@@ -32,6 +32,7 @@ const SECTIONS: Array<{ title: string; categories: CommandCategory[] }> = [
   { title: 'Modify', categories: ['Arrange', 'Symbols', 'Boolean', 'Path', 'Effects'] },
   { title: 'Animation', categories: ['Animation', 'Scenes'] },
   { title: 'Tools', categories: ['Tools'] },
+  { title: 'Commands', categories: ['Commands'] },
 ];
 
 const ACCELERATOR_KEYS: Record<string, string> = {
@@ -68,7 +69,7 @@ function menuItem(cmd: Command, state: EditorState, isMac: boolean): NativeMenuI
 }
 
 export function nativeMenuVM(state: EditorState, opts: { isMac: boolean }): NativeMenuSection[] {
-  const visible = COMMANDS.filter((c) => !c.visible || c.visible());
+  const visible = commandsFor(state).filter((c) => !c.visible || c.visible());
   return SECTIONS.map(({ title, categories }) => {
     const items: Array<NativeMenuItem | null> = [];
     for (const category of categories) {
@@ -81,14 +82,7 @@ export function nativeMenuVM(state: EditorState, opts: { isMac: boolean }): Nati
   }).filter((s) => s.items.length > 0);
 }
 
-/** Run a command by id the way the keyboard does: only if visible and available, naming its undo
- *  step after the command. Returns whether it ran. */
-export function runCommandById(id: string, state: EditorState, host: CommandHost): boolean {
-  const cmd = COMMANDS.find((c) => c.id === id && (!c.visible || c.visible()));
-  if (!cmd || (cmd.when && !cmd.when(state))) return false;
-  withHistoryLabel(cmd.title, () => cmd.run({ state, host }));
-  return true;
-}
+export { runCommandById } from '../commands/userCommands';
 
 /** When a text field has focus, menu items bound to the standard editing shortcuts should act on
  *  the field (its own undo and clipboard), not the document. Returns the field action for a

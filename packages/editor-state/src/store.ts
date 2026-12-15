@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { autoBakeDrivers, autoBakeSprings, autoBakeTextBreaks, autoRebakeTweens } from './autoRebake';
-import { currentHistoryLabel, labelActions, DEFAULT_HISTORY_LABEL } from './historyLabels';
+import { currentHistoryLabel, currentHistoryStep, recordHistoryStep, labelActions, DEFAULT_HISTORY_LABEL } from './historyLabels';
 import {
   createProject,
   createHistory,
@@ -103,6 +103,7 @@ import { createDriverSlice } from './slices/driverSlice';
 import { createTextEditSlice } from './slices/textEditSlice';
 import { createFindSlice } from './slices/findSlice';
 import { createOutlineSlice } from './slices/outlineSlice';
+import { createUserCommandsSlice } from './slices/userCommandsSlice';
 import { createFilterSlice } from './slices/filterSlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
@@ -239,6 +240,8 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   // Find and Replace: the query survives newProject like other panel settings.
   find: DEFAULT_FIND_STATE,
   outline: { open: false, filter: '', hidden: [] },
+  keyBindings: {},
+  savedCommands: [],
   // The object clipboard also survives newProject (enables cross-project paste). A LIST
   // (slice 39): null or a non-empty array of {object, asset} snapshots.
   clipboard: null as { object: SceneObject; asset?: Asset }[] | null,
@@ -300,6 +303,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
       history: pushHistory(get().history, autoBakeSprings(prev, autoRebakeTweens(prev, autoBakeTextBreaks(prev, autoBakeDrivers(prev, next))))),
       historyLabels: pushHistory(syncedLabels(get()), currentHistoryLabel()),
     });
+    if (get().history.present !== prev) recordHistoryStep(get().history.present, currentHistoryStep());
   },
   undo() {
     const history = undoHistory(get().history);
@@ -2862,6 +2866,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createTextEditSlice(set, get),
   ...createFindSlice(set, get),
   ...createOutlineSlice(set, get),
+  ...createUserCommandsSlice(set, get),
   ...createFilterSlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),

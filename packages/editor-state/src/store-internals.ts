@@ -11,6 +11,7 @@ import {
   wiggleAt,
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
+import type { ReplayStep } from './historyLabels';
 import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory } from '@savig/engine';
 import type {
   AnimatableProperty,
@@ -73,6 +74,21 @@ export type Theme = 'dark' | 'light';
 
 /** The two-axis active-scene scope: the selected SCENE (multi-scene) and the entered SYMBOL
  *  (slice 47). Symbol wins when set; else the scene base governs the root objects[]. */
+/** A keyboard shortcut as stored in preferences (the shape of ui-core's KeyChord). */
+export interface StoredChord {
+  mod?: boolean;
+  shift?: boolean;
+  alt?: boolean;
+  key: string;
+}
+
+/** A saved command (roadmap 17): a name and the steps it replays. */
+export interface SavedCommand {
+  id: string;
+  name: string;
+  steps: ReplayStep[];
+}
+
 /** The Find panel's query: an engine FindQuery minus the scene (scope picks it). */
 export interface FindPanelQuery {
   kind: FindKind;
@@ -305,6 +321,11 @@ export interface EditorState {
   /** Find and Replace panel (roadmap 17): open, the query, the replacement and the current hit
    *  id. Transient; the query survives closing the panel. */
   find: FindState;
+  /** Keyboard shortcut overrides (roadmap 17), by command id: a chord, or null = no shortcut.
+   *  Absent = the registry default. A per-user preference (survives newProject). */
+  keyBindings: Record<string, StoredChord | null>;
+  /** The user's saved commands (roadmap 17): replay steps saved from the History panel. */
+  savedCommands: SavedCommand[];
   /** Outline panel (roadmap 17): open, filter text, hidden kinds. A view preference. */
   outline: { open: boolean; filter: string; hidden: OutlineCategory[] };
   snapEnabled: boolean;
@@ -629,6 +650,20 @@ export interface EditorState {
   /** Place a symbol instance with its content-centre at scene point (x, y) — drag-to-place. (47d) */
   placeSymbolInstanceAt(symId: string, x: number, y: number): void;
   /** Data tables (roadmap 16): add one to the Library. */
+  /** Keyboard shortcut overrides (roadmap 17 slice 7). */
+  setKeyBinding(commandId: string, chord: StoredChord | null): void;
+  resetKeyBinding(commandId: string): void;
+  resetAllKeyBindings(): void;
+  setKeyBindings(bindings: Record<string, StoredChord | null>): void;
+  /** Save history steps (indices as the History panel numbers them) as a command. Returns its id,
+   *  or null (with a toast) when a step cannot be replayed. */
+  saveHistoryStepsAsCommand(name: string, indices: number[]): string | null;
+  renameSavedCommand(id: string, name: string): void;
+  deleteSavedCommand(id: string): void;
+  setSavedCommands(list: SavedCommand[]): void;
+  /** Replay steps on the current selection as ONE undo step named `label`; `runCommand` runs a
+   *  palette command by id (the registry lives in ui-core). Returns whether anything changed. */
+  runReplaySteps(steps: readonly ReplayStep[], label: string, runCommand: (id: string) => void, step?: ReplayStep | null): boolean;
   /** Go to an object anywhere in the document: switch scene, enter the symbols on `path`
    *  (outermost first), select it (Find and Replace, Outline). */
   revealObject(target: { sceneId?: string; path?: string[]; objectId?: string }): void;
