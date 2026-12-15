@@ -26,6 +26,7 @@ import { LayersPanel } from './components/LayersPanel/LayersPanel';
 import { SwatchesPanel } from './components/SwatchesPanel/SwatchesPanel';
 import { HistoryPanel } from './components/HistoryPanel/HistoryPanel';
 import { FindPanel } from './components/FindPanel/FindPanel';
+import { OutlinePanel } from './components/OutlinePanel/OutlinePanel';
 import { Stage } from './components/Stage/Stage';
 import { EditBreadcrumb } from './components/Stage/EditBreadcrumb';
 import { Inspector } from './components/Inspector/Inspector';
@@ -154,6 +155,7 @@ export function App() {
         <AssetPanel />
         <SwatchesPanel />
         <LayersPanel />
+        <OutlinePanel />
         <HistoryPanel />
       </section>
       <section className={styles.stage} aria-label="Stage">

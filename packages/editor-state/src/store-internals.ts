@@ -11,7 +11,7 @@ import {
   wiggleAt,
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -305,6 +305,8 @@ export interface EditorState {
   /** Find and Replace panel (roadmap 17): open, the query, the replacement and the current hit
    *  id. Transient; the query survives closing the panel. */
   find: FindState;
+  /** Outline panel (roadmap 17): open, filter text, hidden kinds. A view preference. */
+  outline: { open: boolean; filter: string; hidden: OutlineCategory[] };
   snapEnabled: boolean;
   /** Snap-to-grid toggle (independent of snapEnabled) + the lattice spacing in content px. */
   gridEnabled: boolean;
@@ -627,6 +629,13 @@ export interface EditorState {
   /** Place a symbol instance with its content-centre at scene point (x, y) — drag-to-place. (47d) */
   placeSymbolInstanceAt(symId: string, x: number, y: number): void;
   /** Data tables (roadmap 16): add one to the Library. */
+  /** Go to an object anywhere in the document: switch scene, enter the symbols on `path`
+   *  (outermost first), select it (Find and Replace, Outline). */
+  revealObject(target: { sceneId?: string; path?: string[]; objectId?: string }): void;
+  /** Outline panel (roadmap 17 slice 6). `open` omitted = toggle. */
+  toggleOutlinePanel(open?: boolean): void;
+  setOutlineFilter(filter: string): void;
+  toggleOutlineCategory(category: OutlineCategory): void;
   /** Find and Replace (roadmap 17 slice 5). */
   openFind(kind?: FindKind): void;
   closeFind(): void;
