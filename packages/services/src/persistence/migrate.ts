@@ -66,6 +66,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.3.0: rich text (wrap width, paragraphs, alignment, spacing, per-character styles). An older
   // 13.x build draws such a text on one line in its block style.
   { to: '13.3.0', note: 'rich text: wrapping, paragraphs and per-character styles', up: stampOnly },
+  // 13.4.0: bevel, gradient glow and gradient bevel filters (shadowColor, ramp). An older 13.x
+  // build drops the filters it does not know and draws the object without them.
+  { to: '13.4.0', note: 'bevel, gradient glow and gradient bevel filters', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

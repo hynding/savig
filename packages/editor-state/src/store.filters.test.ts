@@ -86,6 +86,24 @@ describe('filter verbs', () => {
     expect('filters' in byId(id)).toBe(false);
   });
 
+  it('bevel shadow color and gradient ramps only on their kinds; ramps are clamped and sorted', () => {
+    const id = rect();
+    st().addFilter('bevel');
+    st().addFilter('gradientGlow');
+    st().addFilter('glow');
+    const [v, g, w] = byId(id).filters!;
+    st().setFilterShadowColor(v.id, '#123456');
+    st().setFilterShadowColor(w.id, '#123456');
+    expect(byId(id).filters![0].shadowColor).toBe('#123456');
+    expect(byId(id).filters![2].shadowColor).toBeUndefined();
+    st().setFilterRamp(g.id, [{ offset: 2, color: '#0000ff' }, { offset: -1, color: '#ff0000', opacity: 0 }]);
+    expect(byId(id).filters![1].ramp).toEqual([{ offset: 0, color: '#ff0000', opacity: 0 }, { offset: 1, color: '#0000ff' }]);
+    st().setFilterRamp(g.id, [{ offset: 0, color: '#ff0000' }]); // fewer than 2 stops: no-op
+    expect(byId(id).filters![1].ramp).toHaveLength(2);
+    st().setFilterRamp(v.id, [{ offset: 0, color: '#ff0000' }, { offset: 1, color: '#00ff00' }]);
+    expect(byId(id).filters![0].ramp).toBeUndefined();
+  });
+
   it('works on a group and inside an edited symbol (active scene)', () => {
     const a = rect();
     const b = rect();

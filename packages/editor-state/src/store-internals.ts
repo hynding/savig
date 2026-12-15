@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -810,6 +810,10 @@ export interface EditorState {
   setFilterParam(filterId: string, param: string, value: number): void;
   /** Set a dropShadow/glow color (static). */
   setFilterColor(filterId: string, color: string): void;
+  /** Bevel: the shadow color (roadmap 17). */
+  setFilterShadowColor(filterId: string, color: string): void;
+  /** Gradient glow / bevel: the color ramp (at least two stops). */
+  setFilterRamp(filterId: string, ramp: GradientStop[]): void;
   selectFilterKeyframe(ref: FilterKeyframeRef | null): void;
   removeSelectedFilterKeyframe(): void;
   selectObjectOrGroup(id: string): void;

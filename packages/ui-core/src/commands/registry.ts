@@ -137,6 +137,9 @@ export const COMMANDS: Command[] = [
     ['dropShadow', 'Add drop shadow', ['shadow', 'drop shadow', 'filter']],
     ['glow', 'Add glow', ['glow', 'outer glow', 'neon', 'filter']],
     ['adjustColor', 'Add color adjustment', ['brightness', 'contrast', 'saturation', 'hue', 'color effect', 'filter']],
+    ['bevel', 'Add bevel', ['bevel', 'emboss', 'raised', 'highlight', 'filter']],
+    ['gradientGlow', 'Add gradient glow', ['gradient glow', 'glow', 'ramp', 'neon', 'filter']],
+    ['gradientBevel', 'Add gradient bevel', ['gradient bevel', 'bevel', 'ramp', 'metal', 'filter']],
   ] as const).map(([kind, title, keywords]): Command => ({
     id: `filter.add.${kind}`,
     title,

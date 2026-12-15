@@ -29,6 +29,9 @@ import {
   TRIM_TRACK_KEYS,
   REPEAT_DEFAULTS,
   FILTER_DEFAULT_COLOR,
+  FILTER_DEFAULT_SHADOW_COLOR,
+  RAMP_FILTER_KINDS,
+  filterRamp,
   FILTER_KINDS,
   FILTER_PARAMS,
   filterTrackKey,
@@ -316,6 +319,10 @@ export interface InspectorFilterParamVM {
   animated: boolean;
   /** A keyframe sits exactly at the snapped playhead. */
   keyedHere: boolean;
+  /** Shown as a choice instead of a number (bevel `type`: index = value). */
+  options?: string[];
+  /** Shown as a checkbox (bevel `knockout`). */
+  toggle?: boolean;
 }
 
 /** One card in the Inspector's Filters section, in stack order. */
@@ -325,8 +332,12 @@ export interface InspectorFilterVM {
   label: string;
   enabled: boolean;
   params: InspectorFilterParamVM[];
-  /** dropShadow / glow only. */
+  /** dropShadow / glow / bevel (highlight) only. */
   color: string | null;
+  /** Bevel only. */
+  shadowColor: string | null;
+  /** Gradient glow / bevel only: the ramp stops. */
+  ramp: { offset: number; color: string; opacity: number }[] | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
 }
@@ -337,10 +348,13 @@ export const FILTER_KIND_LABELS: Record<FilterKind, string> = {
   dropShadow: 'Drop shadow',
   glow: 'Glow',
   adjustColor: 'Adjust color',
+  bevel: 'Bevel',
+  gradientGlow: 'Gradient glow',
+  gradientBevel: 'Gradient bevel',
 };
 export const FILTER_KIND_OPTIONS: { kind: FilterKind; label: string }[] = FILTER_KINDS.map((kind) => ({ kind, label: FILTER_KIND_LABELS[kind] }));
 
-const PARAM_STEP: Record<string, number> = { opacity: 0.05, strength: 0.1, brightness: 0.05, contrast: 0.05, saturation: 0.05, hue: 1 };
+const PARAM_STEP: Record<string, number> = { opacity: 0.05, strength: 0.1, knockout: 1, type: 1, brightness: 0.05, contrast: 0.05, saturation: 0.05, hue: 1 };
 
 /** Property modifiers (specs 2026-11-16-property-modifiers, 2026-11-16-modifiers-everywhere): one
  *  card per modified channel. */
@@ -465,6 +479,8 @@ function filtersVM(obj: SceneObject, time: number): InspectorFilterVM[] {
         step: PARAM_STEP[name] ?? 1,
         animated,
         keyedHere: animated && track!.some((k) => Math.abs(k.time - time) < KF_EPS),
+        ...(name === 'type' ? { options: ['Inner', 'Outer', 'Full'] } : {}),
+        ...(name === 'knockout' ? { toggle: true } : {}),
       };
     });
     const defColor = FILTER_DEFAULT_COLOR[f.kind];
@@ -475,6 +491,8 @@ function filtersVM(obj: SceneObject, time: number): InspectorFilterVM[] {
       enabled: f.enabled !== false,
       params,
       color: defColor !== undefined ? f.color ?? defColor : null,
+      shadowColor: f.kind === 'bevel' ? f.shadowColor ?? FILTER_DEFAULT_SHADOW_COLOR : null,
+      ramp: RAMP_FILTER_KINDS.includes(f.kind) ? filterRamp(f).map((st) => ({ offset: st.offset, color: st.color, opacity: st.opacity ?? 1 })) : null,
       canMoveUp: i > 0,
       canMoveDown: i < list.length - 1,
     };
@@ -1316,6 +1334,8 @@ export function inspectorIntents(store: InspectorStore) {
     toggleFilter: (filterId: string) => s().toggleFilter(filterId),
     setFilterParam: (filterId: string, param: string, value: number) => s().setFilterParam(filterId, param, value),
     setFilterColor: (filterId: string, color: string) => s().setFilterColor(filterId, color),
+    setFilterShadowColor: (filterId: string, color: string) => s().setFilterShadowColor(filterId, color),
+    setFilterRamp: (filterId: string, ramp: { offset: number; color: string; opacity?: number }[]) => s().setFilterRamp(filterId, ramp),
     removeSelectedFilterKeyframe: () => s().removeSelectedFilterKeyframe(),
     setSymbolTiming: (partial: Partial<SymbolTiming>) => s().setSymbolTiming(partial),
     toggleSymbolTimeRemap: () => s().toggleSymbolTimeRemap(),
