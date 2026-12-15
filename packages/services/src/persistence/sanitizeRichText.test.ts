@@ -38,3 +38,11 @@ describe('sanitizeRichText', () => {
     expect((project.assets[0] as TextAsset).align).toBeUndefined();
   });
 });
+
+describe('sanitizeRichText fields', () => {
+  it('keeps a valid field and drops a broken one', () => {
+    expect(sanitizeTextAssetRich(text({ field: { kind: 'input', variable: 'name', maxChars: 5 } })).field).toEqual({ kind: 'input', variable: 'name', maxChars: 5 });
+    expect(sanitizeTextAssetRich(text({ field: { kind: 'input' } })).field).toBeUndefined();
+    expect(sanitizeTextAssetRich(text({ field: { kind: 'dynamic', restrict: 'z-a' } })).field).toBeUndefined();
+  });
+});

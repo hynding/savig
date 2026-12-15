@@ -4,6 +4,9 @@ import {
   isRichText,
   richTextElement,
   measureTextRun,
+  initialTextFieldVars,
+  textFieldDisplay,
+  withFieldDisplay,
   buildTransform,
   cameraLayerOf,
   computeCameraTransform,
@@ -697,7 +700,11 @@ function renderLeaf(
     }
     // Rich text (roadmap 17): wrapped lines, paragraphs, alignment and per-character styles from
     // the shared engine layout. Plain texts keep the one-line markup above byte for byte.
-    const t = isRichText(asset)
+    // A dynamic / input field (roadmap 17) shows its initial text in a static document; the player
+    // and the editor's preview fill it live (runtime applyTextFields).
+    const t = asset.field
+      ? richTextElement(withFieldDisplay(asset, textFieldDisplay(asset, initialTextFieldVars(project))), undefined, leaf.localTime, measureTextRun)
+      : isRichText(asset)
       ? richTextElement(asset, obj.textAnimator, leaf.localTime, measureTextRun)
       : `<text x="0" y="0" font-size="${fmt(asset.fontSize)}"${fontFamily} fill="${escapeAttr(asset.fill)}"${strokeAttr}${anchorAttr} dominant-baseline="text-before-edge">${body}</text>`;
     return `<g data-savig-object="${escapeAttr(leaf.renderId)}" transform="${transform}" opacity="${opacity}"${vis}>${t}</g>`;

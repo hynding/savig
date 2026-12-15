@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { strToU8, zipSync } from 'fflate';
+import { strToU8, unzipSync, zipSync } from 'fflate';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // Rich text (roadmap 17, spec 2026-12-15-rich-text-design): a wrapped, styled text draws as lines
 // on the Stage, and editing it re-measures the line breaks with the browser's fonts.
@@ -98,4 +102,62 @@ test('dragging the wrap handle gives the text a wrap box', async ({ page }) => {
   await page.mouse.up();
   const width = await page.getByLabel('wrap width', { exact: true }).inputValue();
   expect(Number(width)).toBeGreaterThan(300);
+});
+
+function fieldsDoc(): number[] {
+  const base = { kind: 'text', fontSize: 24, fill: '#222222' };
+  const object = (id: string, assetId: string, y: number) => ({ id, name: id, assetId, zOrder: y, base: { x: 40, y, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1 }, anchorX: 0, anchorY: 0, tracks: {} });
+  const project = {
+    meta: { name: 'Fields', width: 640, height: 360, fps: 30, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.3.0' },
+    assets: [
+      { ...base, id: 'ask', name: 'Name box', content: 'Ann', field: { kind: 'input', variable: 'who', maxChars: 8 } },
+      { ...base, id: 'hello', name: 'Hello', content: 'Hello, {who}!', field: { kind: 'dynamic' } },
+    ],
+    objects: [object('ask', 'ask', 40), object('hello', 'hello', 120)],
+    audioClips: [],
+  };
+  return [...zipSync({ 'project.json': strToU8(JSON.stringify(project)) })];
+}
+
+test('input and dynamic fields: typing in preview updates the dynamic text; leaving preview restores', async ({ page }) => {
+  await page.goto('/');
+  await drop(page, 'Fields.savig', fieldsDoc());
+  await expect(page).toHaveTitle('Fields — Savig');
+  const hello = page.locator('[data-savig-object="hello"] text');
+  await expect(hello).toHaveText('Hello, {who}!'); // the Stage shows the template
+  await page.getByTestId('preview-toggle').click();
+  const box = page.getByRole('textbox', { name: 'Name box' });
+  await expect(box).toHaveValue('Ann');
+  await box.fill('Zoë the great');
+  await expect(box).toHaveValue('Zoë the ');
+  await expect(hello).toHaveText('Hello, Zoë the !');
+  await page.getByTestId('preview-toggle').click();
+  await expect(page.getByRole('textbox', { name: 'Name box' })).toHaveCount(0);
+  await expect(hello).toHaveText('Hello, {who}!');
+});
+
+test('input and dynamic fields work in the exported HTML player', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+  });
+  await page.goto('/');
+  await drop(page, 'Fields.savig', fieldsDoc());
+  await expect(page).toHaveTitle('Fields — Savig');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  const download = await downloadPromise;
+  const chunks: Buffer[] = [];
+  for await (const c of (await download.createReadStream()) as NodeJS.ReadableStream) chunks.push(c as Buffer);
+  const dir = mkdtempSync(join(tmpdir(), 'savig-fields-'));
+  for (const [p, data] of Object.entries(unzipSync(new Uint8Array(Buffer.concat(chunks))))) {
+    mkdirSync(dirname(join(dir, p)), { recursive: true });
+    writeFileSync(join(dir, p), data);
+  }
+  const player = await page.context().newPage();
+  await player.goto(pathToFileURL(join(dir, 'index.html')).href);
+  const hello = player.locator('[data-savig-object$="hello"] text');
+  await expect(hello).toHaveText('Hello, Ann!');
+  const box = player.getByRole('textbox', { name: 'Name box' });
+  await box.fill('Max');
+  await expect(hello).toHaveText('Hello, Max!');
 });

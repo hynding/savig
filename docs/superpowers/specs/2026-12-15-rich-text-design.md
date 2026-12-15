@@ -59,3 +59,19 @@ pieces in DOM order exactly as before.
 - Break Apart refuses rich text for now ("it has several lines or styles").
 - Lottie still leaves text out with a warning.
 - Underline on the block can't be turned off for a range (SVG decorations propagate).
+
+## Fields (slice 3)
+
+`TextAsset.field` makes a text a Flash-style dynamic or input field:
+
+- **Dynamic:** the content is a template; each `{name}` shows SavigScript variable `name`.
+- **Input:** the viewer types into it in the exported player and the editor's preview; the text goes
+  to `variable` (starting as the content). `maxChars` and `restrict` (a character-class body such
+  as `0-9`) limit what can be typed.
+
+The Stage shows the authored template. Static exports show the initial text (declared variable
+initials, input fields' own text). The player and the preview share one DOM pass
+(`runtime/frame.ts` `applyTextFields`): a field's `<text>` is rebuilt when its shown text changes
+(styles are template positions, so a filled-in field draws in its block style), and an input field
+gets a typing box inside the object's `<g>` so it follows the object's animation. Per-character
+animators are ignored on fields.

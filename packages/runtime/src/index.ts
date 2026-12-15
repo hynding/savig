@@ -13,6 +13,8 @@ import {
   resolveAuthoredChain,
   resolveTrackState,
   seek,
+  setTextRunMeasurer,
+  textFieldObjects,
 } from '@savig/engine';
 import type {
   AudioClip,
@@ -23,7 +25,18 @@ import type {
   Project,
   SessionHost,
 } from '@savig/engine';
-import { applyProjectFrame } from './frame';
+import { applyProjectFrame, applyTextFields } from './frame';
+
+/** Real glyph widths for text fields that re-wrap in the player (canvas measureText). */
+function installCanvasTextMeasurer(doc: Document): void {
+  const ctx = doc.createElement('canvas').getContext?.('2d');
+  if (!ctx) return;
+  setTextRunMeasurer((text, st) => {
+    ctx.font = `${st.italic ? 'italic ' : ''}${st.bold ? 'bold ' : ''}${st.fontSize}px ${st.fontFamily ?? 'sans-serif'}`;
+    const w = ctx.measureText(text).width;
+    return Number.isFinite(w) ? w : null;
+  });
+}
 
 interface CreateOptions {
   svg: SVGSVGElement;
@@ -40,6 +53,7 @@ const POINTER_KINDS: readonly PointerEventKind[] = ['click', 'pointerdown', 'poi
 function hasInteractivity(project: Project): boolean {
   if (project.interactions) return true;
   if (buttonInstanceIds(project).size > 0) return true; // button symbols switch states on hover/press
+  if (textFieldObjects(project).size > 0) return true; // dynamic / input text fields (roadmap 17)
   for (const scene of projectScenes(project)) {
     for (const o of scene.objects) {
       if (o.behaviors && o.behaviors.length > 0) return true;
@@ -109,9 +123,13 @@ function create(options: CreateOptions): void {
   // Repaints the CURRENT overrides on top of whatever frame is already painted — never calls
   // `tickTo`/`fire*` (binding contract: the paused-repaint path must repaint ONLY, or a `tick`/
   // behavior handler that mutates state every notify would recurse forever).
+  const fields = textFieldObjects(project);
+  if (fields.size > 0) installCanvasTextMeasurer(svg.ownerDocument);
   const repaintOverridesOnly = (): void => {
     if (!interactiveSession) return;
-    applyOverridesPassRuntime(nodes, expandOverrides(project, interactiveSession.overrides(), nodes.keys()));
+    const s = interactiveSession;
+    applyOverridesPassRuntime(nodes, expandOverrides(project, s.overrides(), nodes.keys()));
+    applyTextFields(nodes, fields, s.vars(), (name, value) => s.setVar(name, value));
   };
 
   // Guards against scheduling more than one pending RAF for `loop` at a time — `host.play()` can
@@ -212,12 +230,13 @@ function create(options: CreateOptions): void {
     });
 
     const doc = svg.ownerDocument;
+    const typing = (t: EventTarget | null) => t instanceof Element && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'input' || t.tagName === 'textarea');
     doc.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || typing(e.target)) return;
       session.fireKey('keydown', e.key);
     });
     doc.addEventListener('keyup', (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || typing(e.target)) return;
       session.fireKey('keyup', e.key);
     });
   }

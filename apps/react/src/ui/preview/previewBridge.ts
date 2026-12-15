@@ -4,7 +4,8 @@
 // call sites needing to know a session exists. `postApply` is a NO-OP when no session is set, so
 // normal editing (outside preview) pays zero cost.
 import type { InteractiveSession, ObjectOverride, Project } from '@savig/engine';
-import { expandOverrides } from '@savig/engine';
+import { expandOverrides, textFieldObjects } from '@savig/engine';
+import { applyTextFields } from '@savig/runtime/frame';
 import { useEditor } from '../store/store';
 import { applyOverridesPass } from './applyOverridesPass';
 
@@ -70,5 +71,7 @@ export const previewBridge = {
     if (!s) return;
     const expanded: Map<string, ObjectOverride> = expandOverrides(project, s.overrides(), nodes.keys());
     applyOverridesPass(nodes, expanded);
+    // Dynamic / input text fields (roadmap 17): the runtime's own pass, so preview = player.
+    applyTextFields(nodes, textFieldObjects(project), s.vars(), (name, value) => s.setVar(name, value));
   },
 };

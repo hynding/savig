@@ -547,6 +547,22 @@ export interface TextAsset {
    *  fonts by the editor / agent tools so every renderer breaks lines in the same places; absent
    *  = computed from estimated glyph widths. Ignored without `width`. */
   breaks?: number[];
+  /** Dynamic or input text field (roadmap 17 slice 3). Absent = static text. */
+  field?: TextField;
+}
+
+/** A text field (Flash's dynamic / input text). A dynamic field's content is a template: each
+ *  `{name}` shows the SavigScript variable `name`. An input field is typed into by the viewer in
+ *  the player and the editor's preview, and keeps its text in `variable` (initially `content`).
+ *  Static exports show the initial text. */
+export interface TextField {
+  kind: 'dynamic' | 'input';
+  /** Input fields: the variable the typed text goes to. */
+  variable?: string;
+  /** Input fields: the most characters the viewer may type. */
+  maxChars?: number;
+  /** Input fields: the characters the viewer may type, as a character-class body (`0-9`, `a-zA-Z `). */
+  restrict?: string;
 }
 
 export type TextAlign = 'left' | 'center' | 'right' | 'justify';

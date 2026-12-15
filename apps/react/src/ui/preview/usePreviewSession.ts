@@ -32,8 +32,8 @@
 // state changes) already triggers.
 import { useEffect } from 'react';
 import type { InteractiveSession, PointerEventKind, Project } from '@savig/engine';
-import { createSession, resolveAuthoredChain } from '@savig/engine';
-import { applyFrameToNodes, computeFrame } from '@savig/runtime/frame';
+import { createSession, resolveAuthoredChain, textFieldObjects } from '@savig/engine';
+import { applyFrameToNodes, clearTextFields, computeFrame } from '@savig/runtime/frame';
 import { useEditor } from '../store/store';
 import { isEditable } from '../hooks/useKeyboard';
 import { selectEditProject } from '../store/selectors';
@@ -165,6 +165,7 @@ export function usePreviewSession(
       unsubTime();
       previewBridge.setSession(null);
       session.reset();
+      clearTextFields(getNodes(), textFieldObjects(selectEditProject(st())));
       // Attribute restore (display/opacity/transform); text nodes restore via the React
       // re-render that exiting preview (selection/tool state reset) already triggers.
       const s = st();
