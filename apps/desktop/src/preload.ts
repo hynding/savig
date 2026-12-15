@@ -18,6 +18,7 @@ const bridge: SavigDesktopBridge = {
   versions: { electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '' },
   saveFileAs: (options) => ipcRenderer.invoke(IPC.saveFileAs, options),
   saveFileTo: (options) => ipcRenderer.invoke(IPC.saveFileTo, options),
+  saveFilesToFolder: (options) => ipcRenderer.invoke(IPC.saveFilesToFolder, options),
   openFile: (options) => ipcRenderer.invoke(IPC.openFile, options),
   confirm: (options) => ipcRenderer.invoke(IPC.confirm, options),
   askToSaveChanges: (options) => ipcRenderer.invoke(IPC.askToSaveChanges, options),

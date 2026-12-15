@@ -16,6 +16,7 @@ function makeBridge() {
     platform: 'darwin',
     versions: { electron: '45', chrome: '140' },
     saveFileAs: vi.fn().mockResolvedValue({ name: 'New.savig', path: '/d/New.savig' }),
+    saveFilesToFolder: vi.fn().mockResolvedValue(null),
     saveFileTo: vi.fn().mockResolvedValue({ name: 'Film.savig', path: '/d/Film.savig' }),
     openFile: vi.fn().mockResolvedValue(null),
     confirm: vi.fn().mockResolvedValue(true),

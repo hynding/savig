@@ -79,6 +79,9 @@ export interface PlatformHost {
    *  action ("Show in Finder"). */
   revealFile?: { label: string; reveal(path: string): void };
   createAutosaveStore(): AutosaveStore;
+  /** Hosts with a real file system (desktop) save many files as a new folder the user places;
+   *  `name` / `path` are the folder's. null when cancelled. Absent on the web (zip instead). */
+  saveFolder?(request: { folderName: string; files: Array<{ name: string; bytes: Uint8Array }> }): Promise<SavedFile | null>;
   /** A native video encoder (desktop), or null when none is available and video export should
    *  use the in-browser one. Absent on the web. */
   createFfmpeg?(): Promise<FfmpegSession | null>;

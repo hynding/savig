@@ -65,6 +65,7 @@ export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
     openFile: ({ accept }) => bridge.openFile({ filters: openFiltersFor(accept) }),
     confirm: (message) => bridge.confirm({ message, confirmLabel: 'Continue', cancelLabel: 'Cancel' }),
     askToSaveChanges: (name) => bridge.askToSaveChanges({ name }),
+    saveFolder: ({ folderName, files }) => bridge.saveFilesToFolder({ folderName, files }),
     revealFile: {
       label: bridge.platform === 'darwin' ? 'Show in Finder' : bridge.platform === 'win32' ? 'Show in Explorer' : 'Show in Folder',
       reveal: (path) => bridge.revealFile(path),

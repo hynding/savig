@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isBytes, sanitizeBackupName, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
+import { isBytes, sanitizeBackupName, sanitizeConfirm, sanitizeFilters, sanitizeFolderFiles, sanitizeSuggestedName } from './validate';
 
 describe('sanitizeFilters', () => {
   it('keeps well-formed filters', () => {
@@ -45,5 +45,21 @@ describe('sanitizeBackupName', () => {
     for (const bad of ['../Film.savig', 'a/b.savig', 'a\\b.savig', 'Film.txt', '.savig', '.hidden.savig', 'C:Film.savig', 7, null, `${'x'.repeat(220)}.savig`]) {
       expect(sanitizeBackupName(bad)).toBeNull();
     }
+  });
+});
+
+describe('sanitizeFolderFiles', () => {
+  const b = new Uint8Array([1]);
+  it('keeps bare, unique names with bytes', () => {
+    expect(sanitizeFolderFiles([{ name: 'a_0001.png', bytes: b }, { name: 'a_0002.png', bytes: b }], 100)).toHaveLength(2);
+  });
+  it('rejects paths, dot-files, duplicates, non-bytes, empty lists and too much data', () => {
+    expect(() => sanitizeFolderFiles([{ name: '../x.png', bytes: b }], 100)).toThrow(/bad file name/);
+    expect(() => sanitizeFolderFiles([{ name: 'a\\b.png', bytes: b }], 100)).toThrow(/bad file name/);
+    expect(() => sanitizeFolderFiles([{ name: '.hidden', bytes: b }], 100)).toThrow(/bad file name/);
+    expect(() => sanitizeFolderFiles([{ name: 'A.png', bytes: b }, { name: 'a.png', bytes: b }], 100)).toThrow(/bad file name/);
+    expect(() => sanitizeFolderFiles([{ name: 'a.png', bytes: 'x' }], 100)).toThrow(/Uint8Array/);
+    expect(() => sanitizeFolderFiles([], 100)).toThrow(/non-empty/);
+    expect(() => sanitizeFolderFiles([{ name: 'a.png', bytes: new Uint8Array(200) }], 100)).toThrow(/too much/);
   });
 });

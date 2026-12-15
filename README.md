@@ -65,6 +65,7 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Static SVG snapshot, SMIL-animated SVG, CSS-animated SVG.
 - Lottie JSON (for lottie-web, iOS and Android players).
 - MP4 video (ffmpeg.wasm, in the browser), animated GIF, lossless animated PNG (APNG) and WebP,
+  PNG / JPEG / SVG frame sequences (a zip, or a folder on the desktop),
   sprite sheets.
 
 ## Getting started

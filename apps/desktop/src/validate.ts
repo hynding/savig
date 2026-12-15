@@ -51,3 +51,27 @@ export function sanitizeBackupName(input: unknown): string | null {
   if ([...input].some((c) => c.charCodeAt(0) < 0x20)) return null;
   return input;
 }
+
+/** Most files one folder save may write (a long frame sequence). */
+export const MAX_FOLDER_FILES = 10_000;
+
+/** Files for saveFilesToFolder: bare, unique, visible names (no folders, no dot-files) with byte
+ *  contents, within the count and total-size limits. Throws on anything else. */
+export function sanitizeFolderFiles(input: unknown, maxBytes: number): Array<{ name: string; bytes: Uint8Array }> {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_FOLDER_FILES) throw new Error('saveFilesToFolder: files must be a non-empty list');
+  const seen = new Set<string>();
+  let total = 0;
+  return input.map((f) => {
+    const o = (f && typeof f === 'object' ? f : {}) as { name?: unknown; bytes?: unknown };
+    const name = typeof o.name === 'string' ? o.name : '';
+    // eslint-disable-next-line no-control-regex
+    if (!name || name.length > 200 || name.startsWith('.') || /[/\\:*?"<>|\u0000-\u001f]/.test(name) || seen.has(name.toLowerCase())) {
+      throw new Error(`saveFilesToFolder: bad file name ${JSON.stringify(name).slice(0, 60)}`);
+    }
+    if (!isBytes(o.bytes)) throw new Error('saveFilesToFolder: bytes must be a Uint8Array');
+    total += o.bytes.byteLength;
+    if (total > maxBytes) throw new Error('saveFilesToFolder: too much data');
+    seen.add(name.toLowerCase());
+    return { name, bytes: o.bytes };
+  });
+}
