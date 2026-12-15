@@ -4,6 +4,7 @@ export const IPC = {
   // page -> main (invoke)
   saveFileAs: 'savig:save-file-as',
   saveFileTo: 'savig:save-file-to',
+  saveFilesToFolder: 'savig:save-files-to-folder',
   openFile: 'savig:open-file',
   confirm: 'savig:confirm',
   askToSaveChanges: 'savig:ask-to-save-changes',

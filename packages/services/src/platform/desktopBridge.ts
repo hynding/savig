@@ -88,6 +88,9 @@ export interface SavigDesktopBridge {
   /** Native Save dialog, then writes `bytes` to the chosen path. null when cancelled. `purpose`
    *  keeps separate remembered folders for projects and exports. */
   saveFileAs(options: { suggestedName: string; filters: DesktopFileFilter[]; bytes: Uint8Array; purpose?: 'document' | 'export' }): Promise<DesktopSavedFile | null>;
+  /** Native folder picker, then makes a new folder `folderName` in it (a numbered name when one
+   *  exists) and writes `files` (bare names) there. null when cancelled. */
+  saveFilesToFolder(options: { folderName: string; files: Array<{ name: string; bytes: Uint8Array }> }): Promise<DesktopSavedFile | null>;
   /** Native Open dialog, then reads the chosen file. null when cancelled. */
   openFile(options: { filters: DesktopFileFilter[] }): Promise<DesktopOpenedFile | null>;
   /** Native modal confirm on the app window. */

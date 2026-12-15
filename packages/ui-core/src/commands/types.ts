@@ -70,7 +70,7 @@ export interface CommandHost {
   breakApart?(): void;
   /** Open the Export Video dialog (browser ffmpeg.wasm export — spec 2026-09-12). `format: 'gif'`
    *  opens it on Animated GIF, `'sprites'` on Sprite sheet (roadmap 11). */
-  openExportVideo(opts?: { format?: 'gif' | 'sprites' | 'apng' | 'webp' }): void;
+  openExportVideo(opts?: { format?: 'gif' | 'sprites' | 'apng' | 'webp' | 'frames' }): void;
   openPalette(): void;
   openShortcuts(): void;
   /** Help > About: the app and file format versions (spec 2026-12-12-semver-versioning). */

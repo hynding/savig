@@ -11,7 +11,7 @@ export interface OverlayApi {
   openShortcuts: () => void;
   openAbout: () => void;
   openTemplates: () => void;
-  openExportVideo: (opts?: { format?: 'gif' | 'sprites' | 'apng' | 'webp' }) => void;
+  openExportVideo: (opts?: { format?: 'gif' | 'sprites' | 'apng' | 'webp' | 'frames' }) => void;
   openGettingStarted: () => void;
   openCloud: () => void;
   closeOverlay: () => void;

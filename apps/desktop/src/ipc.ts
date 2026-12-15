@@ -1,13 +1,13 @@
 // IPC handlers behind window.savigDesktop and the document lifecycle of the window: native
 // dialogs, Save in place, files the OS hands the app, recent files and the close prompt. File
 // work happens here, so the page never names a path the user did not pick or open.
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
-import { isBytes, sanitizeBackupName, sanitizeConfirm, sanitizeFilters, sanitizeSuggestedName } from './validate';
+import { isBytes, sanitizeBackupName, sanitizeConfirm, sanitizeFilters, sanitizeFolderFiles, sanitizeSuggestedName } from './validate';
 import { isAllowedNavigation } from './protocol';
 import { IPC } from './ipcChannels';
 import { addRecent, GrantedPaths, parseRecent, removeRecent } from './documents';
@@ -120,6 +120,35 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     await writeFile(result.filePath, o.bytes);
     remember(result.filePath, purpose);
     return { name: path.basename(result.filePath), path: result.filePath };
+  });
+
+  ipcMain.handle(IPC.saveFilesToFolder, async (event, options: unknown) => {
+    const win = senderWindow(event);
+    const o = (options ?? {}) as { folderName?: unknown; files?: unknown };
+    const files = sanitizeFolderFiles(o.files, MAX_BYTES);
+    const folderName = sanitizeSuggestedName(o.folderName);
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Choose where to save the folder',
+      buttonLabel: 'Save Here',
+      defaultPath: startFolder('export'),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    const parent = result.filePaths?.[0];
+    if (result.canceled || !parent) return null;
+    // A new folder every time: "name", then "name 2", "name 3"…
+    let dir = path.join(parent, folderName);
+    for (let n = 2; ; n++) {
+      try {
+        await mkdir(dir);
+        break;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST' || n > 999) throw err;
+        dir = path.join(parent, `${folderName} ${n}`);
+      }
+    }
+    for (const f of files) await writeFile(path.join(dir, f.name), f.bytes, { flag: 'wx' });
+    remember(dir, 'export'); // grants the folder (Show in Finder) and remembers its parent
+    return { name: path.basename(dir), path: dir };
   });
 
   ipcMain.handle(IPC.saveFileTo, async (event, options: unknown) => {

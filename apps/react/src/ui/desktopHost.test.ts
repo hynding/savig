@@ -9,6 +9,7 @@ const fakeBridge = (): SavigDesktopBridge => ({
   platform: 'darwin',
   versions: { electron: '45.0.0', chrome: '140' },
   saveFileAs: vi.fn().mockResolvedValue({ name: 'a.savig', path: '/tmp/a.savig' }),
+  saveFilesToFolder: vi.fn().mockResolvedValue({ name: 'frames', path: '/tmp/frames' }),
   openFile: vi.fn().mockResolvedValue({ name: 'b.savig', path: '/tmp/b.savig', bytes: new Uint8Array([1]) }),
   confirm: vi.fn().mockResolvedValue(true),
   saveFileTo: vi.fn().mockResolvedValue({ name: 'a.savig', path: '/tmp/a.savig' }),
@@ -76,6 +77,13 @@ describe('desktop host', () => {
     vi.mocked(bridge.saveFileTo).mockRejectedValueOnce(new Error('denied'));
     await host.saveFile({ bytes, suggestedName: 'a.savig', mimeType: 'application/zip', purpose: 'document', path: '/tmp/a.savig' });
     expect(bridge.saveFileAs).toHaveBeenCalledOnce();
+  });
+
+  it('saves a folder of files through the bridge (frame sequences)', async () => {
+    const bridge = fakeBridge();
+    const files = [{ name: 'f_0001.png', bytes: new Uint8Array([1]) }];
+    expect(await createDesktopHost(bridge).saveFolder!({ folderName: 'f', files })).toEqual({ name: 'frames', path: '/tmp/frames' });
+    expect(bridge.saveFilesToFolder).toHaveBeenCalledWith({ folderName: 'f', files });
   });
 
   it('asks Save / Don\'t Save / Cancel through the bridge', async () => {

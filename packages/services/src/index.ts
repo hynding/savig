@@ -22,6 +22,7 @@ export * from './export/zipBundle';
 export * from './export/exportProject';
 export * from './export/videoArgs';
 export * from './export/spriteSheet';
+export * from './export/frameSequence';
 export { encodeRgbaPng, createApngEncoder, encodeApng, type AnimatedImageEncoder } from './export/apng';
 export { encodeWebp, encodeVp8l, createWebpEncoder, encodeAnimatedWebp } from './export/webp';
 export { FramePlanner, planFrames, spanDurationsMs, type RgbaImage, type AnimEncodeOptions, type PlannedFrame } from './export/animFrames';
