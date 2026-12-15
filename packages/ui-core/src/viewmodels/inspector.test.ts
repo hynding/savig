@@ -482,6 +482,16 @@ describe('inspectorViewModel — text content/style panel (add-text tool, task 3
       fill: '#123456',
       fontFamily: '',
       textAnchor: 'start',
+      scope: 'block',
+      bold: false,
+      italic: false,
+      underline: false,
+      letterSpacing: 0,
+      align: 'left',
+      width: null,
+      lineHeight: 1.2,
+      paragraphSpacing: 0,
+      editing: false,
     });
   });
 

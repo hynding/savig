@@ -131,3 +131,31 @@ describe('markup', () => {
     expect(el.match(/data-savig-unit/g)).toHaveLength(4);
   });
 });
+
+describe('editing helpers', () => {
+  it('applyTextStyle on a range adds a minimal range; on the whole text changes the block', async () => {
+    const { applyTextStyle } = await import('./richText');
+    let a = applyTextStyle(text({ content: 'Hello world' }), 0, 5, { bold: true });
+    expect(a.styles).toEqual([{ start: 0, end: 5, bold: true }]);
+    a = applyTextStyle(a, 3, 8, { bold: true });
+    expect(a.styles).toEqual([{ start: 0, end: 8, bold: true }]);
+    a = applyTextStyle(a, 0, 11, { bold: false });
+    expect(a.styles).toBeUndefined();
+    expect('bold' in a).toBe(false); // block default stays absent: a plain text again
+    expect(isRichText(a)).toBe(false);
+    a = applyTextStyle(a, 0, 0, { fill: '#f00' });
+    expect(a.fill).toBe('#f00');
+  });
+  it('remapTextStyles follows inserts and deletes; typed text takes the style before it', async () => {
+    const { setTextContent } = await import('./richText');
+    const a = text({ content: 'Hello world', styles: [{ start: 6, end: 11, bold: true }] });
+    expect(setTextContent(a, 'Hi world').styles).toEqual([{ start: 3, end: 8, bold: true }]);
+    expect(setTextContent(a, 'Hello worlds').styles).toEqual([{ start: 6, end: 12, bold: true }]);
+    expect(setTextContent(a, 'Hello ').styles).toBeUndefined();
+    expect(setTextContent(a, 'Hello big world').styles).toEqual([{ start: 10, end: 15, bold: true }]);
+  });
+  it('codePointOffset converts textarea offsets', async () => {
+    const { codePointOffset } = await import('./richText');
+    expect(codePointOffset('a😀b', 3)).toBe(2);
+  });
+});

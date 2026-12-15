@@ -491,7 +491,7 @@ describe('Inspector text content/style panel (add-text tool, task 3)', () => {
     expect(screen.queryByLabelText('font size')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('text fill')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('font family')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('text anchor')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('text align')).not.toBeInTheDocument();
   });
 
   it('shows the Text panel populated from the asset for a selected text object', () => {
@@ -501,7 +501,7 @@ describe('Inspector text content/style panel (add-text tool, task 3)', () => {
     expect(screen.getByLabelText('font size')).toHaveValue(48);
     expect(screen.getByLabelText('text fill')).toHaveValue('#000000');
     expect(screen.getByLabelText('font family')).toHaveValue('');
-    expect(screen.getByLabelText('text anchor')).toHaveValue('start');
+    expect(screen.getByLabelText('text align')).toHaveValue('left');
   });
 
   it('editing content commits on blur and updates the asset (store effect visible via fresh getState)', async () => {
@@ -544,12 +544,34 @@ describe('Inspector text content/style panel (add-text tool, task 3)', () => {
     expect(asset?.kind === 'text' && asset.fontFamily).toBe('Georgia');
   });
 
-  it('changing the text anchor select commits immediately', async () => {
+  it('changing the align select commits immediately (the anchor without a wrap box)', async () => {
     seedText();
     render(<Inspector />);
-    await userEvent.selectOptions(screen.getByLabelText('text anchor'), 'middle');
+    await userEvent.selectOptions(screen.getByLabelText('text align'), 'center');
     const asset = useEditor.getState().history.present.assets.find((a) => a.id === 'text-a');
     expect(asset?.kind === 'text' && asset.textAnchor).toBe('middle');
+    expect(asset && 'align' in asset).toBe(false);
+  });
+
+  it('rich text controls: bold toggles the block, a wrap box and justify (roadmap 17)', async () => {
+    seedText();
+    render(<Inspector />);
+    await userEvent.click(screen.getByLabelText('text bold'));
+    const get = () => useEditor.getState().history.present.assets.find((a) => a.id === 'text-a') as import('@savig/engine').TextAsset;
+    expect(get().bold).toBe(true);
+    expect(screen.getByLabelText('text bold')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByLabelText('text auto width'));
+    expect(get().width).toBe(200);
+    await userEvent.selectOptions(screen.getByLabelText('text align'), 'justify');
+    expect(get().align).toBe('justify');
+    expect(screen.getByTestId('text-style-scope')).toHaveTextContent('whole text');
+    act(() => {
+      useEditor.getState().beginTextEdit('text1');
+      useEditor.getState().setTextEditSelection(1, 3);
+    });
+    expect(screen.getByTestId('text-style-scope')).toHaveTextContent('selected characters');
+    await userEvent.click(screen.getByLabelText('text italic'));
+    expect(get().styles).toEqual([{ start: 1, end: 3, italic: true }]);
   });
 });
 

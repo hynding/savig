@@ -43,6 +43,7 @@ import type {
   GradientKeyframe,
   ShapeKeyframe,
   TextAsset,
+  TextSpanStyle,
   TrimProperty,
   FilterKind,
   VectorAsset,
@@ -269,6 +270,9 @@ export interface EditorState {
    *  exposed somewhere in frames first..last (1-based, inclusive) shows on the Stage at full
    *  strength and can be selected and transformed together. Null = off. */
   multiFrame: { first: number; last: number } | null;
+  /** Rich text (roadmap 17): the text object open for typing on the Stage and its selection
+   *  (code points, start <= end). Null = not typing. Transient. */
+  textEdit: { objectId: string; start: number; end: number } | null;
   snapEnabled: boolean;
   /** Snap-to-grid toggle (independent of snapEnabled) + the lattice spacing in content px. */
   gridEnabled: boolean;
@@ -591,6 +595,15 @@ export interface EditorState {
   /** Place a symbol instance with its content-centre at scene point (x, y) — drag-to-place. (47d) */
   placeSymbolInstanceAt(symId: string, x: number, y: number): void;
   /** Data tables (roadmap 16): add one to the Library. */
+  /** Open a text object for typing on the Stage (selects it). */
+  beginTextEdit(objectId: string): void;
+  endTextEdit(): void;
+  /** The typed text's selection, in code points. */
+  setTextEditSelection(start: number, end: number): void;
+  /** Replace the selected text's content, keeping its styles on their characters. */
+  setTextContent(content: string): void;
+  /** Style the selected characters while typing, else the whole text block. */
+  applyTextStyle(patch: TextSpanStyle): void;
   addDataTable(table: DataAsset): void;
   /** Replace a table's columns and rows (Re-import); every property it drives re-bakes. */
   reimportDataTable(assetId: string, data: { columns: string[]; rows: DataAsset['rows']; fileName?: string }): void;
@@ -1117,6 +1130,7 @@ export const SYMBOL_EDIT_TOOLS: ReadonlySet<ToolMode> = new Set([
 export const TRANSIENT_DEFAULTS = {
   binaries: {} as Record<string, Uint8Array>,
   multiFrame: null as { first: number; last: number } | null,
+  textEdit: null as { objectId: string; start: number; end: number } | null,
   selectedObjectId: null as string | null,
   selectedObjectIds: [] as string[],
   editPath: [] as string[],
