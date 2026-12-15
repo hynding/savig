@@ -14,6 +14,7 @@ const FILTERS: Record<string, DesktopFileFilter> = {
   lottie: { name: 'dotLottie animation', extensions: ['lottie'] },
   gif: { name: 'GIF animation', extensions: ['gif'] },
   png: { name: 'PNG image', extensions: ['png'] },
+  webp: { name: 'WebP image', extensions: ['webp'] },
   mp4: { name: 'MP4 video', extensions: ['mp4'] },
   webm: { name: 'WebM video', extensions: ['webm'] },
 };
