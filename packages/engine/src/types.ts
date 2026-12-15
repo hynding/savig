@@ -1026,7 +1026,39 @@ export interface Project {
   /** Named timeline markers of a single-scene project (a multi-scene project keeps them on each
    *  scene). Absent = none (parity). */
   markers?: TimeMarker[];
+  /** Publish settings (roadmap 17, spec 2026-12-15-html-publish-settings): how File > Export
+   *  writes the HTML bundle. Absent = the original bundle, byte for byte (parity). */
+  publish?: PublishSettings;
 }
+
+/** HTML publish settings. Every field is optional; absent = the original bundle's behavior. */
+export interface HtmlPublishSettings {
+  /** How the artboard fills the window: 'fit' (letterbox, the default), 'fill' (cover, crops),
+   *  'stretch' (distorts), 'none' (the artboard's own pixel size). */
+  scale?: 'fit' | 'fill' | 'stretch' | 'none';
+  /** With scale 'none': centre the artboard in the window (default) or pin it top-left. */
+  align?: 'center' | 'top-left';
+  /** Page background behind the artboard (CSS color; default #111). */
+  background?: string;
+  /** false = start paused on the poster frame; a click or tap starts playback. Default true. */
+  autoplay?: boolean;
+  /** Overrides the document's loop setting in the bundle. */
+  loop?: boolean;
+  /** Seconds: the frame shown before playback when autoplay is off (default 0). */
+  posterTime?: number;
+  /** A "Loading…" screen until the player has started. */
+  preloader?: boolean;
+  /** Page title (default: the document name). */
+  title?: string;
+  /** Put the project and audio in separate JSON files next to index.html (needs a web server;
+   *  smaller HTML, cacheable data). Default false: everything inline, opens from disk. */
+  separateFiles?: boolean;
+}
+
+export interface PublishSettings {
+  html?: HtmlPublishSettings;
+}
+
 
 /** A color in the project palette (roadmap 12). A GLOBAL swatch stays linked to the fills and
  *  strokes painted from it: changing its color recolors them all. */

@@ -91,6 +91,27 @@ describe('SavigRuntime.create interactivity', () => {
     }).SavigRuntime;
   }
 
+  it('publish settings: autoplay off waits for the first pointerdown; loop overrides the document', () => {
+    const project = createProject();
+    const asset = createVectorAsset('rect');
+    project.assets.push(asset);
+    project.objects.push(createSceneObject(asset.id, { id: 'o1', tracks: { x: [{ time: 0, value: 0, easing: 'linear' }, { time: 1, value: 50, easing: 'linear' }] } }));
+    const svg = buildSvg(['o1']);
+    const raf = stubRaf();
+    (runtime().create as (o: object) => void)({ svg, project, audio: {}, autoplay: false, posterTime: 0.5 });
+    // The poster frame (x = 25) is painted and the loop does not keep running.
+    expect(svg.querySelector('[data-savig-object="o1"]')!.getAttribute('transform')).toContain('25');
+    raf.flush();
+    const before = raf.callCount();
+    raf.flush();
+    expect(raf.callCount()).toBe(before);
+    // The first click or tap starts playback from the beginning.
+    document.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(raf.callCount()).toBe(before + 1);
+    raf.flush();
+    expect(raf.callCount()).toBe(before + 2);
+  });
+
   it('adds zero DOM listeners when the project has no interactions and no behaviors', () => {
     const project = createProject();
     const asset = createVectorAsset('rect');

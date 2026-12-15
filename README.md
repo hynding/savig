@@ -61,7 +61,9 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   sheet (Shift+?).
 
 **Export**
-- Export bundle (`.zip`: `index.html` + `savig-runtime.js` player, interactive).
+- Export bundle (`.zip`: `index.html` + `savig-runtime.js` player, interactive), with publish
+  settings saved in the document: scale mode, page background, autoplay or click-to-play with a
+  poster frame, loop, preloader, page title and separate data files.
 - Static SVG snapshot, SMIL-animated SVG, CSS-animated SVG.
 - Lottie JSON (for lottie-web, iOS and Android players).
 - MP4 video (ffmpeg.wasm, in the browser), animated GIF, lossless animated PNG (APNG) and WebP,
