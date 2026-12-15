@@ -11,7 +11,7 @@ import {
   wiggleAt,
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -73,6 +73,35 @@ export type Theme = 'dark' | 'light';
 
 /** The two-axis active-scene scope: the selected SCENE (multi-scene) and the entered SYMBOL
  *  (slice 47). Symbol wins when set; else the scene base governs the root objects[]. */
+/** The Find panel's query: an engine FindQuery minus the scene (scope picks it). */
+export interface FindPanelQuery {
+  kind: FindKind;
+  find: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+  regex: boolean;
+  tolerance: number;
+  scope: 'scene' | 'all';
+}
+
+export interface FindState {
+  open: boolean;
+  query: FindPanelQuery;
+  replacement: string;
+  /** The hit Find Next last went to. */
+  current: string | null;
+  /** Bumped by Mod+F so the panel focuses its field even when already open. */
+  focusRequest: number;
+}
+
+export const DEFAULT_FIND_STATE: FindState = {
+  open: false,
+  query: { kind: 'text', find: '', matchCase: false, wholeWord: false, regex: false, tolerance: 0, scope: 'all' },
+  replacement: '',
+  current: null,
+  focusRequest: 0,
+};
+
 export interface SceneScope {
   sceneId: string | null;
   assetId: string | null;
@@ -273,6 +302,9 @@ export interface EditorState {
   /** Rich text (roadmap 17): the text object open for typing on the Stage and its selection
    *  (code points, start <= end). Null = not typing. Transient. */
   textEdit: { objectId: string; start: number; end: number } | null;
+  /** Find and Replace panel (roadmap 17): open, the query, the replacement and the current hit
+   *  id. Transient; the query survives closing the panel. */
+  find: FindState;
   snapEnabled: boolean;
   /** Snap-to-grid toggle (independent of snapEnabled) + the lattice spacing in content px. */
   gridEnabled: boolean;
@@ -595,6 +627,19 @@ export interface EditorState {
   /** Place a symbol instance with its content-centre at scene point (x, y) — drag-to-place. (47d) */
   placeSymbolInstanceAt(symId: string, x: number, y: number): void;
   /** Data tables (roadmap 16): add one to the Library. */
+  /** Find and Replace (roadmap 17 slice 5). */
+  openFind(kind?: FindKind): void;
+  closeFind(): void;
+  setFindQuery(patch: Partial<FindPanelQuery>): void;
+  setFindReplacement(replacement: string): void;
+  /** Go to the next (or previous) hit: switch scene, enter its symbols, select its object. */
+  findNext(direction?: 1 | -1): void;
+  /** Go to one hit by id (a click in the results list). */
+  goToFindHit(id: string): void;
+  /** Replace the current hit, then move to the next one. One undo step. */
+  replaceCurrent(): void;
+  /** Replace every hit in scope. One undo step. Returns how many sites changed. */
+  replaceAll(): number;
   /** Open a text object for typing on the Stage (selects it). */
   beginTextEdit(objectId: string): void;
   endTextEdit(): void;

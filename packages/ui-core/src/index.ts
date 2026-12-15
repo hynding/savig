@@ -20,6 +20,7 @@ export * from './viewmodels/sceneStrip';
 export * from './viewmodels/assetPanel';
 export * from './viewmodels/swatches';
 export * from './viewmodels/history';
+export * from './viewmodels/findReplace';
 export * from './viewmodels/primitiveOptions';
 export * from './viewmodels/transportControls';
 export * from './viewmodels/lockIndex';

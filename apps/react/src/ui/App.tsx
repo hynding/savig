@@ -25,6 +25,7 @@ import { AssetPanel } from './components/AssetPanel/AssetPanel';
 import { LayersPanel } from './components/LayersPanel/LayersPanel';
 import { SwatchesPanel } from './components/SwatchesPanel/SwatchesPanel';
 import { HistoryPanel } from './components/HistoryPanel/HistoryPanel';
+import { FindPanel } from './components/FindPanel/FindPanel';
 import { Stage } from './components/Stage/Stage';
 import { EditBreadcrumb } from './components/Stage/EditBreadcrumb';
 import { Inspector } from './components/Inspector/Inspector';
@@ -158,6 +159,7 @@ export function App() {
       <section className={styles.stage} aria-label="Stage">
         <EditBreadcrumb />
         <Stage nodes={nodesRef.current} />
+        <FindPanel />
         {showGettingStarted && <GettingStarted onDismiss={dismissGettingStarted} />}
         <ToastHost />
       </section>

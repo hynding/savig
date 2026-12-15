@@ -10,3 +10,5 @@ export type {
 } from './store-internals';
 export { DEFAULT_SPRAY_OPTIONS } from './store-internals';
 export { CAMERA_AXES, cameraEditable } from './slices/cameraSlice';
+export { DEFAULT_FIND_STATE, type FindState, type FindPanelQuery } from './store-internals';
+export { engineFindQuery, selectFindResults } from './slices/findSlice';
