@@ -21,8 +21,8 @@
  *  requires `.textPath` to be present) but still counts toward `computeProjectDuration` via the
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
-import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange } from '@savig/engine';
+import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_DEFAULT_SHADOW_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
+import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -120,7 +120,7 @@ interface ShortObjectCommon {
 }
 
 /** Param names across all filter kinds (each kind accepts its own subset — see FILTER_PARAMS). */
-export type ShortFilterParam = 'blur' | 'dx' | 'dy' | 'opacity' | 'strength' | 'brightness' | 'contrast' | 'saturation' | 'hue';
+export type ShortFilterParam = 'blur' | 'dx' | 'dy' | 'opacity' | 'strength' | 'brightness' | 'contrast' | 'saturation' | 'hue' | 'distance' | 'angle' | 'type' | 'knockout';
 
 /** One filter, DSL-facing: kind + flat static params (omitted = default), optional static color,
  *  `enabled: false` to keep it but skip it, and per-param keyframe tracks in `animate`. E.g.
@@ -128,12 +128,17 @@ export type ShortFilterParam = 'blur' | 'dx' | 'dy' | 'opacity' | 'strength' | '
 export type ShortFilter = {
   kind: FilterKind;
   id?: string;
+  /** dropShadow / glow color; bevel highlight. */
   color?: string;
+  /** bevel only. */
+  shadowColor?: string;
+  /** gradientGlow / gradientBevel: 2..32 stops `{ offset 0..1, color, opacity? }`. */
+  ramp?: GradientStop[];
   enabled?: boolean;
   animate?: Partial<Record<ShortFilterParam, ShortKeyframe[]>>;
 } & Partial<Record<ShortFilterParam, number>>;
 
-const SHORT_FILTER_RESERVED = new Set(['kind', 'id', 'color', 'enabled', 'animate']);
+const SHORT_FILTER_RESERVED = new Set(['kind', 'id', 'color', 'shadowColor', 'ramp', 'enabled', 'animate']);
 
 /** One event → actions binding, DSL-facing (mirrors `Behavior` 1:1 — see engine/types.ts). Lives
  *  either on a `ShortObjectCommon.behaviors` entry (pointer events only) or on
@@ -254,7 +259,7 @@ function applyFilterFields(project: Project, id: string, filters: ShortFilter[] 
     const params: Record<string, number> = {};
     for (const [k, v] of Object.entries(f)) if (!SHORT_FILTER_RESERVED.has(k)) params[k] = v as number;
     let filterId: string;
-    ({ project, filterId } = addFilter(project, id, { kind: f.kind, id: f.id, params, color: f.color, enabled: f.enabled }));
+    ({ project, filterId } = addFilter(project, id, { kind: f.kind, id: f.id, params, color: f.color, shadowColor: f.shadowColor, ramp: f.ramp, enabled: f.enabled }));
     for (const [param, kfs] of Object.entries(f.animate ?? {})) {
       for (const kf of kfs ?? []) project = setFilterKeyframe(project, { objectId: id, filterId, param, time: kf.t, value: kf.value, easing: kf.easing });
     }
@@ -274,6 +279,8 @@ function filterFieldsOf(o: SceneObject): { filters?: ShortFilter[] } {
         if (v !== undefined && v !== spec.def) out[name] = v;
       }
       if (f.color !== undefined && f.color !== FILTER_DEFAULT_COLOR[f.kind]) out.color = f.color;
+      if (f.shadowColor !== undefined && f.shadowColor !== FILTER_DEFAULT_SHADOW_COLOR) out.shadowColor = f.shadowColor;
+      if (f.ramp !== undefined) out.ramp = f.ramp.map((st) => ({ ...st }));
       if (f.enabled === false) out.enabled = false;
       const animate: Record<string, ShortKeyframe[]> = {};
       for (const name of Object.keys(specs)) {

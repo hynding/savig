@@ -1334,6 +1334,26 @@ describe('mcp/tools interactivity (M9)', () => {
       expect(tool('animate_filter').run(s, { objectId: 'card', filterId: 'x', param: 'blur', keyframes: 'no' }).isError).toBe(true);
     });
 
+    it('bevel / gradient filters and filter presets (roadmap 17)', () => {
+      const s = box();
+      tool('add_filter').run(s, { objectId: 'card', kind: 'bevel', id: 'b', shadowColor: '#112233', params: { type: 2 } });
+      tool('add_filter').run(s, { objectId: 'card', kind: 'gradientGlow', id: 'gg', ramp: [{ offset: 1, color: '#00ff00' }, { offset: 0, color: '#000000', opacity: 0 }] });
+      expect(obj(s, 'card').filters![0]).toMatchObject({ kind: 'bevel', shadowColor: '#112233', params: { type: 2 } });
+      expect(obj(s, 'card').filters![1].ramp!.map((st) => st.offset)).toEqual([0, 1]);
+      expect(() => tool('add_filter').run(s, { objectId: 'card', kind: 'glow', shadowColor: '#000' })).toThrow(/only bevel/);
+      expect(() => tool('set_filter').run(s, { objectId: 'card', filterId: 'gg', ramp: [{ offset: 0, color: '#fff' }] })).toThrow(/2\.\.32/);
+      const pack = JSON.parse(textOf(tool('export_filter_preset').run(s, { objectId: 'card', name: 'Mine' })));
+      expect(pack.format).toBe('savig-filter-preset-pack');
+      expect(pack.presets[0].filters.map((f: { kind: string }) => f.kind)).toEqual(['bevel', 'gradientGlow']);
+      const list = JSON.parse(textOf(tool('list_filter_presets').run(s, {})));
+      expect(list.map((p: { name: string }) => p.name)).toContain('Neon');
+      tool('apply_filter_preset').run(s, { objectIds: ['card'], preset: 'neon' });
+      expect(obj(s, 'card').filters!.map((f) => f.kind)).toEqual(['glow', 'glow']);
+      tool('apply_filter_preset').run(s, { objectIds: ['card'], pack, mode: 'append' });
+      expect(obj(s, 'card').filters!.map((f) => f.kind)).toEqual(['glow', 'glow', 'bevel', 'gradientGlow']);
+      expect(() => tool('apply_filter_preset').run(s, { objectIds: ['card'], preset: 'nope' })).toThrow(/no filter preset/);
+    });
+
     it('get_dsl round-trips filters through load_dsl', () => {
       const s = box();
       tool('add_filter').run(s, { objectId: 'card', kind: 'dropShadow', id: 'ds', params: { dx: 9 } });

@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS } from '@savig/engine';
+import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -92,6 +92,32 @@ function validateSceneObjects(objects: SceneObject[], ctx: SceneCtx, issues: Val
         if (kf.time < -KF_EPS) {
           issues.push({ severity: 'error', code: 'negative-keyframe-time', message: `object "${o.id}" track "${prop}" has a keyframe at negative time ${kf.time}s`, objectId: o.id });
         }
+      }
+    }
+  }
+}
+
+/** Filters (roadmap 17, spec 2026-12-15-bevel-gradient-filters): unknown kinds are skipped when
+ *  rendering (error); a static or keyed param outside its range is clamped (warn); a malformed
+ *  ramp falls back to the default (error). */
+function validateFilters(objects: SceneObject[], issues: ValidationIssue[]): void {
+  for (const o of objects) {
+    for (const f of o.filters ?? []) {
+      if (!isFilterKind(f.kind)) {
+        issues.push({ severity: 'error', code: 'filter-kind-unknown', message: `object "${o.id}" filter "${f.id}" has an unknown kind "${String(f.kind)}" (skipped)`, objectId: o.id });
+        continue;
+      }
+      for (const [name, spec] of Object.entries(FILTER_PARAMS[f.kind])) {
+        const values = [f.params?.[name], ...(o.filterTracks?.[filterTrackKey(f.id, name)] ?? []).map((k) => k.value)].filter((v): v is number => typeof v === 'number');
+        const out = values.find((v) => !(v >= spec.min && v <= spec.max));
+        if (out !== undefined) {
+          issues.push({ severity: 'warn', code: 'filter-param-range', message: `object "${o.id}" ${f.kind} "${f.id}" ${name} ${out} is outside ${spec.min}..${spec.max} (clamped)`, objectId: o.id });
+        }
+      }
+      if (f.ramp !== undefined) {
+        const ok = RAMP_FILTER_KINDS.includes(f.kind) && Array.isArray(f.ramp) && f.ramp.length >= 2 && f.ramp.length <= 32 &&
+          f.ramp.every((st) => st && typeof st.color === 'string' && st.offset >= 0 && st.offset <= 1 && (st.opacity === undefined || (st.opacity >= 0 && st.opacity <= 1)));
+        if (!ok) issues.push({ severity: 'error', code: 'filter-ramp-invalid', message: `object "${o.id}" ${f.kind} "${f.id}" has an invalid ramp (needs 2..32 stops, offsets and opacity in 0..1; the default is used)`, objectId: o.id });
       }
     }
   }
@@ -637,6 +663,7 @@ export function validateProject(project: Project): ValidationIssue[] {
     validateMasks(scene.objects, issues);
     validateCameraDepth(scene.objects, { camera: !!scene.camera }, project.scenes ? `scene "${scene.name}"` : 'the stage', issues);
     validateModifiers(scene.objects, issues);
+    validateFilters(scene.objects, issues);
     validateCameraModifiers(scene.camera, issues);
     validateTextAnimators(project, scene.objects, issues);
   }
@@ -648,6 +675,7 @@ export function validateProject(project: Project): ValidationIssue[] {
       validateMasks(a.objects, issues);
       validateCameraDepth(a.objects, null, `symbol "${a.id}"`, issues);
       validateModifiers(a.objects, issues);
+      validateFilters(a.objects, issues);
     }
   }
 

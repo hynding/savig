@@ -2,8 +2,8 @@
  *  a stateful `Session` (the in-progress Project), independent of the MCP transport, so it's
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
-import { FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
-import type { DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
+import { FILTER_KINDS, FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
+import type { GradientStop, DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,6 +35,11 @@ import {
   setTextAnimation,
   setTextStyle,
   findInDocument,
+  listFilterPresets,
+  applyFilterPresetTo,
+  filterPresetOf,
+  filterPresetPack,
+  readFilterPresets,
   replaceInDocument,
   documentOutline,
   documentOutlineText,
@@ -191,7 +196,21 @@ function keyArg(a: Record<string, unknown>): string | number | null {
 
 const FILTER_HELP =
   'kind: blur {blur px} | dropShadow {dx, dy, blur, opacity 0..1, color} | glow {blur, strength 0..10, opacity, color} | ' +
-  'adjustColor {brightness, contrast, saturation (each -1..1), hue (-180..180 deg)}';
+  'adjustColor {brightness, contrast, saturation (each -1..1), hue (-180..180 deg)} | ' +
+  'bevel {blur, strength, distance, angle deg, type 0 inner/1 outer/2 full, knockout 0|1, color = highlight, shadowColor} | ' +
+  'gradientGlow / gradientBevel {blur, strength, distance, angle, type, knockout, ramp: [{offset 0..1, color, opacity?}] (2..32 stops)}';
+
+/** A gradient filter's color ramp (2..32 stops). */
+const RAMP_SCHEMA = {
+  type: 'array',
+  minItems: 2,
+  maxItems: 32,
+  items: {
+    type: 'object',
+    properties: { offset: { type: 'number', minimum: 0, maximum: 1 }, color: { type: 'string' }, opacity: { type: 'number', minimum: 0, maximum: 1 } },
+    required: ['offset', 'color'],
+  },
+};
 
 export interface Session {
   project: Project;
@@ -2234,9 +2253,11 @@ export const tools: ToolDef[] = [
       `${FILTER_HELP}. Omitted params take defaults. Returns the filter id (use it with set_filter / animate_filter / remove_filter).`,
     inputSchema: obj({
       objectId: str,
-      kind: { type: 'string', enum: ['blur', 'dropShadow', 'glow', 'adjustColor'] },
+      kind: { type: 'string', enum: [...FILTER_KINDS] },
       params: { type: 'object', additionalProperties: num },
       color: str,
+      shadowColor: str,
+      ramp: RAMP_SCHEMA,
       enabled: { type: 'boolean' },
       id: str,
     }, ['objectId', 'kind']),
@@ -2248,6 +2269,8 @@ export const tools: ToolDef[] = [
           id: a.id as string | undefined,
           params: a.params as Record<string, number> | undefined,
           color: a.color as string | undefined,
+          shadowColor: a.shadowColor as string | undefined,
+          ramp: a.ramp as GradientStop[] | undefined,
           enabled: a.enabled as boolean | undefined,
         });
         filterId = r.filterId;
@@ -2258,12 +2281,14 @@ export const tools: ToolDef[] = [
   },
   {
     name: 'set_filter',
-    description: 'Change a filter\'s static params, color, or enabled flag (a param with keyframes follows its track instead — use animate_filter).',
+    description: 'Change a filter\'s static params, color, bevel shadowColor, gradient ramp or enabled flag (a param with keyframes follows its track instead — use animate_filter).',
     inputSchema: obj({
       objectId: str,
       filterId: str,
       params: { type: 'object', additionalProperties: num },
       color: str,
+      shadowColor: str,
+      ramp: RAMP_SCHEMA,
       enabled: { type: 'boolean' },
     }, ['objectId', 'filterId']),
     run(session, a) {
@@ -2271,6 +2296,8 @@ export const tools: ToolDef[] = [
         project: setFilter(p, a.objectId as string, a.filterId as string, {
           params: a.params as Record<string, number> | undefined,
           color: a.color as string | undefined,
+          shadowColor: a.shadowColor as string | undefined,
+          ramp: a.ramp as GradientStop[] | undefined,
           enabled: a.enabled as boolean | undefined,
         }),
       })).project;
@@ -2286,6 +2313,52 @@ export const tools: ToolDef[] = [
         project: removeFilter(p, a.objectId as string, a.filterId as string),
       })).project;
       return edited(session, `Removed filter "${a.filterId}" from "${a.objectId}".`);
+    },
+  },
+  {
+    name: 'list_filter_presets',
+    description: 'List the built-in filter presets (id, name, filter kinds) for apply_filter_preset.',
+    inputSchema: obj({}),
+    run() {
+      return { content: [text(JSON.stringify(listFilterPresets(), null, 2))] };
+    },
+  },
+  {
+    name: 'apply_filter_preset',
+    description:
+      'Apply a filter preset to objects: a built-in by id or name (see list_filter_presets), or one from `pack` (a filter preset pack JSON, ' +
+      'an array of presets or one preset, as export_filter_preset returns or the editor exports). mode "replace" (default) swaps each object\'s filters ' +
+      '(dropping their filter keyframes); "append" adds after them.',
+    inputSchema: obj({
+      objectIds: { type: 'array', items: str },
+      preset: str,
+      pack: { type: ['object', 'array'] },
+      mode: { type: 'string', enum: ['replace', 'append'] },
+    }, ['objectIds']),
+    run(session, a) {
+      const own = a.pack !== undefined ? readFilterPresets(a.pack) : [];
+      const ref = (a.preset as string | undefined) ?? (own.length === 1 ? own[0].id : undefined);
+      if (!ref) throw new Error('apply_filter_preset: give `preset` (an id or name), or a `pack` holding exactly one preset');
+      const ids = a.objectIds as string[];
+      session.project = scoped(session, (p) => ({
+        project: applyFilterPresetTo(p, ids, ref, { mode: a.mode as 'replace' | 'append' | undefined, presets: own }),
+      })).project;
+      return edited(session, `Filter preset "${ref}" applied to ${ids.join(', ')}.`);
+    },
+  },
+  {
+    name: 'export_filter_preset',
+    description:
+      'Save an object\'s filter stack as a named filter preset and return it as a filter preset pack (JSON). Animated params are frozen at `time` (default 0). ' +
+      'Pass the pack to apply_filter_preset, or save it as a .json file the editor imports (Inspector > Filters > ⋯ > Import pack).',
+    inputSchema: obj({ objectId: str, name: str, time: num }, ['objectId', 'name']),
+    run(session, a) {
+      let preset: ReturnType<typeof filterPresetOf> | undefined;
+      scoped(session, (p) => {
+        preset = filterPresetOf(p, a.objectId as string, a.name as string, { time: a.time as number | undefined });
+        return { project: p };
+      });
+      return { content: [text(JSON.stringify(filterPresetPack([preset!], a.name as string), null, 2))] };
     },
   },
   {
