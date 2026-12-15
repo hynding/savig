@@ -12,6 +12,7 @@ export * from './springs';
 export * from './skin';
 export * from './mask';
 export * from './filters';
+export * from './filterPresets';
 export * from './renderShape';
 export * from './svgAttr';
 export * from './gradient';

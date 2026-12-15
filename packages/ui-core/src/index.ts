@@ -23,6 +23,7 @@ export * from './viewmodels/swatches';
 export * from './viewmodels/history';
 export * from './viewmodels/findReplace';
 export * from './viewmodels/outline';
+export * from './viewmodels/filterPresets';
 export * from './viewmodels/primitiveOptions';
 export * from './viewmodels/transportControls';
 export * from './viewmodels/lockIndex';
