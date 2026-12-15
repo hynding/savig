@@ -1,9 +1,9 @@
 // Filters slice 3 (spec 2026-11-13-filters): headless builders, DSL round-trip, describe, template.
 import { describe, expect, it } from 'vitest';
 import { createProject, sampleFilters } from '@savig/engine';
-import type { Project } from '@savig/engine';
+import type { ObjectFilter, Project } from '@savig/engine';
 import { addRect } from './build';
-import { addFilter, animateFilter, removeFilter, setFilter, setFilterKeyframe } from './filters';
+import { addFilter, animateFilter, applyFilterPresetTo, filterPresetOf, filterPresetPack, listFilterPresets, readFilterPresets, removeFilter, setFilter, setFilterKeyframe } from './filters';
 import { compileShort, decompileProject, type ShortDoc } from './dsl';
 import { describeProject } from './describe';
 import { validateProject } from './validate';
@@ -107,5 +107,41 @@ describe('glowing-title template', () => {
     const a = renderFrameRgba(p, 0, { width: 320 });
     const b = renderFrameRgba(p, 1, { width: 320 });
     expect(Buffer.from(a.pixels).equals(Buffer.from(b.pixels))).toBe(false);
+  });
+});
+
+describe('bevel / gradient filters and presets for agents (roadmap 17)', () => {
+  it('builders take shadowColor and ramp; the DSL round-trips them; validate flags ranges and ramps', () => {
+    let p = addFilter(scene(), 'r', { kind: 'bevel', id: 'b', shadowColor: '#112233', params: { knockout: 1, angle: 90 } }).project;
+    p = addFilter(p, 'r', { kind: 'gradientBevel', id: 'gb', ramp: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff', opacity: 0.5 }] }).project;
+    p = setFilter(p, 'r', 'b', { shadowColor: '#445566' });
+    expect(o(p, 'r').filters![0].shadowColor).toBe('#445566');
+    expect(() => setFilter(p, 'r', 'b', { ramp: [{ offset: 0, color: '#000' }, { offset: 1, color: '#fff' }] })).toThrow(/only gradientGlow/);
+    expect(() => addFilter(p, 'r', { kind: 'gradientGlow', ramp: [{ offset: 0, color: '#000' }, { offset: 3, color: '#fff' }] })).toThrow(/offset in 0..1/);
+    const doc = decompileProject(p);
+    const fs = (doc.objects![0] as { filters: unknown[] }).filters;
+    expect(fs[0]).toMatchObject({ kind: 'bevel', id: 'b', shadowColor: '#445566', knockout: 1, angle: 90 });
+    expect(fs[1]).toMatchObject({ kind: 'gradientBevel', ramp: [{ offset: 0, color: '#000000' }, { offset: 1, color: '#ffffff', opacity: 0.5 }] });
+    expect(compileShort(doc as ShortDoc)).toEqual(p);
+    expect(validateProject(p).filter((i) => i.code.startsWith('filter-'))).toEqual([]);
+    const bad: Project = { ...p, objects: p.objects.map((x) => ({ ...x, filters: [{ id: 'z', kind: 'bevel' as const, params: { strength: 50 } } as ObjectFilter, { id: 'y', kind: 'gradientGlow' as const, params: {}, ramp: [{ offset: 0, color: '#000' }] } as ObjectFilter] })) };
+    expect(validateProject(bad).map((i) => i.code)).toEqual(expect.arrayContaining(['filter-param-range', 'filter-ramp-invalid']));
+  });
+
+  it('presets: list, apply (replace / append, by name or object), save and pack', () => {
+    expect(listFilterPresets().map((x) => x.name)).toEqual(expect.arrayContaining(['Soft shadow', 'Neon', 'Embossed']));
+    let p = applyFilterPresetTo(scene(), ['r'], 'Embossed');
+    expect(o(p, 'r').filters!.map((f) => f.kind)).toEqual(['bevel']);
+    p = applyFilterPresetTo(p, ['r'], 'builtin-soft-shadow', { mode: 'append' });
+    expect(o(p, 'r').filters!.map((f) => f.kind)).toEqual(['bevel', 'dropShadow']);
+    const mine = filterPresetOf(p, 'r', 'Both', { id: 'both' });
+    expect(mine.filters).toHaveLength(2);
+    const back = readFilterPresets(JSON.parse(JSON.stringify(filterPresetPack([mine]))));
+    p = applyFilterPresetTo(scene(), ['r'], 'both', { presets: back });
+    expect(o(p, 'r').filters!.map((f) => f.kind)).toEqual(['bevel', 'dropShadow']);
+    expect(sampleFilters(o(p, 'r'), 0)).toHaveLength(2);
+    expect(() => applyFilterPresetTo(scene(), ['r'], 'nope')).toThrow(/no filter preset/);
+    expect(() => applyFilterPresetTo(scene(), ['zz'], 'Neon')).toThrow(/no object/);
+    expect(() => filterPresetOf(scene(), 'r', 'x')).toThrow(/no filters/);
   });
 });

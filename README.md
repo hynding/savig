@@ -45,8 +45,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Nested symbols with independent timelines, time remapping, loop / play-once, swap symbol,
   a library with folders, and button symbols (Up / Over / Down / Hit).
 - Bones with inverse kinematics, bone skinning (bend one drawing smoothly) and springs.
-- Masks (alpha, inverted and luminance), filters (blur, drop shadow, glow, adjust color),
-  blend modes.
+- Masks (alpha, inverted and luminance), filters (blur, drop shadow, glow, adjust color, bevel,
+  gradient glow, gradient bevel) with saved filter presets, blend modes.
 - Procedural modifiers (wiggle, loop, ping-pong) on almost every channel.
 - Motion presets (20 built-ins plus your own, shareable as preset packs).
 - Per-character text animation and text on a path.
@@ -116,7 +116,8 @@ tools return a text description and a thumbnail so the agent can see its work. I
 `.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
 text, fonts, colors and names (`find`, `find_replace`), lists the whole document tree (`outline`),
-styles paragraph text and makes input fields (`set_text_style`, `set_text_field`), builds groups and
+styles paragraph text and makes input fields (`set_text_style`, `set_text_field`), applies and
+shares filter presets (`list_filter_presets`, `apply_filter_preset`, `export_filter_preset`), builds groups and
 reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL),
 keeps a named undo history (`undo`, `redo`, `history`), and adds DSL snippets to an open
 document (`add_objects`). `add_character` builds a rigged character (parts on joints with pivots,

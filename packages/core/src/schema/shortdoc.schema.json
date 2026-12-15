@@ -1304,6 +1304,18 @@
         "hue": {
           "type": "number"
         },
+        "distance": {
+          "type": "number"
+        },
+        "angle": {
+          "type": "number"
+        },
+        "type": {
+          "type": "number"
+        },
+        "knockout": {
+          "type": "number"
+        },
         "kind": {
           "$ref": "#/definitions/FilterKind"
         },
@@ -1311,7 +1323,19 @@
           "type": "string"
         },
         "color": {
-          "type": "string"
+          "type": "string",
+          "description": "dropShadow / glow color; bevel highlight."
+        },
+        "shadowColor": {
+          "type": "string",
+          "description": "bevel only."
+        },
+        "ramp": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          },
+          "description": "gradientGlow / gradientBevel: 2..32 stops `{ offset 0..1, color, opacity? }`."
         },
         "enabled": {
           "type": "boolean"
@@ -1368,6 +1392,30 @@
               }
             },
             "hue": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "distance": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "angle": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "type": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ShortKeyframe"
+              }
+            },
+            "knockout": {
               "type": "array",
               "items": {
                 "$ref": "#/definitions/ShortKeyframe"
