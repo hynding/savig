@@ -1,0 +1,20 @@
+.panel { position: absolute; top: var(--space-2); right: var(--space-2); z-index: 20; width: 340px; max-width: calc(100% - 16px); display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2); background: var(--color-panel); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-2, 6px); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); font-size: 12px; }
+.row { display: flex; align-items: center; gap: var(--space-1); }
+.row button { font: inherit; padding: 2px 6px; background: var(--color-panel-2); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-1); cursor: pointer; white-space: nowrap; }
+.row button:disabled { opacity: 0.4; cursor: default; }
+.row select { font: inherit; }
+.field { flex: 1; min-width: 0; font: inherit; padding: 2px 4px; }
+.swatch { width: 24px; height: 20px; padding: 0; border: none; background: none; }
+.options { gap: var(--space-2); color: var(--color-text-dim); }
+.options label { display: flex; align-items: center; gap: 2px; }
+.options input[type='number'] { width: 48px; margin-left: 4px; }
+.options select { margin-left: auto; }
+.status { min-height: 14px; color: var(--color-text-dim); }
+.error { min-height: 14px; color: var(--color-danger, #d33); }
+.results { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; border-top: 1px solid var(--color-border); }
+.hit { display: flex; width: 100%; gap: var(--space-2); font: inherit; text-align: left; padding: 2px 4px; background: none; border: none; color: var(--color-text); cursor: pointer; }
+.hit:hover { background: var(--color-panel-2); }
+.current { background: var(--color-panel-2); box-shadow: inset 2px 0 0 var(--color-accent); }
+.locked { color: var(--color-text-dim); font-style: italic; }
+.label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail { color: var(--color-text-dim); white-space: nowrap; }

@@ -63,6 +63,7 @@ import {
   DUP_OFFSET,
   PATH_DEFAULT_STYLE,
   TRANSIENT_DEFAULTS,
+  DEFAULT_FIND_STATE,
   NO_KEYFRAME_SELECTION,
   replaceObjectInScene,
   sceneObjectsOf,
@@ -100,6 +101,7 @@ import { createSpraySlice } from './slices/spraySlice';
 import { createLipSyncSlice } from './slices/lipSyncSlice';
 import { createDriverSlice } from './slices/driverSlice';
 import { createTextEditSlice } from './slices/textEditSlice';
+import { createFindSlice } from './slices/findSlice';
 import { createFilterSlice } from './slices/filterSlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
@@ -233,6 +235,8 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   graphEditorOpen: false,
   // History panel collapsed by default (a persistent view preference).
   historyPanelOpen: false,
+  // Find and Replace: the query survives newProject like other panel settings.
+  find: DEFAULT_FIND_STATE,
   // The object clipboard also survives newProject (enables cross-project paste). A LIST
   // (slice 39): null or a non-empty array of {object, asset} snapshots.
   clipboard: null as { object: SceneObject; asset?: Asset }[] | null,
@@ -2854,6 +2858,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createLipSyncSlice(set, get),
   ...createDriverSlice(set, get),
   ...createTextEditSlice(set, get),
+  ...createFindSlice(set, get),
   ...createFilterSlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),

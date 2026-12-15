@@ -163,6 +163,9 @@ export const COMMANDS: Command[] = [
 
   // --- Path (M6 outline-stroke) ---
   { id: 'path.traceBitmap', title: 'Trace Bitmap…', category: 'Path', when: canTraceBitmap, unavailableHint: 'Select one picture', keywords: ['trace', 'bitmap', 'vectorize', 'image', 'picture', 'raster', 'convert'], run: (c) => c.state.requestTraceBitmap() },
+  { id: 'edit.find', title: 'Find and replace', category: 'Edit', chord: { mod: true, key: 'f' }, preventDefault: true, keywords: ['find', 'search', 'replace', 'text', 'font', 'color', 'colour', 'rename'], run: (c) => c.state.openFind() },
+  { id: 'edit.findNext', title: 'Find next', category: 'Edit', chord: { key: 'F3' }, preventDefault: true, when: (s) => s.find.query.find !== '', unavailableHint: 'Search with Find and replace first', keywords: ['find', 'search', 'next'], run: (c) => c.state.findNext(1) },
+  { id: 'edit.findPrevious', title: 'Find previous', category: 'Edit', chord: { shift: true, key: 'F3' }, preventDefault: true, when: (s) => s.find.query.find !== '', unavailableHint: 'Search with Find and replace first', keywords: ['find', 'search', 'previous'], run: (c) => c.state.findNext(-1) },
   { id: 'edit.addSwatch', title: 'Add fill color to swatches', category: 'Edit', when: vectorSelected, unavailableHint: 'Select a shape', keywords: ['swatch', 'palette', 'color', 'colour', 'save'], run: (c) => { c.state.addSwatch(); } },
   { id: 'path.outlineStroke', title: 'Outline stroke', category: 'Path', when: canOutlineStroke, unavailableHint: 'Select a path with a stroke', run: (c) => c.state.outlineStroke() },
 
