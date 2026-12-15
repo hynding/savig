@@ -2,7 +2,7 @@
 
 Savig is a browser-based vector animation studio in the spirit of Adobe Flash / Animate. You draw
 with vector tools, animate on a timeline with keyframes, tweens, symbols and bones, and export
-standalone animated SVG, HTML, Lottie, GIF, video or sprite sheets. Everything it can do in the
+standalone animated SVG, HTML, Lottie, GIF, APNG, WebP, video or sprite sheets. Everything it can do in the
 editor, an AI agent can also do headlessly through a TypeScript API and an MCP server.
 
 **Live editor:** https://hynding.github.io/savig/ (deployed from `main` by GitHub Actions).
@@ -64,7 +64,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Export bundle (`.zip`: `index.html` + `savig-runtime.js` player, interactive).
 - Static SVG snapshot, SMIL-animated SVG, CSS-animated SVG.
 - Lottie JSON (for lottie-web, iOS and Android players).
-- MP4 video (ffmpeg.wasm, in the browser), animated GIF, sprite sheets.
+- MP4 video (ffmpeg.wasm, in the browser), animated GIF, lossless animated PNG (APNG) and WebP,
+  sprite sheets.
 
 ## Getting started
 

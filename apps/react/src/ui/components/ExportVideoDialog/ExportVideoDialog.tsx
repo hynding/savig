@@ -10,6 +10,7 @@ import { useEditor } from '../../store/store';
 import { exportVideo, type VideoPhase } from '../../export/videoExport';
 import { GIF_MAX_FPS, GIF_MAX_WIDTH, exportGif, gifFps } from '../../export/gifExport';
 import { exportSpriteSheet } from '../../export/spriteSheetExport';
+import { ANIMATED_IMAGE_MAX_FPS, ANIMATED_IMAGE_MAX_WIDTH, animatedImagePlan, exportAnimatedImage } from '../../export/animatedImageExport';
 import styles from './ExportVideoDialog.module.css';
 
 const PHASE_LABEL: Record<VideoPhase, string> = {
@@ -19,7 +20,7 @@ const PHASE_LABEL: Record<VideoPhase, string> = {
   finalize: 'finalizing…',
 };
 
-export type ExportFormat = 'mp4' | 'webm' | 'gif' | 'sprites';
+export type ExportFormat = 'mp4' | 'webm' | 'gif' | 'sprites' | 'apng' | 'webp';
 
 /** Default sprite cell width: the artboard, scaled down to at most 256px. */
 const spriteDefaultWidth = (artboardWidth: number) => Math.min(artboardWidth, 256);
@@ -33,6 +34,8 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
   // GIF only: loop forever (the GIF norm) or play once.
   const [loop, setLoop] = useState(true);
   const isGif = format === 'gif';
+  // APNG / animated WebP (roadmap 17): lossless, transparent by default, loop or play once.
+  const isAnimImage = format === 'apng' || format === 'webp';
   // Sprite sheet only (roadmap 11): grid columns (0 = auto, near-square), cell gap, transparency.
   const isSprites = format === 'sprites';
   const [columns, setColumns] = useState(0);
@@ -68,7 +71,9 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
   // showing a real number rather than "NaN frames".
   const displayFps = Number.isFinite(fps) ? fps : meta.fps;
   // GIF clamps to whole fps ≤ GIF_MAX_FPS (gifFramePlan), so the readout matches what is encoded.
-  const frameCount = Math.max(1, Math.round(duration * (isGif ? gifFps(displayFps) : displayFps)));
+  const frameCount = isAnimImage
+    ? animatedImagePlan(project, { fps: displayFps, width: Number.isFinite(width) ? width : meta.width }).frameCount
+    : Math.max(1, Math.round(duration * (isGif ? gifFps(displayFps) : displayFps)));
   // The sheet plan drives the readout, and its error (too many frames / too big) blocks Export.
   let spritePlan: ReturnType<typeof planSpriteSheet> | null = null;
   let spriteError: string | null = null;
@@ -93,7 +98,14 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
     abortRef.current = abort;
     setRunning({ phase: 'frames', fraction: 0 });
     try {
-      const result = isSprites
+      const result = isAnimImage
+        ? await exportAnimatedImage(
+            snapshot,
+            { format: format as 'apng' | 'webp', fps: rawFps, width: rawWidth, loop, background: transparent ? null : 'white' },
+            (fraction) => setRunning({ phase: 'frames', fraction }),
+            abort.signal,
+          )
+        : isSprites
         ? await exportSpriteSheet(
             snapshot,
             { fps: rawFps, frameWidth: rawWidth, columns: Number.isFinite(columns) ? columns : 0, padding: Number.isFinite(padding) ? padding : 0, background: transparent ? null : 'white' },
@@ -124,7 +136,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
       // @ffmpeg/ffmpeg's worker.js), not an Error instance — fall back to String(err) so the
       // toast never reads "...failed: undefined".
       const message = err instanceof Error ? err.message : String(err);
-      useEditor.getState().pushToast('error', `${isSprites ? 'Sprite sheet' : isGif ? 'GIF' : 'Video'} export failed: ${message}`);
+      useEditor.getState().pushToast('error', `${isAnimImage ? (format === 'apng' ? 'APNG' : 'WebP') : isSprites ? 'Sprite sheet' : isGif ? 'GIF' : 'Video'} export failed: ${message}`);
       setRunning(null);
     }
   };
@@ -143,7 +155,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
       }}
     >
       <div className={styles.panel}>
-        <h2>{isSprites ? 'Export Sprite Sheet' : isGif ? 'Export GIF' : 'Export Video'}</h2>
+        <h2>{format === 'apng' ? 'Export APNG' : format === 'webp' ? 'Export Animated WebP' : isSprites ? 'Export Sprite Sheet' : isGif ? 'Export GIF' : 'Export Video'}</h2>
         <label>
           Format
           <select aria-label="Format" value={format} disabled={!!running} onChange={(e) => {
@@ -156,10 +168,12 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             <option value="mp4">MP4 (H.264)</option>
             <option value="webm" disabled={!nativeEncoder?.webm}>WebM (VP9)</option>
             <option value="gif">Animated GIF</option>
+            <option value="apng">Animated PNG (APNG, lossless)</option>
+            <option value="webp">Animated WebP (lossless)</option>
             <option value="sprites">Sprite sheet (PNG + JSON)</option>
           </select>
         </label>
-        {!isGif && !isSprites && !nativeEncoder?.webm && (
+        {!isGif && !isSprites && !isAnimImage && !nativeEncoder?.webm && (
           <p className={styles.warning} data-testid="webm-disabled-note">
             WebM is temporarily unavailable: the bundled in-browser encoder (ffmpeg.wasm) crashes on real frame
             content. Export MP4 — WebM returns with the server-side encoder.
@@ -167,12 +181,12 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         )}
         <label>
           Frames per second
-          <input aria-label="Frames per second" type="number" min={1} max={isGif ? GIF_MAX_FPS : isSprites ? SPRITE_SHEET_MAX_FPS : 60} value={fps} disabled={!!running}
+          <input aria-label="Frames per second" type="number" min={1} max={isGif ? GIF_MAX_FPS : isSprites ? SPRITE_SHEET_MAX_FPS : isAnimImage ? ANIMATED_IMAGE_MAX_FPS : 60} value={fps} disabled={!!running}
             onChange={(e) => setFps(Number(e.target.value))} />
         </label>
         <label>
           {isSprites ? 'Frame width' : 'Width'}
-          <input aria-label="Width" type="number" min={16} max={isGif ? GIF_MAX_WIDTH : 3840} step={2} value={width} disabled={!!running}
+          <input aria-label="Width" type="number" min={16} max={isGif ? GIF_MAX_WIDTH : isAnimImage ? ANIMATED_IMAGE_MAX_WIDTH : 3840} step={2} value={width} disabled={!!running}
             onChange={(e) => setWidth(Number(e.target.value))} />
         </label>
         {isSprites && (
@@ -194,7 +208,14 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             </label>
           </>
         )}
-        {isGif && (
+        {isAnimImage && (
+          <label>
+            <input aria-label="Transparent background" type="checkbox" checked={transparent} disabled={!!running}
+              onChange={(e) => setTransparent(e.target.checked)} />
+            Transparent background
+          </label>
+        )}
+        {(isGif || isAnimImage) && (
           <label>
             <input aria-label="Loop forever" type="checkbox" checked={loop} disabled={!!running} onChange={(e) => setLoop(e.target.checked)} />
             Loop forever
@@ -219,7 +240,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         {nativeEncoder && (format === 'mp4' || format === 'webm') && (
           <p data-testid="video-encoder-note">Native encoder: {format === 'mp4' ? nativeEncoder.h264Label : 'VP9 (libvpx)'}</p>
         )}
-        {!running && !isGif && !isSprites && !nativeEncoder && duration > 60 && (
+        {!running && !isGif && !isSprites && !isAnimImage && !nativeEncoder && duration > 60 && (
           <p className={styles.warning}>Long project (&gt;60s): single-threaded encoding may take several minutes.</p>
         )}
         {!running && format === 'webm' && !nativeEncoder?.webm && frameCount > WEBM_MAX_FRAMES && (
