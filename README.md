@@ -114,8 +114,10 @@ behaviors, lip sync, `render_frame`, `render_gif`, `render_contact_sheet`, `expo
 `export_lottie`, and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
-`update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), builds groups and
-reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL), ,
+`update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
+text, fonts, colors and names (`find`, `find_replace`), lists the whole document tree (`outline`),
+styles paragraph text and makes input fields (`set_text_style`, `set_text_field`), builds groups and
+reusable symbols (`group`, `create_symbol`, `place_instance`, `edit_symbol`; also in the DSL),
 keeps a named undo history (`undo`, `redo`, `history`), and adds DSL snippets to an open
 document (`add_objects`). `add_character` builds a rigged character (parts on joints with pivots,
 plus swap slots for mouths and eyes) and performs it with keys or canned walk, blink, bounce-in

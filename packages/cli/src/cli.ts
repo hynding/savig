@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { compileShort, decompileProject, describeProject, isolateScene, validateProject, type ShortDoc } from '@savig/core';
+import { compileShort, decompileProject, describeProject, documentOutlineText, isolateScene, validateProject, type ShortDoc } from '@savig/core';
 import { checkProjectJson, checkShortDoc, formatSchemaIssues, type SchemaIssue } from '@savig/core/schema';
 import {
   renderAnimatedSvgNode,
@@ -55,6 +55,7 @@ Files: a .savig, a ShortDoc .json (the DSL), a project .json, or a Lottie animat
 
 Commands:
   describe <file>              Summarize the project: scenes, objects, animated tracks.
+                               --outline prints the document tree instead.
   validate <file> [--json]     Check the schema and the model. Exit 1 when there are errors.
   dsl <file> [-o doc.json]     Write the project as a ShortDoc (stdout without -o).
   render <file> -o out.png     One frame. --time s (default 0), --width px (default 960).
@@ -94,6 +95,7 @@ const OPTIONS = {
   format: { type: 'string' },
   json: { type: 'boolean' },
   check: { type: 'boolean' },
+  outline: { type: 'boolean' },
   version: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 } as const;
@@ -234,7 +236,7 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
       const { project, versionReport } = load(file, true);
       const note = versionReport ? describeVersionReport(versionReport) : null;
       if (note) io.out(`${note}\n\n`);
-      io.out(`${describeProject(project)}\n`);
+      io.out(`${opts.outline ? documentOutlineText(project) : describeProject(project)}\n`);
       return 0;
     }
     case 'migrate': {

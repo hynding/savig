@@ -3,7 +3,7 @@
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
 import { FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
-import type { DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
+import type { DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -34,6 +34,10 @@ import {
   setCameraModifier,
   setTextAnimation,
   setTextStyle,
+  findInDocument,
+  replaceInDocument,
+  documentOutline,
+  documentOutlineText,
   setTextField,
   type TextStyleInput,
   setModifier,
@@ -162,6 +166,15 @@ import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
 import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
 import { toBase64 } from './base64';
+
+/** A find/find_replace tool's query fields. */
+function findQueryOf(a: Record<string, unknown>): FindQuery {
+  const q: FindQuery = { kind: a.kind as FindQuery['kind'], find: String(a.find ?? '') };
+  for (const k of ['matchCase', 'wholeWord', 'regex'] as const) if (typeof a[k] === 'boolean') q[k] = a[k] as boolean;
+  if (typeof a.tolerance === 'number') q.tolerance = a.tolerance;
+  if (typeof a.sceneId === 'string') q.sceneId = a.sceneId;
+  return q;
+}
 
 /** add_text's paragraph/character keys, applied with setTextStyle after the text exists. */
 const RICH_TEXT_KEYS = ['width', 'align', 'lineHeight', 'paragraphSpacing', 'bold', 'italic', 'underline', 'letterSpacing'] as const;
@@ -2590,10 +2603,56 @@ export const tools: ToolDef[] = [
   },
   {
     name: 'describe',
-    description: 'Return a compact text summary of the current project (meta, assets, objects, animated tracks).',
-    inputSchema: obj({}),
-    run(session) {
-      return { content: [text(describeProject(session.project))] };
+    description:
+      'Return a compact text summary of the current project (meta, assets, objects, animated tracks). ' +
+      '`outline: true` returns the document tree instead: every scene, object, group and what each symbol instance draws, one indented line each.',
+    inputSchema: obj({ outline: bool }),
+    run(session, a) {
+      return { content: [text(a.outline === true ? documentOutlineText(session.project) : describeProject(session.project))] };
+    },
+  },
+  {
+    name: 'outline',
+    description:
+      'The document tree as JSON: scenes > objects front-first > group children and symbol contents. Each node has kind, name, detail, ' +
+      'objectId, path (symbol ids to edit_symbol into, outermost first) and children. `maxNodes` caps it (default 5000).',
+    inputSchema: obj({ maxNodes: num }),
+    run(session, a) {
+      const o = documentOutline(session.project, typeof a.maxNodes === 'number' ? a.maxNodes : undefined);
+      return { content: [text(JSON.stringify(o))] };
+    },
+  },
+  {
+    name: 'find',
+    description:
+      'Search the document. `kind`: "text" (text content), "font" (font families, incl. styled runs), "color" (fills, strokes, gradient stops, styled-run fills, ' +
+      'color keys; `find` is a hex color, `tolerance` 0-255 per channel) or "name" (objects incl. symbol contents, Library items, scenes). Options: matchCase, ' +
+      'wholeWord, regex, sceneId (only that scene). Returns each hit\'s id, label, value, match count and where it is (sceneId, path, objectId, assetId); ' +
+      'colors painted from a global swatch say so.',
+    inputSchema: obj({ kind: { type: 'string', enum: ['text', 'font', 'color', 'name'] }, find: str, matchCase: bool, wholeWord: bool, regex: bool, tolerance: num, sceneId: str }, ['kind', 'find']),
+    run(session, a) {
+      const hits = findInDocument(session.project, findQueryOf(a));
+      if (hits.length === 0) return { content: [text('No matches.')] };
+      const lines = hits.map((h) => `${h.id}: ${h.label} = ${JSON.stringify(h.value.length > 80 ? `${h.value.slice(0, 79)}…` : h.value)}${h.matches > 1 ? ` (${h.matches} matches)` : ''}${h.objectId ? ` @${h.path?.length ? `${h.path.join('>')}>` : ''}${h.objectId}` : ''}${h.swatch !== undefined ? ` [swatch ${h.swatch}]` : ''}`);
+      return { content: [text(`${hits.length} place${hits.length === 1 ? '' : 's'}:\n${lines.join('\n')}`)] };
+    },
+  },
+  {
+    name: 'find_replace',
+    description:
+      'Find and replace across the document (same query as `find`). `replace` is the new text (with regex, $1 / $<name> work) or, for colors, a hex color. ' +
+      '`ids` limits it to those hit ids from `find`. Styled text keeps its styles; wrapped text re-measures its lines; names never become empty; ' +
+      'colors painted from a global swatch are left alone (change the swatch instead). One undo step.',
+    inputSchema: obj({ kind: { type: 'string', enum: ['text', 'font', 'color', 'name'] }, find: str, replace: str, matchCase: bool, wholeWord: bool, regex: bool, tolerance: num, sceneId: str, ids: { type: 'array', items: str } }, ['kind', 'find', 'replace']),
+    run(session, a) {
+      let summary = { replaced: 0, skipped: [] as { label: string }[] };
+      session.project = scoped(session, (p) => {
+        const r = replaceInDocument(p, findQueryOf(a), a.replace as string, a.ids as string[] | undefined);
+        summary = r;
+        return { project: r.project };
+      }).project;
+      const skipped = summary.skipped.length ? ` Left ${summary.skipped.length} swatch-linked color${summary.skipped.length === 1 ? '' : 's'} alone.` : '';
+      return edited(session, `Replaced ${summary.replaced} place${summary.replaced === 1 ? '' : 's'}.${skipped}`);
     },
   },
   {
