@@ -90,6 +90,16 @@
             "$ref": "#/definitions/ShortMarker"
           },
           "description": "Named timeline markers of a single-scene doc (with `scenes`, each scene has its own)."
+        },
+        "publish": {
+          "type": "object",
+          "properties": {
+            "html": {
+              "$ref": "#/definitions/HtmlPublishSettings"
+            }
+          },
+          "additionalProperties": false,
+          "description": "HTML publish settings (roadmap 17): how the exported page scales, starts and loads."
         }
       },
       "additionalProperties": false
@@ -4749,6 +4759,59 @@
         "string",
         "boolean"
       ]
+    },
+    "HtmlPublishSettings": {
+      "type": "object",
+      "properties": {
+        "scale": {
+          "type": "string",
+          "enum": [
+            "fit",
+            "fill",
+            "stretch",
+            "none"
+          ],
+          "description": "How the artboard fills the window: 'fit' (letterbox, the default), 'fill' (cover, crops), 'stretch' (distorts), 'none' (the artboard's own pixel size)."
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "center",
+            "top-left"
+          ],
+          "description": "With scale 'none': centre the artboard in the window (default) or pin it top-left."
+        },
+        "background": {
+          "type": "string",
+          "description": "Page background behind the artboard (CSS color; default #111)."
+        },
+        "autoplay": {
+          "type": "boolean",
+          "description": "false = start paused on the poster frame; a click or tap starts playback. Default true."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "Overrides the document's loop setting in the bundle."
+        },
+        "posterTime": {
+          "type": "number",
+          "description": "Seconds: the frame shown before playback when autoplay is off (default 0)."
+        },
+        "preloader": {
+          "type": "boolean",
+          "description": "A \"Loading…\" screen until the player has started."
+        },
+        "title": {
+          "type": "string",
+          "description": "Page title (default: the document name)."
+        },
+        "separateFiles": {
+          "type": "boolean",
+          "description": "Put the project and audio in separate JSON files next to index.html (needs a web server; smaller HTML, cacheable data). Default false: everything inline, opens from disk."
+        }
+      },
+      "additionalProperties": false,
+      "description": "HTML publish settings. Every field is optional; absent = the original bundle's behavior."
     }
   }
 }

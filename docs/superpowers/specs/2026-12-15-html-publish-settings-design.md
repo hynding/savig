@@ -35,5 +35,9 @@ bundle use them too.
 
 ## Agents
 
-Next slice: core `setPublishSettings`, describe line, MCP `set_publish_settings`, and node renders /
-CLI for APNG, WebP and frame sequences.
+Slice 2 (14/17 part 2): core `setPublishSettings` / `publishSettingsOf` (fail loud; null clears,
+`replace` starts over), a `Publish (HTML):` describe line, ShortDoc `publish: { html }` (round-trips),
+MCP `set_publish_settings` and `export_html` (zip to a sandboxed path). Node renders for the other
+roadmap-17 formats: core/node `renderAnimatedImage` (APNG / WebP, same encoders as the editor,
+transparent by default) and `renderFrameSequence` (PNG / SVG, the editor's plan and names; JPEG
+needs the browser), MCP `render_apng`, `render_webp`, `render_frames`, CLI `savig apng|webp|frames`.

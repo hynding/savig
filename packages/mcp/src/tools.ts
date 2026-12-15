@@ -5,9 +5,9 @@
 import { FILTER_KINDS, FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
 import type { GradientStop, DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
-import { exportLottie } from '@savig/services';
+import { exportLottie, exportProject } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve as resolvePath } from 'node:path';
+import { dirname, join as joinPath, resolve as resolvePath } from 'node:path';
 import { checkRead, checkWrite, type FileSandbox } from './sandbox';
 import { describeVersionReport, loadSavig, saveSavig, type AssetBinaries } from '@savig/services';
 import {
@@ -25,6 +25,8 @@ import {
   erase,
   setBlendMode,
   setDepth,
+  setPublishSettings,
+  publishSettingsOf,
   setSkew,
   setRotation3D,
   setWidthProfile,
@@ -169,7 +171,7 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
 import { toBase64 } from './base64';
 
 /** A find/find_replace tool's query fields. */
@@ -2815,6 +2817,122 @@ export const tools: ToolDef[] = [
         };
       } catch (err) {
         return { isError: true, content: [text(`render_sprite_sheet: ${(err as Error).message}`)] };
+      }
+    },
+  },
+  ...(['apng', 'webp'] as const).map((format) => ({
+    name: `render_${format}`,
+    description:
+      `Render the animation as a lossless ${format === 'apng' ? 'animated PNG (APNG)' : 'animated WebP'} with full alpha (transparent by default), ` +
+      'returned as an image and, with path, saved there. fps (default the project fps, max 60), width in px (default 360 inline / the artboard width with path; max 3840), ' +
+      'loop (default true; false plays once), background (default transparent). Identical frames merge and later frames store only what changed.',
+    inputSchema: obj({ fps: num, width: num, loop: bool, background: str, path: str }),
+    run(session: Session, a: Record<string, unknown>): ToolResult {
+      try {
+        const path = typeof a.path === 'string' && a.path ? a.path : undefined;
+        const target = path ? checkWrite(session.sandbox, path, `render_${format}`) : undefined;
+        const r = renderAnimatedImage(session.project, format, {
+          fps: a.fps as number | undefined,
+          width: (a.width as number | undefined) ?? (path ? undefined : 360),
+          loop: a.loop as boolean | undefined,
+          background: a.background as string | undefined,
+        });
+        if (target) {
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, r.bytes);
+        }
+        const summary = `${format === 'apng' ? 'APNG' : 'Animated WebP'}: ${r.frameCount} frames at ${r.fps} fps, ${r.width}×${r.height}px, ${r.bytes.length} bytes${path ? `, saved to ${path}` : ''}`;
+        return { content: [text(summary), { type: 'image', data: toBase64(r.bytes), mimeType: format === 'apng' ? 'image/png' : 'image/webp' }] };
+      } catch (err) {
+        return { isError: true, content: [text(`render_${format}: ${(err as Error).message.replace(/^savig\/core: /, '')}`)] };
+      }
+    },
+  })),
+  {
+    name: 'render_frames',
+    description:
+      'Save the animation as a frame sequence, one image per frame named <name>_0001.png and so on (the editor\'s naming). ' +
+      'path: a folder to create (frames inside it; existing files are not overwritten) or a .zip. format png (default) or svg; ' +
+      'fps (default the project fps, max 120), width (PNG, default the artboard width), from / to (1-based frame range, default all), ' +
+      'background (PNG, default transparent). At most 3600 frames.',
+    inputSchema: obj({ path: str, format: { type: 'string', enum: ['png', 'svg'] }, fps: num, width: num, from: num, to: num, background: str }, ['path']),
+    run(session, a) {
+      try {
+        const path = a.path as string;
+        const target = checkWrite(session.sandbox, path, 'render_frames');
+        const r = renderFrameSequence(session.project, {
+          format: (a.format as 'png' | 'svg' | undefined) ?? 'png',
+          fps: a.fps as number | undefined,
+          width: a.width as number | undefined,
+          from: a.from as number | undefined,
+          to: a.to as number | undefined,
+          background: a.background as string | undefined,
+        });
+        if (/\.zip$/i.test(path)) {
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, r.zip());
+        } else {
+          mkdirSync(target, { recursive: true });
+          for (const f of r.files) writeFileSync(joinPath(target, f.name), f.bytes, { flag: 'wx' });
+        }
+        const { plan } = r;
+        return { content: [text(`Saved ${r.files.length} ${plan.format.toUpperCase()} frames (${r.files[0].name} … ${r.files[r.files.length - 1].name}) at ${plan.fps} fps${plan.format === 'png' ? `, ${plan.width}×${plan.height}px` : ''} to ${path}`)] };
+      } catch (err) {
+        const e = err as NodeJS.ErrnoException;
+        const m = e.code === 'EEXIST' ? 'a frame file already exists there; pick a new folder' : e.message.replace(/^savig\/core: /, '');
+        return { isError: true, content: [text(`render_frames: ${m}`)] };
+      }
+    },
+  },
+  {
+    name: 'set_publish_settings',
+    description:
+      'HTML publish settings, stored in the document and used by export_html and the editor\'s Export HTML: ' +
+      'scale "fit" (default) | "fill" (cover, crops) | "stretch" | "none" (artboard pixel size), align "center" | "top-left" (with scale none), ' +
+      'background (CSS color of the page), autoplay (false = waits for a click or tap, showing posterTime seconds), loop (overrides the document), ' +
+      'preloader (a "Loading…" line until the player starts), title (page title), separateFiles (savig-project.json beside index.html; needs a web server). ' +
+      'A value sets, null clears, absent keeps; replace: true starts from none. No settings = the plain page.',
+    inputSchema: obj({
+      scale: { type: ['string', 'null'], enum: ['fit', 'fill', 'stretch', 'none', null] },
+      align: { type: ['string', 'null'], enum: ['center', 'top-left', null] },
+      background: { type: ['string', 'null'] },
+      autoplay: { type: ['boolean', 'null'] },
+      posterTime: { type: ['number', 'null'] },
+      loop: { type: ['boolean', 'null'] },
+      preloader: { type: ['boolean', 'null'] },
+      title: { type: ['string', 'null'] },
+      separateFiles: { type: ['boolean', 'null'] },
+      replace: bool,
+    }),
+    run(session, a) {
+      const { replace, ...patch } = a;
+      try {
+        session.project = setPublishSettings(session.project, patch as never, { replace: replace === true });
+      } catch (err) {
+        return { isError: true, content: [text(`set_publish_settings: ${(err as Error).message.replace(/^savig\/core: /, '')}`)] };
+      }
+      const now = publishSettingsOf(session.project);
+      return edited(session, Object.keys(now).length ? `HTML publish settings: ${JSON.stringify(now)}.` : 'HTML publish settings cleared (plain page).');
+    },
+  },
+  {
+    name: 'export_html',
+    description:
+      'Save the interactive HTML bundle (a zip with index.html and the savig-runtime.js player, plus savig-project.json with separateFiles) ' +
+      'to path, using the document\'s publish settings (set_publish_settings). ".zip" is added when missing.',
+    inputSchema: obj({ path: str }, ['path']),
+    run(session, a) {
+      try {
+        const given = a.path as string;
+        const path = /\.zip$/i.test(given) ? given : `${given}.zip`;
+        const target = checkWrite(session.sandbox, path, 'export_html');
+        const bytes = exportProject(session.project, session.binaries ?? {});
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, bytes);
+        const s = publishSettingsOf(session.project);
+        return { content: [text(`Saved the HTML bundle (${bytes.length} bytes) to ${path}${Object.keys(s).length ? ` with publish settings ${JSON.stringify(s)}` : ''}.`)] };
+      } catch (err) {
+        return { isError: true, content: [text(`export_html: ${(err as Error).message}`)] };
       }
     },
   },

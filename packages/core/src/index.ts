@@ -45,6 +45,7 @@ export { addFilter, setFilter, removeFilter, setFilterKeyframe, animateFilter, l
 export { addImage, addImageSequence, setGuide, type ImageOpts, type ImageSequenceInput } from './images';
 export { setBlendMode } from './blend';
 export { setDepth, type DepthInput } from './cameraDepth';
+export { setPublishSettings, publishSettingsOf, describePublish, type HtmlPublishPatch } from './publish';
 export { createButton, setSymbolButton, setButtonStates, type CreateButtonOpts } from './buttons';
 export { setSymbolScale9, symbolContentBox } from './scale9';
 export { addGuide, setGuides, clearGuides } from './guides';

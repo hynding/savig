@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_DEFAULT_SHADOW_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange } from '@savig/engine';
+import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -36,6 +36,7 @@ import { addDataTable, bindAudioDriver, bindDataDriver } from './drivers';
 import { setTextAnimation, type TextAnimationInput } from './textAnimator';
 import { groupObjects, placeInstance } from './groups';
 import { setDocumentNotes, setObjectNotes } from './notes';
+import { setPublishSettings } from './publish';
 import { createSymbolAsset } from '@savig/engine';
 import { sceneContentAABB, withMeasuredBreaks } from '@savig/interaction';
 
@@ -585,6 +586,8 @@ export interface ShortDoc {
   tags?: string[];
   /** Named timeline markers of a single-scene doc (with `scenes`, each scene has its own). */
   markers?: ShortMarker[];
+  /** HTML publish settings (roadmap 17): how the exported page scales, starts and loads. */
+  publish?: { html?: HtmlPublishSettings };
 }
 
 // --- compile helpers ---
@@ -1359,6 +1362,10 @@ function applyDocNotes(project: Project, doc: ShortDoc): Project {
     const markers = compileMarkers(doc.markers, 'doc');
     if (markers) project = { ...project, markers };
   }
+  if (doc.publish !== undefined) {
+    if (!doc.publish || typeof doc.publish !== 'object' || Array.isArray(doc.publish)) throw new Error('compileShort: publish must be an object like { html: { scale: "fill" } }');
+    if (doc.publish.html !== undefined) project = setPublishSettings(project, doc.publish.html, { replace: true });
+  }
   return project;
 }
 
@@ -1383,7 +1390,7 @@ export function decompileProject(source: Project): ShortDoc {
       ...notesFieldsOf(s),
       ...(s.markers?.length ? { markers: decompileMarkers(s.markers) } : {}),
     }));
-    return { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project) };
+    return { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project), ...(project.publish?.html ? { publish: { html: { ...project.publish.html } } } : {}) };
   }
   const doc: ShortDoc = { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), objects: decompileObjects(project) };
   if (project.camera) doc.camera = decompileCamera(project.camera);
@@ -1391,6 +1398,7 @@ export function decompileProject(source: Project): ShortDoc {
   if (interactions) doc.interactions = interactions;
   Object.assign(doc, notesFieldsOf(project));
   if (project.markers?.length) doc.markers = decompileMarkers(project.markers);
+  if (project.publish?.html) doc.publish = { html: { ...project.publish.html } };
   return doc;
 }
 
