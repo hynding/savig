@@ -317,6 +317,10 @@
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
             },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
+            },
             "strokeDasharray": {
               "type": "array",
               "items": {
@@ -792,6 +796,31 @@
         "stops"
       ],
       "additionalProperties": false
+    },
+    "BitmapFill": {
+      "type": "object",
+      "properties": {
+        "imageId": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "imageId"
+      ],
+      "additionalProperties": false,
+      "description": "A bitmap fill (roadmap 18, spec 2026-12-16-bitmap-fills-design): `imageId`'s picture repeated across the shape in its local space, one tile per natural-size picture, moved by `x`/`y`, turned by `rotation` (degrees) and sized by `scale` (absent = 0, 0, 0 and 1)."
     },
     "WidthStop": {
       "type": "object",
@@ -1537,6 +1566,10 @@
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
             },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
+            },
             "strokeDasharray": {
               "type": "array",
               "items": {
@@ -1945,6 +1978,10 @@
             "strokeGradient": {
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
             },
             "strokeDasharray": {
               "type": "array",
@@ -2395,6 +2432,10 @@
             "strokeGradient": {
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
             },
             "strokeDasharray": {
               "type": "array",
@@ -3003,6 +3044,10 @@
             "strokeGradient": {
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
             },
             "strokeDasharray": {
               "type": "array",
@@ -3702,6 +3747,10 @@
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
             },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
+            },
             "strokeDasharray": {
               "type": "array",
               "items": {
@@ -4102,6 +4151,10 @@
             "strokeGradient": {
               "$ref": "#/definitions/Gradient",
               "description": "When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track)."
+            },
+            "fillBitmap": {
+              "$ref": "#/definitions/BitmapFill",
+              "description": "Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient` and any fill color/gradient track. Absent = painted as before (parity)."
             },
             "strokeDasharray": {
               "type": "array",

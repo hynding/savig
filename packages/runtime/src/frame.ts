@@ -1,4 +1,5 @@
 import {
+  resolveBitmapFill,
   filterFieldInput,
   measureTextRun,
   richTextElement,
@@ -227,8 +228,11 @@ export function computeFrameForScene(
       // A gradient paint (baked into the initial markup as url(#…)) wins over a
       // color track: emitting a per-frame hex here would clobber the gradient ref
       // via applyFrameToNodes.
+      // A bitmap fill (roadmap 18) is a static pattern in that same url(#…) slot: no color or
+      // gradient track may repaint it.
+      const hasBitmapFill = !!resolveBitmapFill(asset, assetsById);
       const hasFillGradient =
-        (asset?.kind === 'vector' && !!asset.style.fillGradient) || state.fillGradient !== undefined;
+        hasBitmapFill || (asset?.kind === 'vector' && !!asset.style.fillGradient) || state.fillGradient !== undefined;
       const hasStrokeGradient =
         (asset?.kind === 'vector' && !!asset.style.strokeGradient) || state.strokeGradient !== undefined;
       if (state.fill !== undefined && !hasFillGradient) item.fill = state.fill;
@@ -236,7 +240,7 @@ export function computeFrameForScene(
         if (profiled) item.widthFill = state.stroke;
         else item.stroke = state.stroke;
       }
-      if (state.fillGradient !== undefined) item.fillGradient = state.fillGradient;
+      if (state.fillGradient !== undefined && !hasBitmapFill) item.fillGradient = state.fillGradient;
       if (state.strokeGradient !== undefined) item.strokeGradient = state.strokeGradient;
       if (state.strokeDashoffset !== undefined && !profiled) item.strokeDashoffset = fmt(state.strokeDashoffset);
       const hasDashPattern =

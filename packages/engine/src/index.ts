@@ -19,6 +19,7 @@ export * from './filterPresets';
 export * from './renderShape';
 export * from './svgAttr';
 export * from './gradient';
+export * from './bitmapFill';
 export * from './gradientAnim';
 export * from './gradientHandles';
 export * from './path';

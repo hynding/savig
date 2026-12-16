@@ -2,6 +2,7 @@
 // item, unused items (not reachable from the timeline), deleting them, duplicating and creating
 // symbols, replacing a bitmap's pixels and bitmap smoothing. Pure Project -> Project operations
 // shared by the editor store and @savig/core.
+import { bitmapFillRefs } from './bitmapFill';
 import { createSymbolAsset, newId } from './project';
 import type { Asset, ImageAsset, Project, SceneObject, SymbolAsset } from './types';
 
@@ -18,9 +19,11 @@ function timelineObjects(project: Project): SceneObject[][] {
   return project.scenes ? project.scenes.map((s) => s.objects) : [project.objects];
 }
 
-/** Assets an object reads: its own asset and the data tables its drivers read. */
-function objectRefs(o: SceneObject): string[] {
+/** Assets an object reads: its own asset, the picture its shape fills with and the data tables
+ *  its drivers read. */
+function objectRefs(o: SceneObject, byId?: ReadonlyMap<string, Asset>): string[] {
   const refs = o.assetId ? [o.assetId] : [];
+  if (byId && o.assetId) refs.push(...bitmapFillRefs(byId.get(o.assetId)));
   for (const d of Object.values(o.drivers ?? {})) if (d?.source.kind === 'data') refs.push(d.source.assetId);
   return refs;
 }
@@ -30,12 +33,13 @@ function objectRefs(o: SceneObject): string[] {
 export function libraryUseCounts(project: Project): Map<string, number> {
   const counts = new Map<string, number>();
   for (const a of project.assets) if (isLibraryAsset(a)) counts.set(a.id, 0);
+  const byId = new Map(project.assets.map((a) => [a.id, a] as const));
   const bump = (id: string) => {
     const n = counts.get(id);
     if (n !== undefined) counts.set(id, n + 1);
   };
-  for (const list of timelineObjects(project)) for (const o of list) objectRefs(o).forEach(bump);
-  for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o).forEach(bump);
+  for (const list of timelineObjects(project)) for (const o of list) objectRefs(o, byId).forEach(bump);
+  for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o, byId).forEach(bump);
   for (const c of project.audioClips) bump(c.assetId);
   return counts;
 }
@@ -47,7 +51,7 @@ export function unusedLibraryItems(project: Project): string[] {
   const used = new Set<string>();
   const visit = (objects: SceneObject[]) => {
     for (const o of objects) {
-      for (const id of objectRefs(o)) {
+      for (const id of objectRefs(o, byId)) {
         if (used.has(id)) continue;
         used.add(id);
         const a = byId.get(id);
@@ -189,6 +193,7 @@ export function libraryClosure(project: Project, ids: readonly string[]): string
     const a = byId.get(id);
     if (!a) return;
     need.add(id);
+    bitmapFillRefs(a).forEach(add);
     if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o).forEach(add);
   };
   ids.forEach(add);
@@ -252,6 +257,9 @@ export function importLibraryItems(target: Project, source: Project, ids: readon
     copy.id = idMap.get(a.id)!;
     delete copy.folderId;
     if (asked.has(a.id) && opts.folderId !== undefined) copy.folderId = opts.folderId;
+    if (copy.kind === 'vector' && copy.style.fillBitmap) {
+      copy.style.fillBitmap = { ...copy.style.fillBitmap, imageId: idMap.get(copy.style.fillBitmap.imageId) ?? copy.style.fillBitmap.imageId };
+    }
     if (isLibraryAsset(copy)) copy.name = uniqueLibraryName({ ...next, assets: [...next.assets, ...added] }, copy.name);
     if (copy.kind === 'symbol') {
       copy.objects = copy.objects.map((o) => {
@@ -274,12 +282,13 @@ export function importLibraryItems(target: Project, source: Project, ids: readon
  *  uses; shapes and text only removed symbols held go too. */
 export function removeLibraryItems(project: Project, ids: readonly string[]): Project {
   const counts = libraryUseCounts(project);
+  const byId = new Map(project.assets.map((a) => [a.id, a] as const));
   const drop = new Set(ids);
   // Uses from items also being removed don't count.
   const keptUses = new Map(counts);
   for (const id of drop) {
     const a = project.assets.find((x) => x.id === id);
-    if (a?.kind === 'symbol') for (const o of a.objects) for (const r of objectRefs(o)) if (keptUses.has(r)) keptUses.set(r, keptUses.get(r)! - 1);
+    if (a?.kind === 'symbol') for (const o of a.objects) for (const r of objectRefs(o, byId)) if (keptUses.has(r)) keptUses.set(r, keptUses.get(r)! - 1);
   }
   const busy = ids.find((id) => (keptUses.get(id) ?? 0) > 0);
   if (busy) throw new Error(`"${project.assets.find((a) => a.id === busy)?.name ?? busy}" is used by another item`);
