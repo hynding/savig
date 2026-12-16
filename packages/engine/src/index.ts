@@ -47,6 +47,7 @@ export * from './button';
 export * from './keyRange';
 export * from './guides';
 export * from './libraryFolders';
+export * from './library';
 export * from './spray';
 export * from './lipSync';
 export * from './visemes';

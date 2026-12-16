@@ -677,6 +677,8 @@ export interface InspectorSingleVM {
   obj: SceneObject;
   sampled: RenderState;
   asset: Asset | undefined;
+  /** Other library bitmaps a bitmap object can swap to (roadmap 17 Swap Bitmap); [] otherwise. */
+  bitmapSwapTargets: { id: string; name: string }[];
   vector: VectorAsset | null;
   isInstance: boolean;
   /** Create Symbol is enabled unless the object is locked (own lock or an ancestor group). */
@@ -1217,6 +1219,7 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
     obj,
     sampled,
     asset,
+    bitmapSwapTargets: asset?.kind === 'image' ? assets.filter((a) => a.kind === 'image' && a.id !== asset.id).map((a) => ({ id: a.id, name: a.name })) : [],
     vector,
     isInstance,
     canCreateSymbol,
@@ -1293,6 +1296,8 @@ export function inspectorIntents(store: InspectorStore) {
     setWarpMode: (mode: 'distort' | 'envelope' | null) => s().setWarpMode(mode),
     bakePerspective: () => s().bakePerspective(),
     traceBitmap: (objectId: string, regions: TracedRegion[]) => s().traceBitmap(objectId, regions),
+    swapBitmap: (objectId: string, imageId: string) => s().swapBitmap(objectId, imageId),
+    setBitmapSmoothing: (imageId: string, smoothing: boolean) => s().setBitmapSmoothing(imageId, smoothing),
     setWidthPreset: (preset: WidthPreset) => s().setWidthProfile(WIDTH_PRESETS[preset].map((st) => ({ ...st }))),
     setAnchor: (anchorX: number, anchorY: number) => s().setAnchor(anchorX, anchorY),
     duplicateSelected: () => s().duplicateSelected(),

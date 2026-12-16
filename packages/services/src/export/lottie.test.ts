@@ -34,3 +34,12 @@ describe('exportLottie', () => {
     expect(warnings).toEqual([]);
   });
 });
+
+describe('exportLottie bitmap smoothing (roadmap 17)', () => {
+  it('warns that Lottie players smooth bitmaps', () => {
+    const p = createProject({ width: 10, height: 10 });
+    p.assets.push({ id: 'img', kind: 'image', name: 'Pixels', mimeType: 'image/png', dataUrl: 'data:image/png;base64,iVBORw0KGgo=', width: 4, height: 2, smoothing: false });
+    p.objects.push({ id: 'o', name: 'o', assetId: 'img', zOrder: 0, anchorX: 0, anchorY: 0, base: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 }, tracks: {} });
+    expect(exportLottie(p).warnings.join(' ')).toContain('"Pixels" draws sharp pixels');
+  });
+});

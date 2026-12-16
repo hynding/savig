@@ -828,6 +828,18 @@ export interface EditorState {
   setFilterPresetLibrary(presets: FilterPreset[]): void;
   /** HTML publish settings saved in the document (null clears them). One undo step. */
   setHtmlPublishSettings(settings: HtmlPublishSettings | null): void;
+  /** Library management (roadmap 17): copy a symbol (own shapes, same folder); returns its id. */
+  duplicateSymbol(symId: string): string | undefined;
+  /** A new empty symbol, opened for editing (Animate's New Symbol); returns its id. */
+  newSymbol(name?: string, folderId?: string | null): string;
+  /** Delete every library item the timeline doesn't reach, in one undo step; returns how many. */
+  deleteUnusedItems(): number;
+  /** Replace a bitmap's pixels in place: every object showing it updates. */
+  replaceBitmap(imageId: string, image: Pick<ImageAsset, 'dataUrl' | 'mimeType' | 'width' | 'height'> & { name?: string }): void;
+  /** Bitmap smoothing on (default) or off (sharp pixels). */
+  setBitmapSmoothing(imageId: string, smoothing: boolean): void;
+  /** Point a bitmap object at another library bitmap, keeping its transform (Swap Bitmap). */
+  swapBitmap(objectId: string, imageId: string): void;
   importFilterPresetPack(json: unknown): { added: number; skipped: number };
   filterPresetPack(name?: string): import('@savig/engine').FilterPresetPack;
   selectFilterKeyframe(ref: FilterKeyframeRef | null): void;

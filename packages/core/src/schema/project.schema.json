@@ -2546,6 +2546,11 @@
         },
         "height": {
           "type": "number"
+        },
+        "smoothing": {
+          "type": "boolean",
+          "const": false,
+          "description": "Bitmap smoothing (roadmap 17 library): `false` draws enlarged pixels sharp (nearest neighbour, for pixel art). Absent = smoothed, as before (parity)."
         }
       },
       "required": [

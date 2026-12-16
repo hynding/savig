@@ -32,8 +32,9 @@ function sanitizeImage(a: ImageAsset): ImageAsset {
   const badW = !positive(a.width);
   const badH = !positive(a.height);
   const badName = typeof a.name !== 'string';
-  if (!badUrl && !badMime && !badW && !badH && !badName) return a;
-  return {
+  const badSmoothing = 'smoothing' in a && a.smoothing !== false;
+  if (!badUrl && !badMime && !badW && !badH && !badName && !badSmoothing) return a;
+  const out: ImageAsset = {
     ...a,
     ...(badUrl ? { dataUrl: '' } : {}),
     ...(badMime ? { mimeType: mime! } : {}),
@@ -42,6 +43,9 @@ function sanitizeImage(a: ImageAsset): ImageAsset {
     ...(badH ? { height: 1 } : {}),
     ...(badName ? { name: 'Image' } : {}),
   };
+  // Bitmap smoothing (roadmap 17): only `false` is stored.
+  if (badSmoothing) delete out.smoothing;
+  return out;
 }
 
 function sanitizeGuide(o: SceneObject): SceneObject {

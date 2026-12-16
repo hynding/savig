@@ -16,7 +16,7 @@ export function defineSymbol(asset: BoxAsset): string {
     const href = isSafeImageDataUrl(asset.dataUrl) ? asset.dataUrl : '';
     return (
       `<svg id="savig-asset-${escapeAttr(asset.id)}" viewBox="0 0 ${fmt(asset.width)} ${fmt(asset.height)}" width="${fmt(asset.width)}" height="${fmt(asset.height)}" overflow="visible">` +
-      (href ? `<image href="${escapeAttr(href)}" x="0" y="0" width="${fmt(asset.width)}" height="${fmt(asset.height)}" preserveAspectRatio="none"/>` : '') +
+      (href ? `<image href="${escapeAttr(href)}" x="0" y="0" width="${fmt(asset.width)}" height="${fmt(asset.height)}" preserveAspectRatio="none"${asset.smoothing === false ? ' image-rendering="pixelated"' : ''}/>` : '') +
       `</svg>`
     );
   }

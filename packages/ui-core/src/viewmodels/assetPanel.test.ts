@@ -3,7 +3,7 @@
 // the resulting descriptor, mirroring how `AssetPanel.tsx` consumes it at runtime.
 import { store } from '@savig/editor-state';
 import { createProject, createSceneObject, createSymbolAsset, createVectorAsset } from '@savig/engine';
-import { assetPanelViewModel } from './assetPanel';
+import { assetPanelViewModel, libraryView } from './assetPanel';
 
 beforeEach(() => {
   store.getState().newProject();
@@ -18,8 +18,8 @@ describe('assetPanelViewModel — library assets (svg/audio)', () => {
 
     const vm = assetPanelViewModel(store.getState());
     expect(vm.libraryAssets.map((r) => r.id).sort()).toEqual(['a', 'snd']);
-    expect(vm.libraryAssets.find((r) => r.id === 'a')).toEqual({ id: 'a', name: 'box.svg', kind: 'svg' });
-    expect(vm.libraryAssets.find((r) => r.id === 'snd')).toEqual({ id: 'snd', name: 'beep.wav', kind: 'audio' });
+    expect(vm.libraryAssets.find((r) => r.id === 'a')).toMatchObject({ id: 'a', name: 'box.svg', kind: 'svg' });
+    expect(vm.libraryAssets.find((r) => r.id === 'snd')).toMatchObject({ id: 'snd', name: 'beep.wav', kind: 'audio' });
   });
 });
 
@@ -98,7 +98,7 @@ describe('assetPanelViewModel — thumbnail passthrough', () => {
 describe('assetPanelViewModel — bitmap images (spec 2026-11-15-bitmap-import)', () => {
   it('lists image assets as library rows', () => {
     store.getState().addAsset({ id: 'img', kind: 'image', name: 'Photo', mimeType: 'image/png', dataUrl: 'data:image/png;base64,iVBORw0KGgo=', width: 4, height: 4 });
-    expect(assetPanelViewModel(store.getState()).libraryAssets).toEqual([{ id: 'img', name: 'Photo', kind: 'image' }]);
+    expect(assetPanelViewModel(store.getState()).libraryAssets).toMatchObject([{ id: 'img', name: 'Photo', kind: 'image', unused: true, uses: 0 }]);
   });
 });
 
@@ -126,5 +126,43 @@ describe('assetPanelViewModel — library folders (roadmap 11)', () => {
 
   it('with no folders the library is flat, as before', () => {
     expect(assetPanelViewModel(store.getState()).folders).toEqual([]);
+  });
+});
+
+describe('library management view (roadmap 17)', () => {
+  function setup() {
+    const s = store.getState();
+    s.addAsset({ id: 'b', kind: 'svg', name: 'Banana', normalizedContent: '<rect/>', viewBox: '0 0 10 10', width: 10, height: 10 });
+    s.addAsset({ id: 'a', kind: 'svg', name: 'apple', normalizedContent: '<circle/>', viewBox: '0 0 10 10', width: 10, height: 10 });
+    s.addAsset({ id: 'snd', kind: 'audio', name: 'Crunch', mimeType: 'audio/wav' });
+    s.addObject('a');
+    s.addObject('a');
+    const props = s.createLibraryFolder('Fruit');
+    s.moveToLibraryFolder(['b'], props);
+    return assetPanelViewModel(store.getState());
+  }
+
+  it('every row has its uses and whether it is unused', () => {
+    const vm = setup();
+    expect(vm.libraryAssets.map((r) => [r.id, r.uses, r.unused])).toEqual([['a', 2, false], ['snd', 0, true]]);
+    expect(vm.folders[0].assets[0]).toMatchObject({ id: 'b', uses: 0, unused: true });
+    expect(vm.unusedCount).toBe(2);
+  });
+
+  it('searches, sorts and filters to unused items; folders keep matches', () => {
+    const vm = setup();
+    expect(libraryView(vm, {})).toBe(vm);
+    expect(libraryView(vm, { sort: 'name' }).libraryAssets.map((r) => r.id)).toEqual(['a', 'snd']);
+    expect(libraryView(vm, { sort: 'uses' }).libraryAssets.map((r) => r.id)).toEqual(['a', 'snd']);
+    expect(libraryView(vm, { sort: 'kind' }).libraryAssets.map((r) => r.id)).toEqual(['snd', 'a']);
+    const ban = libraryView(vm, { query: 'BAN' });
+    expect(ban.libraryAssets).toEqual([]);
+    expect(ban.folders).toHaveLength(1);
+    expect(ban.folders[0]).toMatchObject({ itemCount: 1, assets: [{ id: 'b' }] });
+    expect(libraryView(vm, { query: 'zzz' }).folders).toEqual([]);
+    expect(libraryView(vm, { query: 'fru' }).folders[0].assets.map((r) => r.id)).toEqual(['b']); // folder name hit keeps its contents
+    const unused = libraryView(vm, { unusedOnly: true });
+    expect(unused.libraryAssets.map((r) => r.id)).toEqual(['snd']);
+    expect(unused.folders[0].assets.map((r) => r.id)).toEqual(['b']);
   });
 });

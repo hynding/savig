@@ -1233,6 +1233,28 @@ export function Inspector() {
           <span>Image · {vm.asset.width} × {vm.asset.height} px</span>
         </div>
       )}
+      {vm.asset?.kind === 'image' && (
+        <div className={styles.row}>
+          <label htmlFor="insp-bitmap-smoothing" title="Off draws enlarged pixels sharp (pixel art). Affects every use of this bitmap.">smoothing</label>
+          <input
+            id="insp-bitmap-smoothing"
+            type="checkbox"
+            checked={vm.asset.smoothing !== false}
+            onChange={(e) => intents.setBitmapSmoothing(obj.assetId, e.target.checked)}
+          />
+        </div>
+      )}
+      {vm.bitmapSwapTargets.length > 0 && !obj.locked && (
+        <div className={styles.row}>
+          <label htmlFor="insp-swap-bitmap">swap bitmap</label>
+          <select id="insp-swap-bitmap" value="" onChange={(e) => { if (e.target.value) intents.swapBitmap(obj.id, e.target.value); }}>
+            <option value="">Swap to…</option>
+            {vm.bitmapSwapTargets.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
       {vm.asset?.kind === 'image' && !obj.locked && (
         <TraceBitmapSection asset={vm.asset} objectId={obj.id} onTrace={intents.traceBitmap} />
       )}

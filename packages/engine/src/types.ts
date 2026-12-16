@@ -608,6 +608,9 @@ export interface ImageAsset {
   /** Intrinsic (natural) pixel size; the object's local box. */
   width: number;
   height: number;
+  /** Bitmap smoothing (roadmap 17 library): `false` draws enlarged pixels sharp (nearest
+   *  neighbour, for pixel art). Absent = smoothed, as before (parity). */
+  smoothing?: false;
 }
 
 export type VectorShapeType = 'rect' | 'ellipse' | 'path';

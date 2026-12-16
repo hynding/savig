@@ -60,3 +60,17 @@ describe('sanitizeImages', () => {
     expect((m.assets[0] as ImageAsset).dataUrl).toBe('');
   });
 });
+
+describe('bitmap smoothing (roadmap 17)', () => {
+  test('keeps smoothing: false, drops any other value', () => {
+    const ok = createProject();
+    ok.assets.push(img({ smoothing: false }));
+    expect(sanitizeImages(ok)).toBe(ok);
+    const bad = createProject();
+    bad.assets.push(img({ smoothing: 'no' as never }));
+    expect('smoothing' in sanitizeImages(bad).assets[0]).toBe(false);
+    const on = createProject();
+    on.assets.push(img({ smoothing: true as never }));
+    expect('smoothing' in migrateProject(on).assets[0]).toBe(false);
+  });
+});
