@@ -7,6 +7,7 @@ import { sanitizeFilters } from './sanitizeFilters';
 import { sanitizePublish } from './sanitizePublish';
 import { sanitizeEases } from './sanitizeEases';
 import { sanitizeBitmapFills } from './sanitizeBitmapFills';
+import { sanitizePinWarp } from './sanitizePinWarp';
 import { sanitizeTweens } from './sanitizeTweens';
 import { sanitizeBones } from './sanitizeBones';
 import { sanitizeSkins } from './sanitizeSkins';
@@ -81,6 +82,8 @@ export const formatMigrations: readonly FormatMigration[] = [
   { to: '13.7.0', note: 'Saved eases', up: stampOnly },
   // 13.8.0: bitmap fills (VectorStyle.fillBitmap). An older 13.x build ignores them and paints the plain fill.
   { to: '13.8.0', note: 'Bitmap fills', up: stampOnly },
+  // 13.9.0: Asset Warp pins (SceneObject.pinWarp). An older 13.x build ignores them and draws the drawing unbent.
+  { to: '13.9.0', note: 'Asset Warp pins', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */
@@ -156,7 +159,7 @@ export function migrateProjectWithReport(doc: unknown): { project: Project; repo
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return { project: sanitizeBitmapFills(sanitizeEases(sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))))))))), report };
+  return { project: sanitizePinWarp(sanitizeBitmapFills(sanitizeEases(sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))))))))))), report };
 }
 
 export function migrateProject(doc: unknown): Project {

@@ -20,6 +20,7 @@ import {
   gradientToSvg,
   bitmapFillToSvg,
   resolveBitmapFill,
+  warpedPath,
   groupTransformPrefix,
   isExposedAt,
   isRenderHidden,
@@ -649,10 +650,10 @@ function renderLeaf(
     const basePath = asset.shapeType === 'path' ? state.path ?? asset.path : undefined;
     const framePath = obj.boolean
       ? boolRings![0]
-      : basePath && obj.skin ? skinnedPath(project.objects, obj, basePath, 0) : basePath;
+      : basePath && obj.skin ? skinnedPath(project.objects, obj, basePath, 0) : basePath && obj.pinWarp ? warpedPath(obj, basePath, 0) : basePath;
     // The pivot comes from the UNDEFORMED outline (a skin cancels the drawing's own transform
     // against that same pivot), matching the runtime.
-    const pathBox = obj.skin && basePath ? pathBounds(basePath) : framePath ? pathBounds(framePath) : undefined;
+    const pathBox = (obj.skin || obj.pinWarp) && basePath ? pathBounds(basePath) : framePath ? pathBounds(framePath) : undefined;
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
     const transform = (groupPrefix ? groupPrefix + ' ' : '') + buildTransform(state, anchorX, anchorY);
     let shape = renderShapeToSvg(

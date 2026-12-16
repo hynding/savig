@@ -395,7 +395,7 @@ export interface EditorState {
   spray: SprayOptions;
   /** Free Transform warp mode (spec 2026-11-18-skew-distort): the Stage shows corner (distort) or
    *  3×3 mesh (envelope) handles on the selected drawing; null = off. */
-  warpMode: 'distort' | 'envelope' | null;
+  warpMode: 'distort' | 'envelope' | 'pins' | null;
   /** True while a pen draft is in progress (so the keyboard handler can target it). */
   penDrafting: boolean;
   /** Incremented to ask an in-progress pen draft to cancel (keyboard -> usePathTools). */
@@ -1183,7 +1183,13 @@ export interface EditorState {
    *  space) out of every unlocked vector shape it touches. One undo step. */
   eraseAlong(points: { x: number; y: number }[]): void;
   /** Turn the Distort / Envelope handles on (or off with null). */
-  setWarpMode(mode: 'distort' | 'envelope' | null): void;
+  setWarpMode(mode: 'distort' | 'envelope' | 'pins' | null): void;
+  /** Asset Warp (roadmap 18): add a pin at a point in the selected drawing's own coordinates. */
+  addWarpPinAt(p: { x: number; y: number }): string | null;
+  /** Move a pin of the selected drawing (keyed at the playhead when auto-key is on or it is keyed). */
+  moveWarpPinTo(pinId: string, p: { x: number; y: number }): void;
+  /** Remove a pin of the selected drawing. */
+  removeWarpPin(pinId: string): void;
   /** Bake a distort / envelope (in the selected drawing's own coordinates) into its outline: rect,
    *  ellipse, polygon and star become paths. Refusals toast. One undo step. */
   warpSelected(warp: Warp): void;
@@ -1338,7 +1344,7 @@ export const TRANSIENT_DEFAULTS = {
   wandContiguous: true,
   wandFill: 'picture' as WandFill,
   spray: DEFAULT_SPRAY_OPTIONS,
-  warpMode: null as 'distort' | 'envelope' | null,
+  warpMode: null as 'distort' | 'envelope' | 'pins' | null,
   penDrafting: false,
   correspondenceEditing: false,
   shapeBuilder: null as { ids: string[] } | null,

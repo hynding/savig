@@ -1109,6 +1109,10 @@
           "$ref": "#/definitions/SkinSpec",
           "description": "Bone skinning (spec 2026-11-14-bone-skinning): only on a PATH vector object, which the listed bones then bend (linear blend skinning). Absent = ordinary drawing (parity)."
         },
+        "pinWarp": {
+          "$ref": "#/definitions/PinWarp",
+          "description": "Asset Warp (roadmap 18, spec 2026-12-16-asset-warp-design): pins on a path drawing that bend it as they move (rigid moving-least-squares). Absent = no warp (parity)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -1962,8 +1966,7 @@
         "binds",
         "weights"
       ],
-      "additionalProperties": false,
-      "description": "Bone skinning (spec 2026-11-14-bone-skinning). `binds[i]` maps path-local coordinates to bone `bones[i]`'s local space at bind time; `weights[n][i]` is node n's weight for that bone (each row sums to 1; a node's handles share its weights)."
+      "additionalProperties": false
     },
     "Mat2D": {
       "type": "array",
@@ -1973,6 +1976,54 @@
       "minItems": 6,
       "maxItems": 6,
       "description": "A 2D affine matrix [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f."
+    },
+    "PinWarp": {
+      "type": "object",
+      "properties": {
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WarpPin"
+          }
+        }
+      },
+      "required": [
+        "pins"
+      ],
+      "additionalProperties": false
+    },
+    "WarpPin": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "rest": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "at": {
+          "$ref": "#/definitions/PathPoint"
+        },
+        "xTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          }
+        },
+        "yTrack": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Keyframe"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "rest",
+        "at"
+      ],
+      "additionalProperties": false,
+      "description": "One Asset Warp pin: where it sits on the drawing at rest and where it is now (`at`, or keyed by `xTrack` / `yTrack`), all in the drawing's local path coordinates."
     },
     "PropertyModifier": {
       "type": "object",

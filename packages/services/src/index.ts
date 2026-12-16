@@ -17,6 +17,7 @@ export * from './persistence/sanitizeGuides';
 export * from './persistence/sanitizePublish';
 export * from './persistence/sanitizeEases';
 export * from './persistence/sanitizeBitmapFills';
+export * from './persistence/sanitizePinWarp';
 export * from './export/lottie';
 export * from './export/renderDocument';
 export * from './export/defineSymbol';
