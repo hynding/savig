@@ -184,3 +184,8 @@ export function selectTargetFrameLayer(s: EditorState): SceneObject | null {
 export function selectDocumentDirty(s: EditorState): boolean {
   return s.history.present !== s.savedProject;
 }
+
+/** True when any open document (any tab, roadmap 18) has unsaved changes. */
+export function selectAnyDocumentDirty(s: EditorState): boolean {
+  return selectDocumentDirty(s) || s.documentTabs.some((t) => t.snapshot !== undefined && t.snapshot.history.present !== t.snapshot.savedProject);
+}

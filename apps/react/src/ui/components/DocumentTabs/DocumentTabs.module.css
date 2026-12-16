@@ -1,0 +1,8 @@
+.strip { display: flex; align-items: stretch; gap: 1px; padding: 0 4px; background: var(--color-panel); border-bottom: 1px solid var(--color-border); overflow-x: auto; font-size: 12px; }
+.tab { display: flex; align-items: center; max-width: 200px; border-right: 1px solid var(--color-border); color: var(--color-text-dim); }
+.active { background: var(--color-stage); color: var(--color-text); }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: none; color: inherit; padding: 4px 6px 4px 10px; cursor: pointer; font-size: 12px; text-align: left; }
+.dot { color: var(--color-accent); }
+.close { background: none; border: none; color: var(--color-text-dim); cursor: pointer; padding: 2px 6px; font-size: 14px; line-height: 1; }
+.close:hover { color: var(--color-text); }
+.add { background: none; border: none; color: var(--color-text-dim); cursor: pointer; padding: 2px 8px; font-size: 14px; }

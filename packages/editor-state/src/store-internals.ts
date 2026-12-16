@@ -259,6 +259,23 @@ export interface DocumentFile {
   upgradedFrom?: string;
 }
 
+/** A document's own state while its tab is in the background. */
+export type DocumentSnapshot = Pick<EditorState, (typeof DOCUMENT_KEYS)[number]>;
+export interface DocumentTab {
+  id: string;
+  /** Absent on the active tab, whose state is the store itself. */
+  snapshot?: DocumentSnapshot;
+}
+
+/** State that belongs to one open document and travels with its tab. */
+export const DOCUMENT_KEYS = [
+  'history', 'historyLabels', 'savedProject', 'documentFile', 'cloudProjectId', 'cloudUpdatedAt', 'binaries',
+  'editPath', 'selectedObjectId', 'selectedObjectIds', 'selectedSceneId', 'selectedAudioTrackId', 'selectedNodeIndex',
+  'selectedNodeRing', 'selectedKeyframe', 'selectedShapeKeyframe', 'selectedColorKeyframe', 'selectedGradientKeyframe',
+  'selectedDashKeyframe', 'selectedTrimKeyframe', 'selectedRemapKeyframe', 'selectedProgressKeyframe', 'selectedFilterKeyframe',
+  'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'time', 'zoom', 'pan',
+] as const;
+
 export interface EditorState {
   // --- undoable document ---
   history: History<Project>;
@@ -437,6 +454,21 @@ export interface EditorState {
   savedProject: Project | null;
 
   // --- document actions ---
+  /** Document tabs (roadmap 18, spec 2026-12-16-document-tabs): every open document. The active
+   *  one's state lives in the store as usual; the others keep a snapshot of their per-document
+   *  state (DOCUMENT_KEYS) until switched to. Never empty. */
+  documentTabs: DocumentTab[];
+  activeDocumentId: string;
+  /** Open a fresh, untitled document in a new tab and switch to it. */
+  newDocumentTab(): void;
+  /** Open `project` in a new tab (or in this tab when it is an untouched, empty Untitled). */
+  openDocumentTab(project: Project, binaries?: Record<string, Uint8Array>, file?: DocumentFile): void;
+  switchDocumentTab(id: string): void;
+  /** Close a tab without asking (the UI asks about unsaved changes first). The last tab
+   *  becomes a fresh Untitled. */
+  closeDocumentTab(id: string): void;
+  /** Move to the next (+1) or previous (-1) tab, wrapping. */
+  cycleDocumentTab(step: 1 | -1): void;
   /** Replace the document. Pass `file` when it was opened from a file the user picked: the
    *  document then starts with no unsaved changes. Without it (template, recovered draft) it
    *  starts unsaved. */
