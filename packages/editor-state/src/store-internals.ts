@@ -57,6 +57,8 @@ import type {
   TextAnimator,
   PropertyModifier,
   MotionPreset,
+  MotionClip,
+  MotionPart,
   PresetPack,
 } from '@savig/engine';
 import { objectAABB, isSymbolInstance, type AABB, type TextOutlineRegion } from '@savig/interaction';
@@ -406,6 +408,9 @@ export interface EditorState {
   pencilColor: string;
   /** Paint bucket colour (spec 2026-11-15-paint-bucket-eraser): what the bucket fills with. */
   bucketColor: string;
+  /** Copy Motion (roadmap 19): the copied motion clip. Transient: never saved, survives
+   *  switching documents. */
+  motionClipboard: MotionClip | null;
   /** Ink Bottle (roadmap 19): the stroke colour (#rrggbb) and width it gives a shape. */
   inkColor: string;
   inkWidth: number;
@@ -905,6 +910,12 @@ export interface EditorState {
   /** Soften Fill Edges (roadmap 19): banded soft edges for every selected closed path, one undo
    *  step; returns how many shapes were softened (0 toasts why). */
   softenFillEdges(opts: SoftenOptions): number;
+  /** Copy Motion (roadmap 19): lift the selected object's animation into the motion clipboard.
+   *  False (with a toast) when nothing is selected. */
+  copyMotion(): boolean;
+  /** Paste Motion / Paste Properties (roadmap 19): paste the clipboard's chosen parts onto every
+   *  selected object from the playhead, one undo step; returns how many objects changed. */
+  pasteMotion(opts?: { parts?: readonly MotionPart[]; staticValues?: boolean }): number;
   /** Library management (roadmap 17): copy a symbol (own shapes, same folder); returns its id. */
   duplicateSymbol(symId: string): string | undefined;
   /** A new empty symbol, opened for editing (Animate's New Symbol); returns its id. */
@@ -1411,6 +1422,7 @@ export const TRANSIENT_DEFAULTS = {
   bucketColor: '#ff9933',
   inkColor: '#000000',
   inkWidth: 2,
+  motionClipboard: null as MotionClip | null,
   eraserSize: 20,
   lassoMode: 'freehand' as 'freehand' | 'polygon' | 'wand',
   wandTolerance: 15,

@@ -84,6 +84,7 @@ export { clipLength, clipPlays, clipTimelineEnd } from './soundClip';
 export type { ExpandOptions } from './soundSync';
 export * from './script';
 export * from './presets';
+export * from './motionClip';
 export * from './textAnimator';
 export * from './imageSequence';
 export * from './geom/warp';
