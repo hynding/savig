@@ -67,6 +67,8 @@ export interface CommandHost {
   /** Import a Lottie (.json / .lottie) into the open document as a symbol (roadmap 16). Hosts
    *  without file access leave it out. */
   importLottie?(): void;
+  /** Captions (roadmap 19): pick an .srt / .vtt file and add it as a caption track. */
+  importCaptions?(): void;
   /** Document tabs (roadmap 18): close the active tab after offering to save it. Hosts without
    *  documents leave it out. */
   closeDocumentTab?(): void;

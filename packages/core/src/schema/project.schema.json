@@ -99,6 +99,13 @@
           "$ref": "#/definitions/PublishSettings",
           "description": "Publish settings (roadmap 17, spec 2026-12-15-html-publish-settings): how File > Export writes the HTML bundle. Absent = the original bundle, byte for byte (parity)."
         },
+        "captions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CaptionTrack"
+          },
+          "description": "Caption tracks (roadmap 19, spec 2026-12-16-captions-design), timed on the movie's master timeline: shown in the preview and the published player (with a CC toggle) and burned into video. Absent = none (parity)."
+        },
         "eases": {
           "type": "array",
           "items": {
@@ -3406,6 +3413,62 @@
       },
       "additionalProperties": false,
       "description": "HTML publish settings. Every field is optional; absent = the original bundle's behavior."
+    },
+    "CaptionTrack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "What the viewer picks it by, e.g. \"English\"."
+        },
+        "lang": {
+          "type": "string",
+          "description": "BCP 47 language tag, e.g. \"en\"."
+        },
+        "default": {
+          "type": "boolean",
+          "const": true,
+          "description": "The track the player and video use (else the first)."
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CaptionCue"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "cues"
+      ],
+      "additionalProperties": false,
+      "description": "A caption track imported from SRT or WebVTT (roadmap 19)."
+    },
+    "CaptionCue": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string",
+          "description": "Plain text; '\\n' breaks lines."
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "One caption cue (roadmap 19): seconds on the movie's (master) timeline."
     },
     "SavedEase": {
       "type": "object",

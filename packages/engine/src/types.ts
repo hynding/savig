@@ -1092,6 +1092,10 @@ export interface Project {
   /** Publish settings (roadmap 17, spec 2026-12-15-html-publish-settings): how File > Export
    *  writes the HTML bundle. Absent = the original bundle, byte for byte (parity). */
   publish?: PublishSettings;
+  /** Caption tracks (roadmap 19, spec 2026-12-16-captions-design), timed on the movie's master
+   *  timeline: shown in the preview and the published player (with a CC toggle) and burned into
+   *  video. Absent = none (parity). */
+  captions?: CaptionTrack[];
   /** Saved eases (roadmap 18, spec 2026-12-16-saved-eases-design): named custom curves to reuse
    *  from the ease picker. Applying one copies its curve into the key, so they never affect
    *  rendering. Absent = none (parity). */
@@ -1132,6 +1136,26 @@ export interface HtmlPublishSettings {
   /** Put the project and audio in separate JSON files next to index.html (needs a web server;
    *  smaller HTML, cacheable data). Default false: everything inline, opens from disk. */
   separateFiles?: boolean;
+}
+
+/** One caption cue (roadmap 19): seconds on the movie's (master) timeline. */
+export interface CaptionCue {
+  start: number;
+  end: number;
+  /** Plain text; '\n' breaks lines. */
+  text: string;
+}
+
+/** A caption track imported from SRT or WebVTT (roadmap 19). */
+export interface CaptionTrack {
+  id: string;
+  /** What the viewer picks it by, e.g. "English". */
+  label: string;
+  /** BCP 47 language tag, e.g. "en". */
+  lang?: string;
+  /** The track the player and video use (else the first). */
+  default?: true;
+  cues: CaptionCue[];
 }
 
 /** Accessibility for one object in published HTML (roadmap 19). */

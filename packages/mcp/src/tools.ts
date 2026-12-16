@@ -204,6 +204,8 @@ import {
   transferMotion,
   setAccessibility,
   type AccessibilityPatch,
+  addCaptions,
+  removeCaptions,
   type ShortDoc,
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
@@ -3485,6 +3487,46 @@ export const tools: ToolDef[] = [
         const m = e.code === 'EEXIST' ? 'a frame file already exists there; pick a new folder' : e.message.replace(/^savig\/core: /, '');
         return { isError: true, content: [text(`render_frames: ${m}`)] };
       }
+    },
+  },
+  {
+    name: 'add_captions',
+    description:
+      'Captions: add a caption track from SRT or WebVTT, given as `text` or read from `path` (.srt / .vtt). Times are on the movie\'s master timeline. ' +
+      'The default track (default: true, else the first) shows in the editor and the published player (with a CC toggle) and is burned into MP4 / WebM video. ' +
+      'Markup in cues is reduced to plain text. label names the track (e.g. "English"), lang is a language tag (e.g. "en").',
+    inputSchema: obj({ text: str, path: str, label: str, lang: str, default: bool, id: str }),
+    run(session, a) {
+      if ((a.path === undefined) === (a.text === undefined)) return { isError: true, content: [text('add_captions: give exactly one of `path` or `text`')] };
+      let source = a.text as string | undefined;
+      if (a.path !== undefined) {
+        const path = resolvePath(a.path as string);
+        try {
+          source = readFileSync(checkRead(session.sandbox, path, 'add_captions'), 'utf8');
+        } catch (e) {
+          if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
+          return { isError: true, content: [text(`add_captions: cannot read ${path}: ${(e as Error).message}`)] };
+        }
+      }
+      const fileName = typeof a.path === 'string' ? a.path.replace(/^.*[\\/]/, '').replace(/\.(srt|vtt)$/i, '') : undefined;
+      const r = addCaptions(session.project, source!, {
+        ...(typeof a.label === 'string' ? { label: a.label } : fileName ? { label: fileName } : {}),
+        ...(typeof a.lang === 'string' ? { lang: a.lang } : {}),
+        ...(a.default === true ? { default: true } : {}),
+        ...(typeof a.id === 'string' ? { id: a.id } : {}),
+      });
+      session.project = r.project;
+      const track = r.project.captions!.find((t) => t.id === r.trackId)!;
+      return edited(session, `Added caption track "${track.label}" (${r.trackId}) with ${track.cues.length} cue(s).`);
+    },
+  },
+  {
+    name: 'remove_captions',
+    description: 'Remove one caption track by trackId, or every caption track when trackId is left out.',
+    inputSchema: obj({ trackId: str }),
+    run(session, a) {
+      session.project = removeCaptions(session.project, a.trackId as string | undefined);
+      return edited(session, a.trackId ? `Removed caption track "${a.trackId as string}".` : 'Removed all captions.');
     },
   },
   {

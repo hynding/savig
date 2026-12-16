@@ -5,7 +5,7 @@
 // serialized string round-trips through <img> onto a canvas.
 // Documented caveat (spec §4): SVG loaded via <img> never fetches external subresources —
 // identical to the node resvg raster; native SVG filters (tint) DO rasterize here.
-import type { Project } from '@savig/engine';
+import { captionOverlaySvg, captionTextAt, defaultCaptionTrack, type Project } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { applyProjectFrame } from '@savig/runtime/frame';
 import { resolvePathLengths } from '@savig/services/export/pathLength';
@@ -14,7 +14,9 @@ export interface FrameSource {
   frameSvg(t: number): string;
 }
 
-export function createFrameSource(project: Project): FrameSource {
+/** `captions`: burn the project's default caption track into each frame (roadmap 19). */
+export function createFrameSource(project: Project, opts: { captions?: boolean } = {}): FrameSource {
+  const track = opts.captions ? defaultCaptionTrack(project.captions) : undefined;
   const markup = renderProjectDocument(project);
   const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
   const svg = doc.documentElement;
@@ -32,7 +34,9 @@ export function createFrameSource(project: Project): FrameSource {
       // video matches the PNG/GIF raster and never depends on a browser's pathLength support.
       const frame = svg.cloneNode(true) as Element;
       resolvePathLengths(frame);
-      return serializer.serializeToString(frame);
+      const out = serializer.serializeToString(frame);
+      const overlay = track ? captionOverlaySvg(captionTextAt(track, t), project.meta) : '';
+      return overlay ? out.replace(/<\/svg>\s*$/, `${overlay}</svg>`) : out;
     },
   };
 }

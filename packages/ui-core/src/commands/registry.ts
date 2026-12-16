@@ -243,6 +243,7 @@ export const COMMANDS: Command[] = [
   // --- View ---
   { id: 'view.onionSkin', title: 'Toggle onion skin', category: 'View', chord: { key: 'o', ignoreShift: true }, run: (c) => c.state.toggleOnionSkin() },
   { id: 'view.resetRotation', title: 'Reset view rotation', category: 'View', when: (s) => s.viewRotation !== 0, unavailableHint: 'The view is not rotated', keywords: ['rotate view', 'straighten view', 'rotation tool', 'canvas rotation'], run: (c) => c.state.setViewRotation(0) },
+  { id: 'view.captions', title: 'Toggle captions', category: 'View', run: (c) => c.state.toggleCaptions(), keywords: ['captions', 'subtitles', 'cc'] },
   { id: 'view.playRange', title: 'Toggle loop playback range', category: 'View', run: (c) => c.state.setPlayRange(!c.state.playRange), keywords: ['loop playback', 'play range', 'loop range', 'repeat section', 'in out points'] },
   { id: 'view.frameThumbnails', title: 'Toggle frame thumbnails', category: 'View', run: (c) => c.state.toggleFrameThumbnails(), keywords: ['timeline preview', 'thumbnails', 'frame preview', 'cell pictures'] },
   { id: 'view.editMultipleFrames', title: 'Toggle edit multiple frames', category: 'View', run: (c) => c.state.setEditMultipleFrames(!c.state.multiFrame), keywords: ['multi-frame', 'multiple frames', 'frame by frame', 'move all frames', 'onion'] },
@@ -280,6 +281,8 @@ export const COMMANDS: Command[] = [
   { id: 'file.exportSvg', title: 'Export SVG snapshot', category: 'File', keywords: ['export', 'svg', 'vector', 'still'], run: (c) => c.host.exportSvg() },
   { id: 'file.exportAnimatedSvg', title: 'Export animated SVG', category: 'File', keywords: ['export', 'svg', 'animated', 'smil', 'animation'], run: (c) => c.host.exportAnimatedSvg() },
   { id: 'file.exportCssSvg', title: 'Export CSS-animated SVG', category: 'File', keywords: ['export', 'svg', 'css', 'keyframes', 'animated', 'animation', 'no smil'], run: (c) => c.host.exportCssSvg() },
+  { id: 'file.importCaptions', title: 'Import Captions…', category: 'File', keywords: ['import', 'captions', 'subtitles', 'srt', 'vtt', 'webvtt', 'accessibility'], run: (c) => c.host.importCaptions?.() },
+  { id: 'file.removeCaptions', title: 'Remove Captions', category: 'File', when: (s) => (s.history.present.captions?.length ?? 0) > 0, unavailableHint: 'The document has no captions', keywords: ['captions', 'subtitles', 'delete'], run: (c) => c.state.removeCaptionTrack() },
   { id: 'file.importLottie', title: 'Import Lottie…', category: 'File', keywords: ['import', 'lottie', 'bodymovin', 'dotlottie', 'json', 'animation', 'after effects'], run: (c) => c.host.importLottie?.() },
   { id: 'file.exportLottie', title: 'Export Lottie JSON', category: 'File', keywords: ['export', 'lottie', 'bodymovin', 'json', 'ios', 'android', 'animation'], run: (c) => c.host.exportLottie() },
   { id: 'file.exportVideo', title: 'Export Video…', category: 'File', keywords: ['export', 'video', 'mp4', 'webm', 'movie', 'ffmpeg'], run: (c) => c.host.openExportVideo() },

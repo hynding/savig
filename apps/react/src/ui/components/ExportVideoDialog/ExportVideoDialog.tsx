@@ -34,6 +34,9 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
   const [format, setFormat] = useState<ExportFormat>(initialFormat);
   // GIF only: loop forever (the GIF norm) or play once.
   const [loop, setLoop] = useState(true);
+  // Captions (roadmap 19): burned into MP4 / WebM when the document has a track.
+  const hasCaptions = useEditor((s) => (s.history.present.captions?.length ?? 0) > 0);
+  const [burnCaptions, setBurnCaptions] = useState(true);
   const isGif = format === 'gif';
   // APNG / animated WebP (roadmap 17): lossless, transparent by default, loop or play once.
   const isAnimImage = format === 'apng' || format === 'webp';
@@ -187,7 +190,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
           )
         : await exportVideo(
         snapshot, binaries,
-        { format, fps: Math.max(1, Math.min(60, rawFps)), width: Math.max(16, Math.min(3840, rawWidth)) },
+        { format, fps: Math.max(1, Math.min(60, rawFps)), width: Math.max(16, Math.min(3840, rawWidth)), captions: hasCaptions && burnCaptions },
         (phase, fraction) => setRunning({ phase, fraction }),
         abort.signal,
       );
@@ -391,6 +394,12 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             <input aria-label="Transparent background" type="checkbox" checked={transparent} disabled={!!running}
               onChange={(e) => setTransparent(e.target.checked)} />
             Transparent background
+          </label>
+        )}
+        {hasCaptions && (format === 'mp4' || format === 'webm') && (
+          <label>
+            <input aria-label="Burn in captions" type="checkbox" checked={burnCaptions} disabled={!!running} onChange={(e) => setBurnCaptions(e.target.checked)} />
+            Burn in captions
           </label>
         )}
         {(isGif || isAnimImage) && (

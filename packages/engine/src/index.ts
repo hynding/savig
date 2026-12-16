@@ -52,6 +52,7 @@ export * from './textFields';
 export * from './symbol';
 export * from './button';
 export * from './a11y';
+export * from './captions';
 export * from './keyRange';
 export * from './guides';
 export * from './libraryFolders';

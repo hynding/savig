@@ -9,6 +9,7 @@ import { sanitizeEases } from './sanitizeEases';
 import { sanitizeBitmapFills } from './sanitizeBitmapFills';
 import { sanitizeStrokeScale } from './sanitizeStrokeScale';
 import { sanitizeA11y } from './sanitizeA11y';
+import { sanitizeCaptions } from './sanitizeCaptions';
 import { sanitizePinWarp } from './sanitizePinWarp';
 import { sanitizeTweens } from './sanitizeTweens';
 import { sanitizeBones } from './sanitizeBones';
@@ -98,6 +99,8 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.13.0: accessibility for published HTML (SceneObject.a11y, publish.html.description and
   // reducedMotion). Older 13.x builds ignore them and publish as before.
   { to: '13.13.0', note: 'Accessible published HTML', up: stampOnly },
+  // 13.14.0: caption tracks (Project.captions). Older 13.x builds ignore them.
+  { to: '13.14.0', note: 'Captions', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */
@@ -173,7 +176,7 @@ export function migrateProjectWithReport(doc: unknown): { project: Project; repo
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return { project: sanitizeA11y(sanitizeStrokeScale(sanitizePinWarp(sanitizeBitmapFills(sanitizeEases(sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))))))))))))), report };
+  return { project: sanitizeCaptions(sanitizeA11y(sanitizeStrokeScale(sanitizePinWarp(sanitizeBitmapFills(sanitizeEases(sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))))))))))))), report };
 }
 
 export function migrateProject(doc: unknown): Project {

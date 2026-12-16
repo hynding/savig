@@ -176,6 +176,9 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   inkBottleAt: 'Ink bottle',
   pasteMotion: 'Paste motion',
   setAccessibility: 'Accessibility',
+  importCaptions: 'Import captions',
+  removeCaptionTrack: 'Remove captions',
+  setDefaultCaptionTrack: 'Default captions',
   setButtonSound: 'Button sound',
 };
 

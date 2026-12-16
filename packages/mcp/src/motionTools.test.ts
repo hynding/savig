@@ -43,3 +43,14 @@ describe('set_accessibility (roadmap 19)', () => {
     expect(s.project.publish?.html).toEqual({ description: 'A spinning box', reducedMotion: 'pause' });
   });
 });
+
+describe('add_captions / remove_captions (roadmap 19)', () => {
+  it('adds a track from text and removes it', () => {
+    const s = session();
+    runTool(s, 'add_captions', { text: 'WEBVTT\n\n00:00.000 --> 00:01.000\nHi', label: 'English', lang: 'en' });
+    expect(s.project.captions![0]).toMatchObject({ label: 'English', lang: 'en', cues: [{ start: 0, end: 1, text: 'Hi' }] });
+    expect(runTool(s, 'add_captions', {}).isError).toBe(true);
+    runTool(s, 'remove_captions', {});
+    expect(s.project.captions).toBeUndefined();
+  });
+});

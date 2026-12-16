@@ -173,6 +173,18 @@ export async function importLottie(): Promise<void> {
   }
 }
 
+/** Captions (roadmap 19): an .srt or .vtt file becomes a caption track named after it. */
+export async function importCaptions(): Promise<void> {
+  try {
+    const picked = await platformHost().openFile({ accept: ['.srt', '.vtt'] });
+    if (!picked) return;
+    const text = new TextDecoder().decode(picked.bytes);
+    useEditor.getState().importCaptions(text, { label: picked.name.replace(/\.(srt|vtt)$/i, '') });
+  } catch (err) {
+    useEditor.getState().pushToast('error', (err as Error).message);
+  }
+}
+
 export async function exportProject(): Promise<void> {
   const s = useEditor.getState();
   try {

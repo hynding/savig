@@ -48,4 +48,19 @@ describe('createFrameSource', () => {
     expect(svg).toContain('stroke-dasharray="75 75"');
     expect(src.frameSvg(0)).toBe(svg); // the parsed document is untouched between frames
   });
+
+  it('burns the default caption track into frames only when asked (roadmap 19)', () => {
+    const obj = createSceneObject('a', { id: 'o1' });
+    const project = {
+      ...createProject(),
+      assets: [svgAsset],
+      objects: [obj],
+      captions: [{ id: 't', label: 'English', lang: 'en', cues: [{ start: 0.2, end: 0.6, text: 'Hello & there' }] }],
+    };
+    expect(createFrameSource(project).frameSvg(0.3)).not.toContain('data-savig-captions');
+    const burnt = createFrameSource(project, { captions: true });
+    expect(burnt.frameSvg(0.3)).toContain('data-savig-captions');
+    expect(burnt.frameSvg(0.3)).toContain('Hello &amp; there');
+    expect(burnt.frameSvg(0.8)).not.toContain('data-savig-captions');
+  });
 });

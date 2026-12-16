@@ -17,6 +17,8 @@ export interface VideoExportOptions {
   format: VideoFormat;
   fps: number;
   width: number;
+  /** Burn the default caption track into the picture (roadmap 19). */
+  captions?: boolean;
 }
 export type VideoPhase = 'frames' | 'audio' | 'encode' | 'finalize';
 export interface VideoExportResult {
@@ -26,7 +28,7 @@ export interface VideoExportResult {
 }
 export interface VideoExportDeps {
   makeFfmpeg: () => Promise<FfmpegClient>;
-  makeFrameSource: (project: Project) => FrameSource;
+  makeFrameSource: (project: Project, opts?: { captions?: boolean }) => FrameSource;
   rasterize: (svg: string, width: number, height: number, background: string) => Promise<Blob>;
   renderMix: (project: Project, binaries: Record<string, Uint8Array>) => Promise<RenderedMix | null>;
   /** The platform's native encoder, if any (decides the WebM cap before any ffmpeg work). */
@@ -110,7 +112,7 @@ export async function exportVideo(
   const onAbort = () => ffmpeg.terminate();
   signal.addEventListener('abort', onAbort);
   try {
-    const src = d.makeFrameSource(project);
+    const src = d.makeFrameSource(project, { captions: opts.captions === true });
     const plan = segmentPlan(frameCount, fps);
     const spec: VideoArgsSpec = {
       format: opts.format, fps, frameCount, hasAudio: false,

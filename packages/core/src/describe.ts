@@ -281,6 +281,11 @@ export function describeProject(project: Project): string {
     }
   }
   lines.push(...describeSounds(project));
+  // Captions (roadmap 19): one line per track.
+  for (const t of project.captions ?? []) {
+    const last = t.cues[t.cues.length - 1];
+    lines.push(`Captions "${t.label}" (${t.id}${t.lang ? `, ${t.lang}` : ''}${t.default ? ', default' : ''}): ${t.cues.length} cue(s), ${round(t.cues[0]?.start ?? 0)}s-${round(last?.end ?? 0)}s`);
+  }
   lines.push(...describeInteractions(project));
   if (project.tags?.length) lines.push(`Tags: ${project.tags.join(', ')}`);
   if (project.notes) lines.push(`Notes: ${quoteNotes(project.notes, 400)}`);
