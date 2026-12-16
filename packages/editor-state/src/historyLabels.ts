@@ -171,6 +171,7 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   toggleSymbolTimeRemap: 'Time remap',
   setSymbolScale9: '9-slice scaling',
   setAudioClipSound: 'Sound settings',
+  setButtonSound: 'Button sound',
 };
 
 function humanizeWords(name: string): string {

@@ -11,10 +11,10 @@
 // the same reference (parity).
 
 import { computeProjectDuration, symbolEffectiveDuration } from './duration';
-import { resolveTimeline } from './scenes';
+import { projectScenes, resolveTimeline } from './scenes';
 import { instanceChildTime } from './symbol';
 import { clipLength, clipPlays } from './soundClip';
-import type { AudioClip, Project, SceneObject, SymbolAsset } from './types';
+import type { AudioClip, Behavior, Project, SceneObject, SymbolAsset } from './types';
 
 /** True when the project uses nothing from roadmap 19's sound model, so players can use
  *  `audioClips` as they are. */
@@ -80,10 +80,30 @@ export function expandAudioClips(project: Project, opts: ExpandOptions = {}): Au
   return kept;
 }
 
-/** The assets a project's sounds play (timeline clips and sounds inside symbols). */
+/** The assets a project's sounds play: timeline clips, sounds inside symbols, button sounds and
+ *  the sounds scripts play. Exports ship these. */
 export function soundAssetIds(project: Project): string[] {
   const ids = new Set(project.audioClips.map((c) => c.assetId));
-  for (const a of project.assets) if (a.kind === 'symbol') for (const c of a.audioClips ?? []) ids.add(c.assetId);
+  // Button and script sounds name assets loosely (validate reports dangling ones): keep real audio.
+  const audio = new Set(project.assets.filter((a) => a.kind === 'audio').map((a) => a.id));
+  for (const a of project.assets) {
+    if (a.kind !== 'symbol') continue;
+    for (const c of a.audioClips ?? []) ids.add(c.assetId);
+    for (const id of Object.values(a.buttonSounds ?? {})) if (id && audio.has(id)) ids.add(id);
+  }
+  for (const id of scriptSoundIds(project)) if (audio.has(id)) ids.add(id);
+  return [...ids];
+}
+
+/** Audio assets that behaviors and global handlers play (roadmap 19), in any scene or symbol. */
+export function scriptSoundIds(project: Project): string[] {
+  const ids = new Set<string>();
+  const visit = (behaviors: Behavior[] | undefined) => {
+    for (const b of behaviors ?? []) for (const a of b.actions) if (a.kind === 'playSound' && a.args?.assetId) ids.add(a.args.assetId);
+  };
+  for (const scene of projectScenes(project)) for (const o of scene.objects) visit(o.behaviors);
+  for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) visit(o.behaviors);
+  visit(project.interactions?.handlers);
   return [...ids];
 }
 

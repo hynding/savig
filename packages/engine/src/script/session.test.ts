@@ -606,3 +606,47 @@ describe('xOf/yOf via session env', () => {
     expect(session.vars().get('seen')).toBe(0);
   });
 });
+
+describe('sounds from scripts and buttons (roadmap 19)', () => {
+  const soundHost = () => {
+    const sounds: string[] = [];
+    const host = fakeHost({
+      playSound: (id, v) => sounds.push(`play:${id}:${v}`),
+      stopSound: (id) => sounds.push(`stop:${id ?? '*'}`),
+    });
+    return { host, sounds };
+  };
+
+  it('playSound evaluates its volume and clamps it; stopSound and stopAllSounds reach the host', () => {
+    const { host, sounds } = soundHost();
+    const obj = behaviorObject('b', [{
+      id: 'h', event: 'click',
+      actions: [
+        { kind: 'playSound', args: { assetId: 'beep', volume: '0.25 * 2' } },
+        { kind: 'playSound', args: { assetId: 'beep', volume: '3' } },
+        { kind: 'playSound', args: { volume: '1' } },
+        { kind: 'stopSound', args: { assetId: 'beep' } },
+        { kind: 'stopAllSounds' },
+      ],
+    }]);
+    createSession(withBehaviors([obj]), host).firePointer('click', ['b']);
+    expect(sounds).toEqual(['play:beep:0.5', 'play:beep:1', 'stop:beep', 'stop:*']);
+  });
+
+  it('a host without sound support stays silent', () => {
+    const obj = behaviorObject('b', [{ id: 'h', event: 'click', actions: [{ kind: 'playSound', args: { assetId: 'x' } }, { kind: 'stopAllSounds' }] }]);
+    expect(() => createSession(withBehaviors([obj]), fakeHost()).firePointer('click', ['b'])).not.toThrow();
+  });
+
+  it('a button instance plays its state sounds as it enters Over and Down', () => {
+    const { host, sounds } = soundHost();
+    const sym = { id: 'btn', kind: 'symbol' as const, name: 'B', objects: [createSceneObject(rect.id, { id: 'face' })], width: 10, height: 10, duration: 0, button: true, buttonSounds: { over: 'hover', down: 'click' } };
+    const inst = createSceneObject('btn', { id: 'i' });
+    const session = createSession({ ...createProject(), assets: [rect, sym], objects: [inst] }, host);
+    session.pointerAt(['i']);
+    session.firePointer('pointerdown', ['i']);
+    session.firePointer('pointerup', ['i']);
+    session.pointerAt(null);
+    expect(sounds).toEqual(['play:hover:1', 'play:click:1', 'play:hover:1']);
+  });
+});

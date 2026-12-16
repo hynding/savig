@@ -272,3 +272,13 @@ describe('sanitizeAudioModel — sound sync, repeats and symbol sounds (roadmap 
     expect(sanitizeAudioModel(fine)).toBe(fine);
   });
 });
+
+describe('sanitizeAudioModel — button sounds (roadmap 19)', () => {
+  const sym = (buttonSounds: unknown) => ({ id: 's', kind: 'symbol', name: 's', objects: [], width: 1, height: 1, duration: 0, button: true, buttonSounds }) as never;
+  it('keeps up/over/down string ids, drops the rest, and the field when nothing is left', () => {
+    const fine = project({ assets: [sym({ over: 'a', down: 'b' })] });
+    expect(sanitizeAudioModel(fine)).toBe(fine);
+    expect((sanitizeAudioModel(project({ assets: [sym({ over: 'a', hit: 'b', down: 3 })] })).assets[0] as { buttonSounds: unknown }).buttonSounds).toEqual({ over: 'a' });
+    expect('buttonSounds' in sanitizeAudioModel(project({ assets: [sym([])] })).assets[0]).toBe(false);
+  });
+});

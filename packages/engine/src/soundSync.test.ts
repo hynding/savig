@@ -113,3 +113,16 @@ describe('durations', () => {
     expect(computeProjectDuration(p)).toBe(7);
   });
 });
+
+describe('button and script sounds (roadmap 19, 3/17)', () => {
+  it('count as uses and ship with exports', () => {
+    const sym = { ...symbol('btn', []), button: true, buttonSounds: { over: 'hover' } } as SymbolAsset;
+    const obj = instance('i', 'btn', { behaviors: [{ id: 'b', event: 'click', actions: [{ kind: 'playSound', args: { assetId: 'snd' } }] }] });
+    const p = project([], { assets: [audioAsset(), audioAsset('hover'), audioAsset('unused'), sym], objects: [obj] });
+    expect(soundAssetIds(p).sort()).toEqual(['hover', 'snd']);
+    expect(libraryUseCounts(p).get('hover')).toBe(1);
+    expect(libraryUseCounts(p).get('snd')).toBe(1);
+    expect(unusedLibraryItems(p)).toEqual(['unused']);
+    expect(libraryClosure(p, ['btn'])).toEqual(['hover', 'btn']);
+  });
+});

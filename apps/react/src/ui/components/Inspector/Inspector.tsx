@@ -1530,6 +1530,25 @@ export function Inspector() {
               onChange={(e) => intents.setSymbolButton(obj.assetId, e.target.checked)}
             />
           </div>
+          {symbol.button && symbol.sounds.length > 0 &&
+            (['over', 'down'] as const).map((state) => (
+              <div className={styles.row} key={state}>
+                <label htmlFor={`insp-button-sound-${state}`} title={`A sound every instance plays as it enters the ${state === 'over' ? 'Over' : 'Down'} state`}>
+                  {state} sound
+                </label>
+                <select
+                  id={`insp-button-sound-${state}`}
+                  aria-label={`${state === 'over' ? 'Over' : 'Down'} sound`}
+                  value={symbol.buttonSounds[state]}
+                  onChange={(e) => intents.setButtonSound(obj.assetId, state, e.target.value || null)}
+                >
+                  <option value="">none</option>
+                  {symbol.sounds.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              </div>
+            ))}
           {symbol.swapTargets.length > 0 && (
             <div className={styles.row}>
               <label htmlFor="insp-swap-symbol">swap symbol</label>

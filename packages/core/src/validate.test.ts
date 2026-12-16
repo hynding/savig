@@ -273,6 +273,15 @@ describe('core/validate audio', () => {
 });
 
 describe('core/validate interactions (M9)', () => {
+  it('playSound / stopSound need an audio asset (roadmap 19)', () => {
+    let p = addRect(createProject(), { x: 0, y: 0, width: 10, height: 10, id: 'r' }).project;
+    p = { ...p, assets: [...p.assets, { id: 'snd', kind: 'audio', name: 's.wav', mimeType: 'audio/wav' } as AudioAsset] };
+    ({ project: p } = addBehavior(p, 'r', { event: 'click', actions: [{ kind: 'playSound', args: { assetId: 'snd', volume: '0.5' } }, { kind: 'stopAllSounds' }] }));
+    expect(codes(p)).toEqual([]);
+    ({ project: p } = addBehavior(p, 'r', { event: 'click', actions: [{ kind: 'playSound' }, { kind: 'stopSound', args: { assetId: 'r' } }, { kind: 'playSound', args: { assetId: 'snd', volume: '((' } }] }));
+    expect(codes(p)).toEqual(expect.arrayContaining(['behavior-sound-missing', 'dangling-behavior-sound', 'script-parse-error']));
+  });
+
   it('passes a well-formed object behavior + project handler + declared variable with no issues', () => {
     let p = addRect(createProject(), { x: 0, y: 0, width: 10, height: 10, id: 'r' }).project;
     p = setVariable(p, 'score', 0);

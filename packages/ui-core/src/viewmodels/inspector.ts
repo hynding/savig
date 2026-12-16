@@ -656,6 +656,10 @@ export interface InspectorSymbolVM {
   symbolHeight: number;
   /** Button symbols (spec 2026-11-19-button-symbols): the symbol switches Up/Over/Down states. */
   button: boolean;
+  /** Button sounds (roadmap 19): the sound each state plays as an instance enters it ('' = none),
+   *  and the library's sounds to pick from. */
+  buttonSounds: { over: string; down: string; up: string };
+  sounds: { id: string; name: string }[];
   swapTargets: { id: string; name: string }[];
   freezeFirstFrame: boolean;
   tint: InspectorSymbolTintVM;
@@ -1193,6 +1197,11 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
       symbolWidth: round((asset?.kind === 'symbol' ? scale9Of(asset)?.width : undefined) ?? (asset as SymbolAsset | undefined)?.width ?? 0),
       symbolHeight: round((asset?.kind === 'symbol' ? scale9Of(asset)?.height : undefined) ?? (asset as SymbolAsset | undefined)?.height ?? 0),
       button: (asset as SymbolAsset | undefined)?.button ?? false,
+      buttonSounds: (() => {
+        const b = (asset as SymbolAsset | undefined)?.buttonSounds ?? {};
+        return { over: b.over ?? '', down: b.down ?? '', up: b.up ?? '' };
+      })(),
+      sounds: assets.filter((a) => a.kind === 'audio').map((a) => ({ id: a.id, name: a.name })),
       swapTargets,
       freezeFirstFrame: obj.freezeFirstFrame ?? false,
       tint: {
@@ -1359,6 +1368,7 @@ export function inspectorIntents(store: InspectorStore) {
     setSymbolClip: (symId: string, clip: boolean) => s().setSymbolClip(symId, clip),
     setSymbolScale9: (symId: string, grid: Partial<Scale9Grid> | true | null) => s().setSymbolScale9(symId, grid),
     setSymbolButton: (symId: string, button: boolean) => s().setSymbolButton(symId, button),
+    setButtonSound: (symId: string, state: ButtonState, assetId: string | null) => s().setButtonSound(symId, state, assetId),
     setButtonStates: (states: ButtonState[]) => s().setButtonStates(states),
     setInstanceFreeze: (freeze: boolean) => s().setInstanceFreeze(freeze),
     setInstanceTint: (tint: { color: string; amount: number } | undefined) => s().setInstanceTint(tint),

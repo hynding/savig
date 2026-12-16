@@ -41,9 +41,15 @@ edit mode the audio lanes hold the symbol's own sounds.
 
 ## Interactive sound (slice 3)
 
-`ButtonSymbol` state sounds: a symbol's `buttonSounds?: { over?, down?, up? }` (asset ids) play
-when an instance enters that state in the preview and the exported page. SavigScript actions
-`playSound(asset, volume?)`, `stopSound(asset)`, `stopAllSounds()`.
+Button sounds: a button symbol's `buttonSounds?: { up?, over?, down? }` (audio asset ids) play
+as an instance enters that state, in the editor preview and the exported page (the session diffs
+button states and calls the host). Behavior actions `playSound` (`args.assetId`, optional
+`args.volume` expression clamped to 0..1), `stopSound` (`args.assetId`) and `stopAllSounds`.
+`SessionHost` gains optional `playSound` / `stopSound`; a host without them is silent. The editor
+uses services `createSoundPlayer`; the runtime has its own small copy. `stopAllSounds` stops the
+sounds scripts and buttons started, not timeline clips. Button and script sounds count as library
+uses and ship in exports (`soundAssetIds`, `scriptSoundIds`); validate flags a missing or
+non-audio `assetId`.
 
 ## Agents (slice 4)
 

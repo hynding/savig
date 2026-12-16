@@ -1173,7 +1173,10 @@
                   "hide",
                   "setOpacity",
                   "setPosition",
-                  "setText"
+                  "setText",
+                  "playSound",
+                  "stopSound",
+                  "stopAllSounds"
                 ]
               },
               "args": {

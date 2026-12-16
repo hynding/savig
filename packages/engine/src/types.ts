@@ -870,6 +870,9 @@ export interface SymbolAsset {
    *  each instance plays them as its own timeline reaches them, every loop. Absent = silent
    *  (parity). */
   audioClips?: AudioClip[];
+  /** Button sounds (roadmap 19): an audio asset each instance plays as it enters a state, like a
+   *  sound on Animate's Over or Down frame. Interactive players only. Absent = silent (parity). */
+  buttonSounds?: Partial<Record<ButtonState, string>>;
 }
 
 /** A 9-slice grid: each guide's distance in from that edge of the symbol's content box (symbol
@@ -1152,10 +1155,13 @@ export type GlobalEventKind = 'keydown' | 'keyup' | 'sceneStart' | 'sceneEnd' | 
 /** One imperative step inside a `Behavior`. */
 export interface BehaviorAction {
   kind: 'play' | 'pause' | 'stop' | 'seek' | 'gotoScene' | 'setVar'
-      | 'show' | 'hide' | 'setOpacity' | 'setPosition' | 'setText';
+      | 'show' | 'hide' | 'setOpacity' | 'setPosition' | 'setText'
+      | 'playSound' | 'stopSound' | 'stopAllSounds';
   /** Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id).
    *  Expression args (SavigScript source strings, evaluated at fire time):
    *  seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value.
+   *  Sounds (roadmap 19): playSound.assetId (an audio asset id) + optional playSound.volume
+   *  (expression, 0..1); stopSound.assetId; stopAllSounds takes none.
    *  targetId absent ⇒ the behavior's own object; project-level handlers MUST name one
    *  for object actions. */
   args?: Record<string, string>;

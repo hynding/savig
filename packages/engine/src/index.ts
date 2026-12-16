@@ -76,7 +76,7 @@ export * from './cutPath';
 export * from './blend';
 export { resolveTrackState, clipFadeGainAt, fadeEnvelopePoints } from './audio-mix';
 export type { TrackState } from './audio-mix';
-export { expandAudioClips, soundAssetIds } from './soundSync';
+export { expandAudioClips, soundAssetIds, scriptSoundIds } from './soundSync';
 export { clipLength, clipPlays, clipTimelineEnd } from './soundClip';
 export type { ExpandOptions } from './soundSync';
 export * from './script';

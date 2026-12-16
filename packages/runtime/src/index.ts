@@ -192,7 +192,11 @@ function create(options: CreateOptions): void {
       now: () => clock.time,
       random: Math.random,
       warn: (m: string) => console.warn('[savig]', m),
+      // Sounds from scripts and buttons (roadmap 19).
+      playSound: (assetId: string, volume: number) => sounds.play(assetId, volume),
+      stopSound: (assetId?: string) => sounds.stop(assetId),
     };
+    const sounds = createSoundPlayer(audio);
     const session = createSession(project, host);
     interactiveSession = session;
 
@@ -297,6 +301,53 @@ function create(options: CreateOptions): void {
   (globalThis as unknown as { savigSeek: (t: number) => void }).savigSeek = (t: number) => {
     apply(t);
     repaintOverridesOnly();
+  };
+}
+
+/** One-shot sounds for scripts and buttons (roadmap 19): a lazily created AudioContext (the
+ *  first press is the user gesture browsers want), buffers decoded once per asset. */
+function createSoundPlayer(audio: Record<string, string>): { play(id: string, volume: number): void; stop(id?: string): void } {
+  let ctx: AudioContext | null = null;
+  const buffers = new Map<string, Promise<AudioBuffer | null>>();
+  const playing = new Map<string, Set<AudioBufferSourceNode>>();
+  let generation = 0;
+  return {
+    play(id, volume) {
+      if (!audio[id]) return;
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const c = (ctx ??= new Ctx());
+      void c.resume();
+      let p = buffers.get(id);
+      if (!p) {
+        const bytes = Uint8Array.from(atob(audio[id]), (ch) => ch.charCodeAt(0));
+        p = c.decodeAudioData(bytes.buffer).catch(() => null);
+        buffers.set(id, p);
+      }
+      const gen = generation;
+      void p.then((buffer) => {
+        if (!buffer || gen !== generation) return;
+        const gain = c.createGain();
+        gain.gain.value = volume;
+        gain.connect(c.destination);
+        const src = c.createBufferSource();
+        src.buffer = buffer;
+        src.connect(gain);
+        src.start();
+        let set = playing.get(id);
+        if (!set) playing.set(id, (set = new Set()));
+        set.add(src);
+        src.onended = () => set!.delete(src);
+      });
+    },
+    stop(id) {
+      if (id === undefined) generation++;
+      for (const [key, set] of playing) {
+        if (id !== undefined && key !== id) continue;
+        for (const s of set) s.stop();
+        set.clear();
+      }
+    },
   };
 }
 
