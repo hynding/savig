@@ -189,6 +189,29 @@
           "type": "boolean",
           "description": "A button symbol (Up/Over/Down/Hit states; see set_button_states)."
         },
+        "sounds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShortAudioClip"
+          },
+          "description": "Sounds on the symbol's own timeline (roadmap 19): every instance plays them on its clock."
+        },
+        "buttonSounds": {
+          "type": "object",
+          "properties": {
+            "up": {
+              "type": "string"
+            },
+            "over": {
+              "type": "string"
+            },
+            "down": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Button sounds (roadmap 19): an audio asset id per state, played as an instance enters it."
+        },
         "objects": {
           "type": "array",
           "items": {
@@ -202,6 +225,66 @@
       ],
       "additionalProperties": false,
       "description": "A reusable library symbol: drawn once, placed many times with `type: 'instance'`. Editing it changes every instance. A symbol may hold instances of symbols listed BEFORE it."
+    },
+    "ShortAudioClip": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "asset": {
+          "type": "string"
+        },
+        "at": {
+          "type": "number"
+        },
+        "in": {
+          "type": "number"
+        },
+        "out": {
+          "type": "number"
+        },
+        "volume": {
+          "type": "number"
+        },
+        "fadeIn": {
+          "type": "number"
+        },
+        "fadeOut": {
+          "type": "number"
+        },
+        "sync": {
+          "$ref": "#/definitions/SoundSync",
+          "description": "Sound sync (roadmap 19): 'event' plays whole, 'start' not over itself, 'stop' silences the same sound; absent = 'stream' (follows the playhead)."
+        },
+        "repeat": {
+          "type": "number",
+          "description": "Plays back to back (>= 2)."
+        },
+        "loop": {
+          "type": "boolean",
+          "const": true,
+          "description": "Repeat until the timeline ends."
+        }
+      },
+      "required": [
+        "asset",
+        "at",
+        "in",
+        "out"
+      ],
+      "additionalProperties": false,
+      "description": "One audio clip: `at`/`in`/`out` map onto `AudioClip.startTime`/`inPoint`/`outPoint` (the builder's own field names — see `addAudioClip`). Short, DSL-facing names since these appear once per clip, possibly many times per document."
+    },
+    "SoundSync": {
+      "type": "string",
+      "enum": [
+        "event",
+        "start",
+        "stop",
+        "stream"
+      ],
+      "description": "Sound sync modes (roadmap 19)."
     },
     "ShortObject": {
       "type": "object",
@@ -4779,43 +4862,6 @@
       ],
       "additionalProperties": false,
       "description": "Per-track effect: one biquad filter (absent = bypass)."
-    },
-    "ShortAudioClip": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "asset": {
-          "type": "string"
-        },
-        "at": {
-          "type": "number"
-        },
-        "in": {
-          "type": "number"
-        },
-        "out": {
-          "type": "number"
-        },
-        "volume": {
-          "type": "number"
-        },
-        "fadeIn": {
-          "type": "number"
-        },
-        "fadeOut": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "asset",
-        "at",
-        "in",
-        "out"
-      ],
-      "additionalProperties": false,
-      "description": "One audio clip: `at`/`in`/`out` map onto `AudioClip.startTime`/`inPoint`/`outPoint` (the builder's own field names — see `addAudioClip`). Short, DSL-facing names since these appear once per clip, possibly many times per document."
     },
     "ShortInteractions": {
       "type": "object",

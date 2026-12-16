@@ -49,6 +49,7 @@ export { listLibrary, deleteUnusedItems, duplicateSymbol, newSymbol, replaceBitm
 export { convertToFrames, resolveEasing, saveEase, deleteEase, listEases } from './timelineAgents';
 export { setPublishSettings, publishSettingsOf, describePublish, type HtmlPublishPatch } from './publish';
 export { createButton, setSymbolButton, setButtonStates, type CreateButtonOpts } from './buttons';
+export { setClipSound, addSymbolSound, removeSymbolSound, setButtonSound, type SoundOpts } from './sound';
 export { setSymbolScale9, symbolContentBox } from './scale9';
 export { addGuide, setGuides, clearGuides } from './guides';
 export { createLibraryFolder, renameLibraryFolder, deleteLibraryFolder, moveToLibraryFolder } from './libraryFolders';

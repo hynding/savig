@@ -4,7 +4,7 @@ import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans,
 import { textFieldPlaceholders } from '@savig/engine';
 import { describePublish } from './publish';
 import { unusedLibraryItems } from '@savig/engine';
-import type { Asset, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
+import type { Asset, AudioClip, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
   if (o.isGroup) return o.frames ? 'frames' : o.bone ? 'bone' : 'group';
@@ -238,6 +238,25 @@ function modifierParts(mods: Partial<Record<string, PropertyModifier>> | undefin
   return out;
 }
 
+/** Sound sync, repeats, symbol and button sounds (roadmap 19), only when any are used. */
+function describeSounds(project: Project): string[] {
+  const lines: string[] = [];
+  const clipNote = (c: AudioClip) =>
+    [c.sync && c.sync !== 'stream' ? c.sync : '', c.loop ? 'loop' : c.repeat ? `×${c.repeat}` : ''].filter(Boolean).join(' ');
+  const noted = project.audioClips.filter((c) => clipNote(c));
+  if (noted.length) lines.push(`  - sync/repeats: ${noted.map((c) => `"${c.id}" ${clipNote(c)}`).join(', ')}`);
+  for (const a of project.assets) {
+    if (a.kind !== 'symbol') continue;
+    const name = (id: string) => project.assets.find((x) => x.id === id)?.name ?? id;
+    if (a.audioClips?.length) {
+      lines.push(`Symbol sounds "${a.name}": ${a.audioClips.map((c) => `${name(c.assetId)} @${round(c.startTime)}s${clipNote(c) ? ' ' + clipNote(c) : ''}`).join(', ')}`);
+    }
+    const bs = Object.entries(a.buttonSounds ?? {}).filter(([, id]) => id);
+    if (bs.length) lines.push(`Button sounds "${a.name}": ${bs.map(([st, id]) => `${st} ${name(id!)}`).join(', ')}`);
+  }
+  return lines;
+}
+
 export function describeProject(project: Project): string {
   const { meta } = project;
   const duration = computeProjectDuration(project);
@@ -257,6 +276,7 @@ export function describeProject(project: Project): string {
       lines.push(`  - "${t.name}" ${n} clip(s) · gain ${t.gain}${flags ? ' · ' + flags : ''}${fx ? ' · ' + fx : ''}`);
     }
   }
+  lines.push(...describeSounds(project));
   lines.push(...describeInteractions(project));
   if (project.tags?.length) lines.push(`Tags: ${project.tags.join(', ')}`);
   if (project.notes) lines.push(`Notes: ${quoteNotes(project.notes, 400)}`);

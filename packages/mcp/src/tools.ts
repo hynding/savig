@@ -3,7 +3,7 @@
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
 import { FILTER_KINDS, FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
-import type { GradientStop, DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
+import type { SoundSync, GradientStop, DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie, exportProject } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -88,6 +88,10 @@ import {
   setButtonStates,
   setSymbolScale9,
   setSymbolButton,
+  setClipSound,
+  addSymbolSound,
+  removeSymbolSound,
+  setButtonSound,
   setMaskStyle,
   addFilter,
   setFilter,
@@ -463,6 +467,20 @@ export function runTool(session: Session, name: string, args: Record<string, unk
 function savigPath(p: string): string {
   const abs = resolvePath(p);
   return abs.toLowerCase().endsWith('.savig') ? abs : `${abs}.savig`;
+}
+
+// Sound sync, repeats and loops (roadmap 19), shared by the audio-clip tools.
+const SOUND_PROPS = { sync: { type: 'string', enum: ['stream', 'event', 'start', 'stop'] }, repeat: num, loop: bool };
+const SOUND_HELP =
+  'sync: "stream" (default; follows the playhead), "event" (plays whole from its start, never from the middle), ' +
+  '"start" (event, but not while the same sound plays) or "stop" (plays nothing; silences the same sound there). ' +
+  'repeat: plays back to back (1 clears). loop: true repeats to the timeline\'s end.';
+function soundArgs(a: Record<string, unknown>): { sync?: SoundSync; repeat?: number; loop?: boolean } {
+  return {
+    ...(typeof a.sync === 'string' ? { sync: a.sync as SoundSync } : {}),
+    ...(typeof a.repeat === 'number' ? { repeat: a.repeat } : {}),
+    ...(typeof a.loop === 'boolean' ? { loop: a.loop } : {}),
+  };
 }
 
 function objectRows(rows: ReturnType<typeof findObjects>): string {
@@ -3620,8 +3638,9 @@ export const tools: ToolDef[] = [
     description:
       'Add an audio clip to the PROJECT-level master timeline (not scene-scoped). at/inPoint/outPoint are seconds ' +
       '(inPoint must be < outPoint, and within the asset\'s duration). trackId optional — absent or a dangling id ' +
-      'plays on the implicit default lane. volume: 0..1 linear (default 1). fadeIn/fadeOut: seconds, clamped to the clip length at runtime.',
-    inputSchema: obj({ assetId: str, at: num, inPoint: num, outPoint: num, trackId: str, volume: num, fadeIn: num, fadeOut: num }, ['assetId', 'at', 'inPoint', 'outPoint']),
+      'plays on the implicit default lane. volume: 0..1 linear (default 1). fadeIn/fadeOut: seconds, clamped to the clip length at runtime. ' +
+      SOUND_HELP,
+    inputSchema: obj({ assetId: str, at: num, inPoint: num, outPoint: num, trackId: str, volume: num, fadeIn: num, fadeOut: num, ...SOUND_PROPS }, ['assetId', 'at', 'inPoint', 'outPoint']),
     run(session, a) {
       const r = addAudioClip(session.project, {
         assetId: a.assetId as string,
@@ -3632,6 +3651,7 @@ export const tools: ToolDef[] = [
         volume: a.volume as number | undefined,
         fadeIn: a.fadeIn as number | undefined,
         fadeOut: a.fadeOut as number | undefined,
+        ...soundArgs(a),
       });
       session.project = r.project;
       return edited(session, `Audio clip "${r.id}" added.`);
@@ -3641,13 +3661,21 @@ export const tools: ToolDef[] = [
     name: 'set_audio_clip',
     description:
       'Update an existing audio clip. at/inPoint/outPoint are seconds. trackId \'\' (empty string) clears back to the ' +
-      'default lane. fadeIn/fadeOut: seconds, a value of 0 clears the fade (clamped to the clip length at runtime). volume: 0..1 linear.',
-    inputSchema: obj({ clipId: str, at: num, inPoint: num, outPoint: num, trackId: str, fadeIn: num, fadeOut: num, volume: num }, ['clipId']),
+      'default lane. fadeIn/fadeOut: seconds, a value of 0 clears the fade (clamped to the clip length at runtime). volume: 0..1 linear. ' +
+      SOUND_HELP + ' sync/repeat/loop also work on a sound inside a symbol (see add_symbol_sound).',
+    inputSchema: obj({ clipId: str, at: num, inPoint: num, outPoint: num, trackId: str, fadeIn: num, fadeOut: num, volume: num, ...SOUND_PROPS }, ['clipId']),
     run(session, a) {
       const clipId = a.clipId as string;
+      const sound = soundArgs(a);
       if (!session.project.audioClips.some((c) => c.id === clipId)) {
+        const onlySound = ['at', 'inPoint', 'outPoint', 'trackId', 'fadeIn', 'fadeOut', 'volume'].every((k) => a[k] === undefined);
+        if (onlySound && Object.keys(sound).length) {
+          session.project = setClipSound(session.project, clipId, sound); // a symbol's sound
+          return edited(session, `Sound "${clipId}" updated.`);
+        }
         throw new Error(`savig/mcp: no audio clip with id "${clipId}"`);
       }
+      if (Object.keys(sound).length) session.project = setClipSound(session.project, clipId, sound);
       session.project = {
         ...session.project,
         audioClips: session.project.audioClips.map((c) => {
@@ -3671,6 +3699,52 @@ export const tools: ToolDef[] = [
         }),
       };
       return edited(session, `Audio clip "${clipId}" updated.`);
+    },
+  },
+  {
+    name: 'add_symbol_sound',
+    description:
+      'Put a sound on a symbol\'s own timeline (Animate: a sound on a frame inside a movie clip). Every instance plays it as its own clock reaches `at` ' +
+      '(seconds on the symbol\'s timeline), on every loop of a looping instance; hidden and frozen instances stay silent. ' +
+      'inPoint/outPoint trim the source (outPoint defaults to the asset\'s duration). ' + SOUND_HELP,
+    inputSchema: obj({ symbolId: str, assetId: str, at: num, inPoint: num, outPoint: num, volume: num, trackId: str, ...SOUND_PROPS }, ['symbolId', 'assetId']),
+    run(session, a) {
+      const r = addSymbolSound(session.project, a.symbolId as string, {
+        assetId: a.assetId as string,
+        at: a.at as number | undefined,
+        inPoint: a.inPoint as number | undefined,
+        outPoint: a.outPoint as number | undefined,
+        volume: a.volume as number | undefined,
+        trackId: a.trackId as string | undefined,
+        ...soundArgs(a),
+      });
+      session.project = r.project;
+      return edited(session, `Sound "${r.id}" added to symbol "${a.symbolId}".`);
+    },
+  },
+  {
+    name: 'remove_symbol_sound',
+    description: 'Remove a sound from a symbol\'s own timeline.',
+    inputSchema: obj({ symbolId: str, clipId: str }, ['symbolId', 'clipId']),
+    run(session, a) {
+      session.project = removeSymbolSound(session.project, a.symbolId as string, a.clipId as string);
+      return edited(session, `Sound "${a.clipId}" removed.`);
+    },
+  },
+  {
+    name: 'set_button_sound',
+    description:
+      'Give a button symbol a sound per state (Animate: a sound on the Over or Down frame): every instance plays it as it enters that state, ' +
+      'in interactive players (editor preview, exported HTML). state: "over", "down" or "up". assetId: an audio asset; omit or "" to clear.',
+    inputSchema: obj({ symbolId: str, state: str, assetId: str }, ['symbolId', 'state']),
+    run(session, a) {
+      const state = a.state as string;
+      if (state !== 'over' && state !== 'down' && state !== 'up') {
+        return { isError: true, content: [text('set_button_sound: state must be "over", "down" or "up"')] };
+      }
+      const assetId = (a.assetId as string | undefined) || null;
+      session.project = setButtonSound(session.project, a.symbolId as string, state, assetId);
+      return edited(session, `Button "${a.symbolId}" ${state} sound ${assetId ? 'set' : 'cleared'}.`);
     },
   },
   {
@@ -3706,7 +3780,9 @@ export const tools: ToolDef[] = [
       '(keydown/keyup/sceneStart/sceneEnd/tick) are project handlers — validate flags a mismatched placement. ' +
       'key is required for keydown/keyup (exact KeyboardEvent.key, e.g. "ArrowLeft"). sceneId (sceneStart/sceneEnd) ' +
       'restricts to one scene; absent = every scene. actions: an array of { kind, args?, if? } — kind one of ' +
-      'play/pause/stop/seek/gotoScene/setVar/show/hide/setOpacity/setPosition/setText. Object actions ' +
+      'play/pause/stop/seek/gotoScene/setVar/show/hide/setOpacity/setPosition/setText/playSound/stopSound/stopAllSounds. ' +
+      'playSound takes args.assetId (an audio asset) and an optional args.volume expression (0..1); stopSound takes ' +
+      'args.assetId; stopAllSounds stops every sound scripts and buttons started. Object actions ' +
       '(show/hide/setOpacity/setPosition/setText) default to the behavior\'s own object; on a project handler they ' +
       'REQUIRE an explicit args.targetId. objectId is looked up across every scene, not just the one you\'re editing. ' +
       SCRIPT_CHEATSHEET,
