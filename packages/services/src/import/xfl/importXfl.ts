@@ -32,6 +32,8 @@ import { FlaImportError } from '../../errors';
 import { flattenNodes, groupNode, type ONode } from '../lottie/build';
 import { decodeEdges, fillLoops, segsToPath, strokeRuns, type EdgeRecord, type Seg } from './edges';
 import { IDENTITY, apply, gradientForBox, hex, matToTransform, mul, readColor, readFill, readMatrix, type FillSpec, type Mat } from './geometry';
+import { applyClassicTween, applyGroupTween, applyMotionGuide } from './tween';
+import { bitmapAsset, readBitmapItem } from './bitmaps';
 import { XmlError, child, children, num, parseXml, type XmlNode } from './xml';
 
 export interface XflImportOptions {
@@ -110,8 +112,14 @@ interface Session {
   symbols: Map<string, string>;
   building: Set<string>;
   depth: number;
+  /** Library name -> DOMBitmapItem. */
+  bitmapItems: Map<string, XmlNode>;
+  /** Library name -> image asset id (null when the picture could not be read). */
+  bitmaps: Map<string, string | null>;
   /** Symbol asset id -> length in frames. */
   symbolFrames: Map<string, number>;
+  /** The motion guide path of the layer being built (timeline space), if it is guided. */
+  motionGuide?: PathData;
   /** Start (seconds, on the timeline being built) of the keyframe whose elements are being built. */
   keyTime: number;
 }
@@ -153,6 +161,8 @@ export function importXfl(files: Map<string, Uint8Array>, opts: XflImportOptions
     building: new Set(),
     depth: 0,
     symbolFrames: new Map(),
+    bitmapItems: new Map(),
+    bitmaps: new Map(),
     keyTime: 0,
   };
   for (const inc of children(child(doc, 'symbols'), 'Include')) {
@@ -163,33 +173,51 @@ export function importXfl(files: Map<string, Uint8Array>, opts: XflImportOptions
     s.symbolFiles.set(href.replace(/\.xml$/i, ''), path);
   }
 
+  for (const item of children(child(doc, 'media'), 'DOMBitmapItem')) if (item.attrs.name) s.bitmapItems.set(item.attrs.name, item);
+
   const timelines = children(child(doc, 'timelines'), 'DOMTimeline');
   if (timelines.length === 0) throw new FlaImportError('The Animate document has no timeline.');
-  if (timelines.length > 1) warn(`Only the first of ${timelines.length} scenes was imported.`);
-  const main = buildTimeline(timelines[0], s);
+  const scenes = timelines.map((tl) => ({ tl, built: buildTimeline(tl, s) }));
   if (child(doc, 'media')?.children.some((c) => c.name === 'DOMSoundItem')) warn('Sounds are not imported yet.');
 
   const width = Math.min(MAX_SIDE, Math.max(1, Math.round(num(doc, 'width', 550))));
   const height = Math.min(MAX_SIDE, Math.max(1, Math.round(num(doc, 'height', 400))));
+  const sceneSeconds = (frames: number) => Math.max(1, frames) / fps;
   const project = createProject({
     name: opts.name ?? 'Animate document',
     width,
     height,
     fps,
-    duration: Math.max(1, main.frames) / fps,
+    duration: scenes.reduce((sum, sc) => sum + sceneSeconds(sc.built.frames), 0),
     durationMode: 'manual',
     loop: true,
   });
   // Savig stages are transparent: a coloured Animate stage becomes a locked bottom layer.
   const background = hex(doc.attrs.backgroundColor, '#ffffff');
-  if (background !== '#ffffff') {
+  for (const sc of scenes) {
+    if (background === '#ffffff') break;
     const layer = groupNode(s.next('layer'), 'Background');
     layer.obj.locked = true;
     const path: PathData = { closed: true, nodes: [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => ({ anchor: { x, y } })) };
     layer.children = [vectorNode(s, 'Stage colour', path, [], { fill: background, stroke: 'none', strokeWidth: 0 }, 1)];
-    main.nodes.push(layer);
+    sc.built.nodes.push(layer);
   }
-  return { project: { ...project, assets: s.assets, objects: flattenNodes(main.nodes).objects }, warnings };
+  if (scenes.length === 1) return { project: { ...project, assets: s.assets, objects: flattenNodes(scenes[0].built.nodes).objects }, warnings };
+  // Several Animate scenes play one after another, like Savig scenes.
+  return {
+    project: {
+      ...project,
+      assets: s.assets,
+      objects: [],
+      scenes: scenes.map((sc, i) => ({
+        id: s.next('scene'),
+        name: sc.tl.attrs.name || `Scene ${i + 1}`,
+        objects: flattenNodes(sc.built.nodes).objects,
+        duration: sceneSeconds(sc.built.frames),
+      })),
+    },
+    warnings,
+  };
 }
 
 function readXml(bytes: Uint8Array, what: string): XmlNode {
@@ -220,19 +248,51 @@ function buildTimeline(tl: XmlNode, s: Session): TimelineResult {
   const frames = layers.reduce((m, l) => Math.max(m, ...children(child(l, 'frames'), 'DOMFrame').map(frameEnd), 0), 0);
   const nodes: ONode[] = [];
   const byIndex = new Map<number, ONode>();
+  /** The list each layer went into (a folder's children or the timeline's). */
+  const listOf = new Map<number, ONode[]>();
   const box = new BoxAcc();
   layers.forEach((layer, index) => {
+    const parentIndex = layer.attrs.parentLayerIndex !== undefined ? num(layer, 'parentLayerIndex', -1) : -1;
+    const parentLayer = layers[parentIndex];
+    s.motionGuide = parentLayer?.attrs.layerType === 'guide' ? guidePath(parentLayer) : undefined;
     const node = buildLayer(layer, s, frames, box);
+    s.motionGuide = undefined;
     if (!node) return;
     byIndex.set(index, node);
-    const parentIndex = layer.attrs.parentLayerIndex !== undefined ? num(layer, 'parentLayerIndex', -1) : -1;
-    // Only folders hold layers. A guided layer names its motion guide and a masked layer its mask
-    // as parent too; those stay beside it (motion guides and masks are applied separately).
-    const parent = layers[parentIndex]?.attrs.layerType === 'folder' ? byIndex.get(parentIndex) : undefined;
-    if (parent?.children) parent.children.push(node);
-    else nodes.push(node);
+    const parent = byIndex.get(parentIndex);
+    // Only folders hold layers. A masked layer names its mask and a guided layer its motion guide
+    // as parent too: those go beside that layer, in the same list.
+    let list = nodes;
+    if (parent && parentLayer?.attrs.layerType === 'folder') list = parent.children ?? nodes;
+    else if (parent) list = listOf.get(parentIndex) ?? nodes;
+    list.push(node);
+    listOf.set(index, list);
+    if (parent && parentLayer?.attrs.layerType === 'mask' && !node.obj.isMask) node.obj.maskedBy = parent.obj.id;
   });
   return { nodes, frames, box: box.get() };
+}
+
+/** A guide layer's path: the longest stroke in its first keyframe, in timeline space. */
+function guidePath(layer: XmlNode): PathData | undefined {
+  const first = children(child(layer, 'frames'), 'DOMFrame')[0];
+  let best: Seg[] | undefined;
+  let bestLen = 0;
+  for (const shape of children(child(first, 'elements'), 'DOMShape')) {
+    const m = readMatrix(shape);
+    const edges: EdgeRecord[] = children(child(shape, 'edges'), 'Edge')
+      .filter((e) => e.attrs.edges)
+      .map((e) => ({ fill0: 0, fill1: 0, stroke: num(e, 'strokeStyle', 0) || 1, runs: decodeEdges(e.attrs.edges!).map((run) => run.map((sg) => transformSeg(m, sg))) }));
+    for (const runs of strokeRuns(edges).values()) {
+      for (const run of runs) {
+        const len = run.reduce((sum, sg) => sum + Math.hypot(sg.x1 - sg.x0, sg.y1 - sg.y0), 0);
+        if (len > bestLen) {
+          bestLen = len;
+          best = run;
+        }
+      }
+    }
+  }
+  return best ? segsToPath(best, false) : undefined;
 }
 
 function buildLayer(layer: XmlNode, s: Session, timelineFrames: number, box: BoxAcc): ONode | undefined {
@@ -243,10 +303,7 @@ function buildLayer(layer: XmlNode, s: Session, timelineFrames: number, box: Box
   if (layer.attrs.visible === 'false') node.obj.hidden = true;
   if (type === 'folder') return node;
   if (type === 'guide') node.obj.guide = true;
-  if (type === 'mask') {
-    s.warn('Mask layers are imported as guides (not drawn) for now.');
-    node.obj.guide = true;
-  }
+  if (type === 'mask') node.obj.isMask = true;
   if (type === 'camera') {
     s.warn('The Animate camera layer was left out.');
     return undefined;
@@ -254,7 +311,8 @@ function buildLayer(layer: XmlNode, s: Session, timelineFrames: number, box: Box
   const frames = children(child(layer, 'frames'), 'DOMFrame').sort((a, b) => num(a, 'index', 0) - num(b, 'index', 0));
   if (frames.length === 0) return node;
   for (const f of frames) {
-    if (f.attrs.tweenType && f.attrs.tweenType !== 'none') s.warn('Tweens are imported as their keyframes for now.');
+    if (f.attrs.tweenType === 'shape') s.warn('Shape tweens are imported as their keyframes.');
+    if (f.attrs.tweenType === 'motion object') s.warn('Motion tweens (the newer kind) are imported as their keyframes.');
     if (f.attrs.soundName) s.warn('Sounds are not imported yet.');
     if (child(f, 'Actionscript') || child(f, 'actionscript')) s.warn('ActionScript was left out.');
   }
@@ -267,16 +325,42 @@ function buildLayer(layer: XmlNode, s: Session, timelineFrames: number, box: Box
   // Content that changes over time: a frame-by-frame layer, one key per Animate keyframe.
   const keys: FrameKey[] = [];
   const kids: ONode[] = [];
-  for (const f of frames) {
+  for (let fi = 0; fi < frames.length; fi++) {
+    const f = frames[fi];
     const id = s.next('key');
     const key: FrameKey = { id, time: num(f, 'index', 0) / s.fps };
     if (f.attrs.name && f.attrs.labelType !== 'comment') key.label = f.attrs.name;
     keys.push(key);
     s.keyTime = key.time;
     // Elements of one key, top first; every one names its key.
-    for (const n of buildElements(children(child(f, 'elements')), s, IDENTITY, box)) {
+    const els = children(child(f, 'elements'));
+    const built = buildElements(els, s, IDENTITY, box);
+    for (const n of built) {
       n.obj.frameKeyId = id;
       kids.push(n);
+    }
+    const next = frames[fi + 1];
+    if (f.attrs.tweenType === 'motion' && next) {
+      const nextEls = children(child(next, 'elements'));
+      const end = nextEls.find((e) => e.name === 'DOMSymbolInstance' && e.attrs.libraryItemName === els[0]?.attrs.libraryItemName);
+      const t1 = num(next, 'index', 0) / s.fps;
+      if (els.length === 1 && els[0].name === 'DOMSymbolInstance' && built.length === 1 && end) {
+        applyClassicTween(built[0].obj, f, els[0], end, key.time, t1, s.fps);
+        if (s.motionGuide) applyMotionGuide(built[0].obj, f, s.motionGuide, key.time, t1, s.fps);
+      } else if (els.length === 1 && els[0].name === 'DOMGroup' && built.length === 1 && nextEls.length === 1 && nextEls[0].name === 'DOMGroup') {
+        const a = measureBox(els, s);
+        const b = measureBox(nextEls, s);
+        if (a && b) {
+          // Members sit in timeline space, so the group moves by the change between the keys:
+          // from the group matrices when both have one, else from the members' boxes.
+          const ma = child(els[0], 'matrix') ? readMatrix(els[0]) : undefined;
+          const mb = child(nextEls[0], 'matrix') ? readMatrix(nextEls[0]) : undefined;
+          const delta = ma && mb ? mul(mb, invert(ma)) : { a: 1, b: 0, c: 0, d: 1, tx: b.minX - a.minX, ty: b.minY - a.minY };
+          applyGroupTween(built[0].obj, f, delta, { x: (a.minX + a.maxX) / 2, y: (a.minY + a.maxY) / 2 }, key.time, t1, s.fps);
+        }
+      } else if (els.length > 0) {
+        s.warn('A classic tween of anything but one symbol instance is imported as its keyframes.');
+      }
     }
   }
   node.obj.frames = { keys, end: frameEnd(frames[frames.length - 1]) / s.fps };
@@ -324,8 +408,7 @@ function buildElement(el: XmlNode, s: Session, parent: Mat, box: BoxAcc): ONode[
     case 'DOMOvalObject':
       return buildPrimitive(el, s, mul(parent, readMatrix(el)), box);
     case 'DOMBitmapInstance':
-      s.warn('Bitmaps are not imported yet.');
-      return [];
+      return buildBitmap(el, s, mul(parent, readMatrix(el)), box);
     case 'DOMTLFText':
       s.warn('TLF text was left out.');
       return [];
@@ -333,6 +416,27 @@ function buildElement(el: XmlNode, s: Session, parent: Mat, box: BoxAcc): ONode[
       s.warn(`${el.name.replace(/^DOM/, '')} elements were left out.`);
       return [];
   }
+}
+
+/** The box elements would cover, measured on a scratch copy of the session (nothing is kept). */
+function measureBox(els: XmlNode[], s: Session): Box | null {
+  const scratch: Session = {
+    ...s,
+    assets: [],
+    warn: () => {},
+    symbols: new Map(s.symbols),
+    symbolFrames: new Map(s.symbolFrames),
+    bitmaps: new Map(s.bitmaps),
+    building: new Set(s.building),
+  };
+  const box = new BoxAcc();
+  buildElements(els, scratch, IDENTITY, box);
+  return box.get();
+}
+
+function invert(m: Mat): Mat {
+  const det = m.a * m.d - m.b * m.c || 1e-12;
+  return { a: m.d / det, b: -m.b / det, c: -m.c / det, d: m.a / det, tx: (m.c * m.ty - m.d * m.tx) / det, ty: (m.b * m.tx - m.a * m.ty) / det };
 }
 
 class BoxAcc {
@@ -410,7 +514,22 @@ function paint(style: VectorStyle, which: 'fill' | 'stroke', f: FillSpec, paths:
     else style.strokeGradient = g;
     return 1;
   }
-  if (f.kind === 'bitmap') s.warn('Bitmap fills are not imported yet.');
+  if (f.kind === 'bitmap' && which === 'fill') {
+    if (f.clipped) s.warn('Clipped bitmap fills are imported tiled.');
+    const imageId = bitmapId(f.bitmapPath, s);
+    if (imageId) {
+      // The fill matrix maps the picture (20 units a pixel) into the shape.
+      const m = f.matrix;
+      const sx = Math.hypot(m.a, m.b) / 20;
+      const sy = (m.a * m.d - m.b * m.c) / 20 / Math.max(1e-9, Math.hypot(m.a, m.b));
+      if (Math.abs(sx - sy) > 1e-3 * Math.max(1, Math.abs(sx))) s.warn('Stretched or skewed bitmap fills are imported evenly scaled.');
+      style.fill = '#cccccc';
+      style.fillBitmap = { imageId, x: r3(m.tx), y: r3(m.ty), rotation: r3((Math.atan2(m.b, m.a) * 180) / Math.PI), scale: r3(sx) };
+      for (const k of ['x', 'y', 'rotation'] as const) if (style.fillBitmap[k] === 0) delete style.fillBitmap[k];
+      if (style.fillBitmap.scale === 1) delete style.fillBitmap.scale;
+      return 1;
+    }
+  } else if (f.kind === 'bitmap') s.warn('Bitmap strokes are imported grey.');
   style[which] = which === 'fill' ? '#cccccc' : 'none';
   return 1;
 }
@@ -565,6 +684,33 @@ function rectPath(el: XmlNode, x: number, y: number, w: number, h: number, m: Ma
 const r3 = (n: number) => Math.round(n * 1000) / 1000 || 0;
 const r3p = (p: { x: number; y: number }) => ({ x: r3(p.x), y: r3(p.y) });
 
+/** The image asset for a library bitmap, built on first use. */
+function bitmapId(name: string, s: Session): string | undefined {
+  const done = s.bitmaps.get(name);
+  if (done !== undefined) return done ?? undefined;
+  const item = s.bitmapItems.get(name);
+  const src = item ? readBitmapItem(item, s.root, s.files) : `The library bitmap "${name}" is missing from the file.`;
+  if (typeof src === 'string' || !item) {
+    s.warn(typeof src === 'string' ? src : 'A bitmap was left out.');
+    s.bitmaps.set(name, null);
+    return undefined;
+  }
+  const id = s.next('image');
+  s.assets.push(bitmapAsset(id, name.split('/').pop() || name, src, item));
+  s.bitmaps.set(name, id);
+  return id;
+}
+
+function buildBitmap(el: XmlNode, s: Session, m: Mat, box: BoxAcc): ONode[] {
+  const name = el.attrs.libraryItemName;
+  const assetId = name ? bitmapId(name, s) : undefined;
+  if (!assetId) return [];
+  const id = s.next('bitmap');
+  s.objects++;
+  box.add(m.tx, m.ty);
+  return [{ obj: { id, name: el.attrs.name || name!.split('/').pop() || 'Bitmap', assetId, zOrder: 0, anchorX: 0, anchorY: 0, base: matToTransform(m, 0, 0), tracks: {} } }];
+}
+
 const BLEND: Record<string, BlendMode> = {
   multiply: 'multiply',
   screen: 'screen',
@@ -660,9 +806,10 @@ function symbolAsset(itemName: string, s: Session): string | undefined {
   s.symbols.set(itemName, id);
   s.building.add(itemName);
   s.depth++;
-  const outerKeyTime = s.keyTime;
+  const outer = { keyTime: s.keyTime, motionGuide: s.motionGuide };
   const built = tl ? buildTimeline(tl, s) : { nodes: [], frames: 1, box: null };
-  s.keyTime = outerKeyTime;
+  s.keyTime = outer.keyTime;
+  s.motionGuide = outer.motionGuide;
   s.depth--;
   s.building.delete(itemName);
   if (item.attrs.symbolType === 'button') s.warn('Button symbols are imported as movie clips for now.');

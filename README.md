@@ -28,6 +28,9 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   picture into vector shapes.
 - Import Video: footage becomes a frame layer of pictures to trace or rotoscope over, a reference
   layer by default (never exported), with its sound.
+- Open Adobe Animate documents (`.fla` from CS5 on): layers and folders, keyframes, shapes,
+  symbols with their timing, classic tweens with their eases and motion guides, masks, bitmaps,
+  text, scenes and colour effects come across editable; anything else is listed when it opens.
 - Import Lottie animations (bodymovin `.json` or `.lottie`) as editable layers, shapes and keys:
   open one as a document, or add it to the open document as a symbol (Library › Import Lottie,
   or drop it on the Stage).

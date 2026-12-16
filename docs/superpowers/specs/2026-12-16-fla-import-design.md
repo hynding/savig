@@ -46,8 +46,28 @@ re-save them in Animate.
 | Blend modes multiply, screen, overlay, darken, lighten, hard light, difference | `blendMode` |
 | Static / dynamic / input text | text asset with runs as style ranges; dynamic → dynamic field, input → input field bound to its variable |
 
-Anything else is left out and named once in the import's `warnings` (bitmaps, tweens, masks,
-extra scenes, sounds, ActionScript, filters on instances, TLF text, video, components, camera).
+Anything else is left out and named once in the import's `warnings` (sounds, ActionScript,
+filters on instances, shape tweens and the newer motion tweens (kept as keyframes), TLF text,
+video, components, camera, dashed strokes, repeating gradients, clipped bitmap fills).
+
+## Mapping (17/18)
+
+| Animate | Savig |
+|---|---|
+| Classic tween of one symbol instance | tracks on that keyframe's object: x/y of the transformation point, scale, skew, rotation (shortest, or clockwise / counter-clockwise plus extra turns, `rotationMode: 'raw'`), opacity |
+| Classic ease −100..100 | exact cubic bezier (1/3, (1+e)/3, 2/3, (2+e)/3); negative eases in, as in Animate's Properties panel and `fl.motion.SimpleEase` |
+| Custom ease, one cubic | cubic bezier easing; several cubics are sampled once a frame (linear keys) |
+| Per-property custom eases | position, rotation (with skew), scale and colour each use their own |
+| Colour effect tween | colorTransform `filterTracks`; within one style (tint, brightness) the style value travels and is sampled per frame, between styles the channel numbers travel straight |
+| Classic tween of a group | the group container tweens by the change between the keyframes |
+| Motion guide (guided layer) | `motionPath` on the guide's longest stroke, progress from the start point to the end point, orient-to-path keeps the starting angle relative to the path |
+| Mask layer and its masked layers | `isMask` group, `maskedBy` on each masked layer (kept beside the mask) |
+| Several scenes | `project.scenes`, played in order |
+| Bitmap item | image asset from `LIBRARY/<href>`, else Animate's `bin/*.dat` cache (JPEG as is; lossless = header + zlib chunks of premultiplied ARGB, decoded to PNG); smoothing off kept |
+| Bitmap instance / bitmap fill | image object / `fillBitmap` (fill matrix at 20 units a pixel) |
+
+Editor: File › Open and a drop on the Stage open a `.fla` in its own tab (`loadProjectOrSvg`
+returns `kind: 'animate'`), named after the file, with one toast per warning.
 
 ## colorTransform filter (format 13.10.0)
 
@@ -61,6 +81,4 @@ builder, and the Lottie export warns about it. An older 13.x build skips the unk
 
 ## Later slices
 
-- 17/18: classic tweens (keys with eases, motion guides), bitmaps and bitmap fills, mask layers,
-  scenes, sounds where they fit, and File › Open / drop of `.fla` in the editor.
 - 18/18: `savig import file.fla` in the CLI and MCP `import_animate`.

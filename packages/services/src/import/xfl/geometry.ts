@@ -60,47 +60,76 @@ export function matToTransform(m: Mat, anchorX: number, anchorY: number): Transf
   return t;
 }
 
-/** An instance's colour effect. Alpha alone is plain opacity; tint, brightness and Advanced are
- *  all one per-channel transform (value × multiplier + offset, offsets in 0..255), returned as the
- *  params of Savig's colorTransform filter with default entries left out. */
-export function readColor(node: XmlNode | undefined): { opacity: number; transform?: Record<string, number> } {
+/** An instance's colour effect in Animate's own terms (what a tween interpolates). */
+export type ColorStyle =
+  | { kind: 'none' }
+  | { kind: 'tint'; amount: number; rgb: [number, number, number] }
+  | { kind: 'brightness'; value: number }
+  | { kind: 'advanced'; mul: [number, number, number]; off: [number, number, number] };
+
+export interface ColorEffect {
+  style: ColorStyle;
+  alphaMultiplier: number;
+  alphaOffset: number;
+}
+
+export function readColorEffect(node: XmlNode | undefined): ColorEffect {
   const col = child(child(node, 'color'), 'Color');
-  if (!col) return { opacity: 1 };
-  const t: Record<string, number> = {};
-  const set = (k: string, v: number, def: number) => {
-    const r = Math.round(v * 1e4) / 1e4;
-    if (Number.isFinite(r) && r !== def) t[k] = r;
-  };
+  const out: ColorEffect = { style: { kind: 'none' }, alphaMultiplier: num(col, 'alphaMultiplier', 1), alphaOffset: num(col, 'alphaOffset', 0) };
+  if (!col) return out;
   const tint = num(col, 'tintMultiplier', 0);
   const brightness = num(col, 'brightness', 0);
   if (tint !== 0 && col.attrs.tintColor) {
     const c = hex(col.attrs.tintColor);
-    const rgb = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-    ['red', 'green', 'blue'].forEach((ch, i) => {
-      set(`${ch}Multiplier`, 1 - tint, 1);
-      set(`${ch}Offset`, tint * rgb[i], 0);
-    });
+    out.style = { kind: 'tint', amount: tint, rgb: [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) as [number, number, number] };
   } else if (brightness !== 0) {
-    const b = Math.max(-1, Math.min(1, brightness));
-    for (const ch of ['red', 'green', 'blue']) {
-      set(`${ch}Multiplier`, 1 - Math.abs(b), 1);
-      set(`${ch}Offset`, b > 0 ? 255 * b : 0, 0);
-    }
+    out.style = { kind: 'brightness', value: Math.max(-1, Math.min(1, brightness)) };
   } else {
-    for (const ch of ['red', 'green', 'blue']) {
-      set(`${ch}Multiplier`, num(col, `${ch}Multiplier`, 1), 1);
-      set(`${ch}Offset`, num(col, `${ch}Offset`, 0), 0);
-    }
+    const ch = ['red', 'green', 'blue'];
+    const mul = ch.map((c) => num(col, `${c}Multiplier`, 1)) as [number, number, number];
+    const off = ch.map((c) => num(col, `${c}Offset`, 0)) as [number, number, number];
+    if (mul.some((v) => v !== 1) || off.some((v) => v !== 0)) out.style = { kind: 'advanced', mul, off };
   }
-  const alphaMul = num(col, 'alphaMultiplier', 1);
-  const alphaOff = num(col, 'alphaOffset', 0);
-  if (alphaOff !== 0) {
-    set('alphaMultiplier', alphaMul, 1);
-    set('alphaOffset', alphaOff, 0);
-    return { opacity: 1, transform: t };
+  return out;
+}
+
+/** The style as per-channel multipliers and offsets. */
+export function styleChannels(st: ColorStyle): { mul: [number, number, number]; off: [number, number, number] } {
+  if (st.kind === 'tint') return { mul: [1 - st.amount, 1 - st.amount, 1 - st.amount], off: st.rgb.map((c) => st.amount * c) as [number, number, number] };
+  if (st.kind === 'brightness') {
+    const b = st.value;
+    return { mul: [1 - Math.abs(b), 1 - Math.abs(b), 1 - Math.abs(b)], off: b > 0 ? [255 * b, 255 * b, 255 * b] : [0, 0, 0] };
   }
-  const opacity = Math.max(0, Math.min(1, alphaMul));
-  return Object.keys(t).length ? { opacity, transform: t } : { opacity };
+  if (st.kind === 'advanced') return { mul: st.mul, off: st.off };
+  return { mul: [1, 1, 1], off: [0, 0, 0] };
+}
+
+/** colorTransform filter params for an effect (default entries left out), or undefined. Alpha
+ *  goes to opacity unless there is an alpha offset. */
+export function effectParams(e: ColorEffect): Record<string, number> | undefined {
+  const t: Record<string, number> = {};
+  const set = (k: string, v: number, def: number) => {
+    const r = Math.round(v * 1e4) / 1e4 || 0;
+    if (Number.isFinite(r) && r !== def) t[k] = r;
+  };
+  const { mul, off } = styleChannels(e.style);
+  ['red', 'green', 'blue'].forEach((ch, i) => {
+    set(`${ch}Multiplier`, mul[i], 1);
+    set(`${ch}Offset`, off[i], 0);
+  });
+  if (e.alphaOffset !== 0) {
+    set('alphaMultiplier', e.alphaMultiplier, 1);
+    set('alphaOffset', e.alphaOffset, 0);
+  }
+  return Object.keys(t).length ? t : undefined;
+}
+
+/** An instance's colour effect: opacity, plus colorTransform params when it has colour. */
+export function readColor(node: XmlNode | undefined): { opacity: number; transform?: Record<string, number> } {
+  const e = readColorEffect(node);
+  const transform = effectParams(e);
+  const opacity = e.alphaOffset !== 0 ? 1 : Math.max(0, Math.min(1, e.alphaMultiplier));
+  return transform ? { opacity, transform } : { opacity };
 }
 
 export function hex(c: string | undefined, fallback = '#000000'): string {
@@ -113,7 +142,7 @@ export function hex(c: string | undefined, fallback = '#000000'): string {
 export type FillSpec =
   | { kind: 'solid'; color: string; alpha: number }
   | { kind: 'gradient'; type: 'linear' | 'radial'; stops: GradientStop[]; matrix: Mat; focal: number; spread?: 'reflect' | 'repeat' }
-  | { kind: 'bitmap'; bitmapPath: string; matrix: Mat }
+  | { kind: 'bitmap'; bitmapPath: string; matrix: Mat; clipped?: boolean }
   | { kind: 'none' };
 
 /** Read the paint inside a FillStyle / a stroke's <fill>. */
@@ -139,7 +168,7 @@ export function readFill(node: XmlNode | undefined): FillSpec {
     };
   }
   const bmp = child(node, 'BitmapFill');
-  if (bmp) return { kind: 'bitmap', bitmapPath: bmp.attrs.bitmapPath ?? '', matrix: readMatrix(bmp) };
+  if (bmp) return { kind: 'bitmap', bitmapPath: bmp.attrs.bitmapPath ?? '', matrix: readMatrix(bmp), ...(bmp.attrs.bitmapIsClipped === 'true' ? { clipped: true } : {}) };
   return { kind: 'none' };
 }
 

@@ -66,7 +66,7 @@ export async function saveProject(opts: { saveAs?: boolean } = {}): Promise<bool
   }
 }
 
-/** Open a .savig archive, a Lottie animation (.json / .lottie, roadmap 16), an exported animated SVG with an embedded project (round-trip),
+/** Open a .savig archive, an Animate .fla (roadmap 18), a Lottie animation (.json / .lottie, roadmap 16), an exported animated SVG with an embedded project (round-trip),
  *  or a plain SVG — wrapped as a new single-asset project (spec goal 3). The wrapped asset
  *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately.
  *  Where the platform has real documents (desktop), unsaved changes are offered a save first. */
@@ -76,7 +76,7 @@ export async function openProject(opts: { newTab?: boolean } = {}): Promise<void
   try {
     // A new tab replaces nothing, so there is nothing to offer to save.
     if (!newTab && !(await confirmDiscardChanges())) return;
-    const picked = await platformHost().openFile({ accept: ['.savig', '.svg', '.json', '.lottie'] });
+    const picked = await platformHost().openFile({ accept: ['.savig', '.fla', '.svg', '.json', '.lottie'] });
     if (!picked) return;
     loadPickedFile(picked, newTab);
   } catch (err) {
@@ -127,6 +127,17 @@ function loadPickedFile(picked: PickedFile, newTab = false): void {
     place(opened.file.project, opened.file.binaries, file);
     const notice = report ? describeVersionReport(report) : null;
     if (notice) useEditor.getState().pushToast('info', notice);
+    return;
+  }
+  if (opened.kind === 'animate') {
+    // An Animate document opens as a new, unsaved document named after its file; what it
+    // couldn't carry over is listed once.
+    const { project, warnings } = opened.result;
+    project.meta.name = picked.name.replace(/\.(fla|xfl)$/i, '') || project.meta.name;
+    place(project, {});
+    const s = useEditor.getState();
+    s.pushToast('info', `Imported the Animate document "${project.meta.name}".`);
+    warnings.forEach((w) => s.pushToast('info', w));
     return;
   }
   if (opened.kind === 'lottie') {

@@ -199,11 +199,7 @@ describe('importXfl', () => {
     const r = importXfl(files({ 'x/DOMDocument.xml': doc(layers) }));
     const asset = r.project.assets.find((a) => a.kind === 'vector') as VectorAsset;
     expect(asset.style.fillGradient).toMatchObject({ type: 'linear', x1: 0, y1: 0.5, x2: 1, y2: 0.5 });
-    expect(r.warnings).toEqual(expect.arrayContaining([
-      'Tweens are imported as their keyframes for now.',
-      'Bitmaps are not imported yet.',
-      'VideoInstance elements were left out.',
-    ]));
+    expect(r.warnings).toEqual(['The library bitmap "pic.png" is missing from the file.', 'VideoInstance elements were left out.']);
   });
 
   it('makes rectangles and ovals into paths', () => {
