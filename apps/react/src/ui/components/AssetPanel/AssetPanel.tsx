@@ -8,6 +8,7 @@ import { readFileBytes, readFileText } from './readFile';
 import { decodeAudioDuration } from '../../audio/decode';
 import { SymbolThumbnail } from './SymbolThumbnail';
 import { importLottieFile } from './importLottieFile';
+import { importPsdFile } from './importPsdFile';
 import { DataTableDialog } from '../DataTableDialog/DataTableDialog';
 import { VideoImportDialog } from '../VideoImportDialog/VideoImportDialog';
 import { LibraryPreview } from './LibraryPreview';
@@ -42,6 +43,7 @@ export function AssetPanel() {
   const videoId = useId();
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const lottieId = useId();
+  const psdId = useId();
   const dataId = useId();
   const [viewing, setViewing] = useState<string | null>(null);
   // Other libraries (roadmap 17): an external .savig opened read-only, and My Library.
@@ -328,6 +330,15 @@ export function AssetPanel() {
           accept=".json,.lottie,application/json"
           aria-label="Import Lottie"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void importLottieFile(f); e.target.value = ''; }}
+        />
+        <label className={styles.fileBtn} htmlFor={psdId} title="A Photoshop document (.psd or .psb): its layers join the library as a symbol and it is placed on the Stage">Import PSD</label>
+        <input
+          id={psdId}
+          className={styles.hidden}
+          type="file"
+          accept=".psd,.psb,image/vnd.adobe.photoshop"
+          aria-label="Import PSD"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void importPsdFile(f); e.target.value = ''; }}
         />
         <label className={styles.fileBtn} htmlFor={dataId} title="A data table (CSV, TSV or JSON) whose columns can drive properties">Import Data</label>
         <input

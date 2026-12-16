@@ -40,6 +40,8 @@ import {
   importLottie,
   importAnimate,
   isFlaArchive,
+  isPsd,
+  importPsd,
   type AssetBinaries,
   type VersionReport,
 } from '@savig/services';
@@ -82,9 +84,10 @@ Commands:
                                In place unless -o; an upgrade across a major keeps the
                                old file as name.vNN.savig. --check only reports, and
                                exits 1 when the file needs upgrading. --json for data.
-  import <file> [-o out.savig] Convert a Lottie (.json / .lottie) or an Adobe Animate document
-                               (.fla from CS5 on, or an XFL folder) to a .savig (default: beside
-                               it, same name). What can't carry over is listed on stderr.
+  import <file> [-o out.savig] Convert a Lottie (.json / .lottie), an Adobe Animate document
+                               (.fla from CS5 on, or an XFL folder) or a Photoshop .psd / .psb
+                               to a .savig (default: beside it, same name). What can't carry
+                               over is listed on stderr.
   version                      Print the Savig and file format versions (also --version).
 
 Export html uses the document's publish settings (scale, autoplay, preloader, …).
@@ -124,12 +127,12 @@ interface Loaded {
   project: Project;
   binaries: AssetBinaries;
   /** How the input was read: a ShortDoc is compiled, a project file is migrated. */
-  kind: 'savig' | 'shortdoc' | 'project-json' | 'lottie' | 'animate';
+  kind: 'savig' | 'shortdoc' | 'project-json' | 'lottie' | 'animate' | 'photoshop';
   /** Schema problems in the input (ShortDoc or project JSON). */
   schema: SchemaIssue[];
   /** For a .savig or project .json: its file format and what loading did to it. */
   versionReport?: VersionReport;
-  /** For a Lottie or an Animate document: what the import could not carry over. */
+  /** For a Lottie, Animate or Photoshop document: what the import could not carry over. */
   warnings?: string[];
 }
 
@@ -170,6 +173,15 @@ function load(path: string, strict: boolean): Loaded {
     bytes = new Uint8Array(readFileSync(path));
   } catch (e) {
     throw new InputError(`cannot read ${path}: ${(e as Error).message}`);
+  }
+  if (isPsd(bytes)) {
+    try {
+      const name = path.replace(/^.*[\\/]/, '').replace(/\.(psd|psb)$/i, '');
+      const { project, warnings } = importPsd(bytes, name ? { name } : {});
+      return { project, binaries: {}, kind: 'photoshop', schema: [], warnings };
+    } catch (e) {
+      throw new InputError(`${path}: ${(e as Error).message}`);
+    }
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     if (isDotLottieArchive(bytes)) return loadLottie(path, bytes);
@@ -287,8 +299,10 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
     }
     case 'import': {
       const loaded = load(file, true);
-      if (loaded.kind !== 'lottie' && loaded.kind !== 'animate') throw new InputError(`${file} is not a Lottie animation (.json or .lottie) or an Animate document (.fla or XFL folder)`);
-      const stem = loaded.kind === 'animate' ? join(dirname(resolve(file.replace(/[\\/]DOMDocument\.xml$/, ''))), animateName(file)) : resolve(file).replace(/\.(json|lottie)$/i, '');
+      if (loaded.kind !== 'lottie' && loaded.kind !== 'animate' && loaded.kind !== 'photoshop') {
+        throw new InputError(`${file} is not a Lottie animation (.json or .lottie), an Animate document (.fla or XFL folder) or a Photoshop document (.psd or .psb)`);
+      }
+      const stem = loaded.kind === 'animate' ? join(dirname(resolve(file.replace(/[\\/]DOMDocument\.xml$/, ''))), animateName(file)) : resolve(file).replace(/\.(json|lottie|psd|psb)$/i, '');
       const out = opts.output ? resolve(opts.output) : `${stem}.savig`;
       write(out.toLowerCase().endsWith('.savig') ? out : `${out}.savig`, saveSavig({ project: loaded.project, binaries: {} }), io);
       for (const w of loaded.warnings ?? []) io.err(`warning: ${w}\n`);

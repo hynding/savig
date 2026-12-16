@@ -81,6 +81,7 @@ export { templates, getTemplate, type Template } from './templates';
 export { exportLottie, type LottieAnimation, type LottieExportResult } from '@savig/services';
 export { openLottie, importLottieInto, type ImportLottieOpts } from './lottie';
 export { openAnimate, importAnimateInto, type ImportAnimateOpts, type AnimateSource } from './animate';
+export { openPsd, importPsdInto, type ImportPsdOpts } from './psd';
 export { addDataTable, setDataTable, setDriver, bindDataDriver, bindAudioDriver, unbindDriver, type DataTableInput, type DataDriverInput, type AudioDriverInput, type DriverShaping } from './drivers';
 
 export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransition, withScene, isolateScene } from './scenes';

@@ -20,6 +20,8 @@ import {
   importLottieInto,
   openAnimate,
   importAnimateInto,
+  importPsdInto,
+  openPsd,
   addImage,
   addImageSequence,
   addVideoReference,
@@ -1019,6 +1021,51 @@ const documentTools: ToolDef[] = [
         return edited(session, `Imported the Animate document as symbol "${res!.symbolId}" and placed instance "${res!.id}".${warnText(res!.warnings)}`);
       } catch (e) {
         return { isError: true, content: [text(`import_animate: ${(e as Error).message}`)] };
+      }
+    },
+  },
+  {
+    name: 'import_psd',
+    description:
+      'Import a Photoshop document (.psd or .psb) from `path`. ' +
+      'as "document" (default) replaces the working project with it at the canvas size (undo brings the previous one back); ' +
+      'as "symbol" adds it to the working project as one still library symbol (ids prefixed "psd-", "psd2-"…) and places an instance ' +
+      'with the centre of its canvas at x/y (default: the artboard centre). ' +
+      'Each pixel layer becomes a bitmap where it sat, groups stay groups, and visibility, opacity (with fill opacity), blend modes and layer / group / clipping masks carry over ' +
+      '(masks are baked into the bitmaps). Text layers stay pictures. Adjustment and fill layers, layer effects and vector masks are listed as warnings.',
+    inputSchema: obj({ path: str, as: { type: 'string', enum: ['document', 'symbol'] }, x: num, y: num, name: str, id: str }),
+    run(session, a) {
+      if (typeof a.path !== 'string' || !a.path) return { isError: true, content: [text('import_psd: give `path`')] };
+      const path = resolvePath(a.path);
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(readFileSync(checkRead(session.sandbox, path, 'import_psd')));
+      } catch (e) {
+        if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
+        return { isError: true, content: [text(`import_psd: cannot read ${path}: ${(e as Error).message}`)] };
+      }
+      const name = (a.name as string | undefined) ?? (path.replace(/^.*[\\/]/, '').replace(/\.(psd|psb)$/i, '') || undefined);
+      const warnText = (w: string[]) => (w.length ? `\nNot carried over:\n${w.map((m) => `- ${m}`).join('\n')}` : '');
+      try {
+        if (a.as !== 'symbol') {
+          const r = openPsd(bytes, name ? { name } : {});
+          session.project = r.project;
+          detachFile(session);
+          delete session.currentSceneId;
+          delete session.editingSymbolId;
+          return edited(session, `Opened the Photoshop document "${r.project.meta.name}" (${r.project.objects.filter((o) => !o.isGroup).length} layer(s)) as the working project.${warnText(r.warnings)}`);
+        }
+        let res: { symbolId: string; id: string; warnings: string[] } | undefined;
+        session.project = scoped(session, (p) => {
+          const r = importPsdInto(p, bytes, {
+            x: a.x as number | undefined, y: a.y as number | undefined, id: a.id as string | undefined, ...(name ? { name } : {}),
+          });
+          res = r;
+          return r;
+        }).project;
+        return edited(session, `Imported the Photoshop document as symbol "${res!.symbolId}" and placed instance "${res!.id}".${warnText(res!.warnings)}`);
+      } catch (e) {
+        return { isError: true, content: [text(`import_psd: ${(e as Error).message}`)] };
       }
     },
   },

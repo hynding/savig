@@ -31,6 +31,9 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Open Adobe Animate documents (`.fla` from CS5 on): layers and folders, keyframes, shapes,
   symbols with their timing, classic tweens with their eases and motion guides, masks, bitmaps,
   text, scenes and colour effects come across editable; anything else is listed when it opens.
+- Open Photoshop documents (`.psd` / `.psb`): each layer becomes a bitmap where it sat, groups
+  stay groups, and visibility, opacity, blend modes and masks carry over. Open one as a document,
+  or add it as a symbol (Library › Import PSD, File › Import Photoshop…, or drop it on the Stage).
 - Import Lottie animations (bodymovin `.json` or `.lottie`) as editable layers, shapes and keys:
   open one as a document, or add it to the open document as a symbol (Library › Import Lottie,
   or drop it on the Stage).
@@ -126,7 +129,7 @@ with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, s
 behaviors, lip sync, `render_frame`, `render_gif`, `render_apng`, `render_webp`, `render_frames`,
 `render_contact_sheet`, `export_svg`, `export_lottie`, `export_html` with `set_publish_settings`, library tools (`list_library`, `delete_unused_items`,
 `duplicate_symbol`, `new_symbol`, `set_bitmap`, `swap_bitmap`, `import_library_items`), `convert_to_frames`, saved eases (`save_ease`, `list_eases`,
-`delete_ease`; any `easing` also takes a preset name like `backOut`), painting (`brush_path` with the built-in brushes, `set_bitmap_fill`, `magic_wand`), Asset Warp pins (`add_warp_pin`, `move_warp_pin`, `remove_warp_pin`), painted bone weights (`paint_weights`, `get_skin_weights`, `set_skin_weights`), video reference import (`import_video`, needs ffmpeg), sound sync and repeats on clips (`add_audio_clip` / `set_audio_clip` `sync`, `repeat`, `loop`), sounds inside symbols (`add_symbol_sound`), button sounds (`set_button_sound`) and `playSound` behaviors, stroke scale modes (`set_style` `strokeScale`), Modify › Shape (`smooth_shape`, `optimize_shape`, `expand_fill`, `soften_edges`) and the Ink Bottle (`apply_stroke`), Copy / Paste Motion (`paste_motion`), accessibility for published HTML (`set_accessibility`), captions (`add_captions`, `remove_captions`), and more). The render tools can show one scene or zoom in on a region. Most
+`delete_ease`; any `easing` also takes a preset name like `backOut`), painting (`brush_path` with the built-in brushes, `set_bitmap_fill`, `magic_wand`), Asset Warp pins (`add_warp_pin`, `move_warp_pin`, `remove_warp_pin`), painted bone weights (`paint_weights`, `get_skin_weights`, `set_skin_weights`), video reference import (`import_video`, needs ffmpeg), sound sync and repeats on clips (`add_audio_clip` / `set_audio_clip` `sync`, `repeat`, `loop`), sounds inside symbols (`add_symbol_sound`), button sounds (`set_button_sound`) and `playSound` behaviors, stroke scale modes (`set_style` `strokeScale`), Modify › Shape (`smooth_shape`, `optimize_shape`, `expand_fill`, `soften_edges`) and the Ink Bottle (`apply_stroke`), Copy / Paste Motion (`paste_motion`), accessibility for published HTML (`set_accessibility`), captions (`add_captions`, `remove_captions`), Photoshop import (`import_psd`), and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`) and Adobe Animate documents (`import_animate`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
@@ -193,6 +196,7 @@ pnpm savig migrate old.savig --check     # file format and whether it needs upgr
 pnpm savig migrate old.savig             # upgrade in place, keeping old.v12.savig; -o to write elsewhere
 pnpm savig import intro.lottie          # Lottie -> intro.savig (what can't carry over goes to stderr)
 pnpm savig import walk.fla              # Adobe Animate .fla (CS5+) or XFL folder -> walk.savig
+pnpm savig import poster.psd            # Photoshop .psd / .psb -> poster.savig
 pnpm savig --version
 ```
 

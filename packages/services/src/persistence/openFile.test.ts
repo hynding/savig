@@ -6,6 +6,7 @@ import { renderAnimatedSvgDocument } from '../export/animatedSvg';
 import { SavigLoadError, UnsupportedVersionError } from '../errors';
 import { saveSavig } from './savig';
 import { loadProjectOrSvg } from './openFile';
+import { writePsd } from '../import/psd/psdFixture';
 
 /** A 1s project with one rect whose x animates 0 -> 100 — same shape as
  *  export/animatedSvg.test.ts's movingRectProject, so renderAnimatedSvgDocument actually
@@ -35,6 +36,12 @@ function movingRectProject(): Project {
 }
 
 describe('loadProjectOrSvg', () => {
+  it('converts a Photoshop document to a new project (roadmap 19)', () => {
+    const opened = loadProjectOrSvg(writePsd({ width: 6, height: 4, layers: [{ name: 'L', rect: { left: 0, top: 0, right: 2, bottom: 2 }, rgba: new Uint8Array(16).fill(255) }] }));
+    expect(opened.kind).toBe('photoshop');
+    if (opened.kind === 'photoshop') expect(opened.result.project.meta).toMatchObject({ width: 6, height: 4 });
+  });
+
   it('opens a .savig zip (PK sniff) exactly like loadSavig', () => {
     const project = createProject({ name: 'Zip' });
     const opened = loadProjectOrSvg(saveSavig({ project, binaries: {} }));

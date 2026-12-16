@@ -45,6 +45,7 @@ import { computeFrame, applyFrameToNodes } from '@savig/runtime/frame';
 import { buildDefs } from './buildDefs';
 import { dropImageFiles } from './dropImages';
 import { importLottieFile } from '../AssetPanel/importLottieFile';
+import { importPsdFile } from '../AssetPanel/importPsdFile';
 import { openDroppedProject } from '../../fileOps';
 import { handleLocalPositions, HANDLE_IDS, type HandleId } from '@savig/interaction';
 import {
@@ -331,10 +332,13 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   const pathToolsRef = useRef(pathTools);
   pathToolsRef.current = pathTools;
 
-  const usedIds = useMemo(
-    () => Array.from(new Set(project.objects.map((o) => o.assetId))).sort(),
-    [project.objects],
-  );
+  // Box assets drawn by root objects AND by objects inside symbols: a symbol instance's leaves
+  // <use> their assets too (a bitmap or SVG that only lives inside a symbol needs its def).
+  const usedIds = useMemo(() => {
+    const ids = new Set(project.objects.map((o) => o.assetId));
+    for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) ids.add(o.assetId);
+    return Array.from(ids).sort();
+  }, [project.objects, project.assets]);
   const defs = useMemo(() => buildDefs(project.assets, usedIds), [project.assets, usedIds]);
   const assetsById = useMemo(
     () => new Map(project.assets.map((a) => [a.id, a] as const)),
@@ -1615,13 +1619,14 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
             void openDroppedProject(project);
             return;
           }
-          // A dropped Lottie (.json / .lottie) joins the library as a symbol placed at the drop.
-          const lotties = files.filter((f) => /\.(json|lottie)$/i.test(f.name));
+          // A dropped Lottie (.json / .lottie) or Photoshop (.psd / .psb) document joins the library
+          // as a symbol placed at the drop.
+          const lotties = files.filter((f) => /\.(json|lottie|psd|psb)$/i.test(f.name));
           if (lotties.length > 0) {
             e.preventDefault();
             const p = clientToLocal(e.clientX, e.clientY);
             void (async () => {
-              for (const f of lotties) await importLottieFile(f, p ?? undefined);
+              for (const f of lotties) await (/\.(psd|psb)$/i.test(f.name) ? importPsdFile : importLottieFile)(f, p ?? undefined);
             })();
             const rest = files.filter((f) => !lotties.includes(f));
             if (rest.length > 0) void dropImageFiles(rest, p);
