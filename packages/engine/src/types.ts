@@ -368,6 +368,10 @@ export interface SceneObject {
   /** Attach to camera (roadmap 16): the object and its descendants ignore the camera and stay put
    *  on the artboard (a HUD). Wins over `depth` on the same object. Absent = follows the camera. */
   attachToCamera?: true;
+  /** Accessibility for published HTML (roadmap 19, spec 2026-12-16-accessible-html-design): what
+   *  screen readers announce and where keyboard focus goes. Never drawn. Absent = buttons get a
+   *  fallback name and tab order, everything else is left alone (parity). */
+  a11y?: ObjectAccessibility;
   /** Free-text notes and short tags (roadmap 15 slice 7): authoring metadata for people and
    *  agents, never drawn and left out of exports. Absent = none (parity). */
   notes?: string;
@@ -1120,9 +1124,27 @@ export interface HtmlPublishSettings {
   preloader?: boolean;
   /** Page title (default: the document name). */
   title?: string;
+  /** A description of the animation for screen readers (roadmap 19). */
+  description?: string;
+  /** Visitors who ask their system for reduced motion (roadmap 19): 'pause' starts paused on the
+   *  poster frame until they click; absent or 'play' plays as usual. */
+  reducedMotion?: 'play' | 'pause';
   /** Put the project and audio in separate JSON files next to index.html (needs a web server;
    *  smaller HTML, cacheable data). Default false: everything inline, opens from disk. */
   separateFiles?: boolean;
+}
+
+/** Accessibility for one object in published HTML (roadmap 19). */
+export interface ObjectAccessibility {
+  /** What a screen reader announces (aria-label). */
+  name?: string;
+  /** Longer description, read after the name. */
+  description?: string;
+  /** Keyboard order, 1 = first. Buttons without it follow the drawing order after numbered ones;
+   *  on another object it makes it focusable. */
+  tabIndex?: number;
+  /** Decoration: hidden from screen readers. */
+  hidden?: true;
 }
 
 export interface PublishSettings {

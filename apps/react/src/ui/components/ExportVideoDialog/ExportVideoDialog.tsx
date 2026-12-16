@@ -276,7 +276,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
               <input aria-label="Autoplay" type="checkbox" checked={pub.autoplay !== false} onChange={(e) => setPubField('autoplay', e.target.checked ? undefined : false)} />
               Autoplay (off: click to play)
             </label>
-            {pub.autoplay === false && (
+            {(pub.autoplay === false || pub.reducedMotion === 'pause') && (
               <label>
                 Poster frame at (s)
                 <input aria-label="Poster time" type="number" min={0} step={0.1} value={pub.posterTime ?? 0} onChange={(e) => setPubField('posterTime', Number(e.target.value) > 0 ? Number(e.target.value) : undefined)} />
@@ -297,6 +297,17 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             <label>
               Page title
               <input aria-label="Page title" type="text" placeholder={meta.name} value={pub.title ?? ''} onChange={(e) => setPubField('title', e.target.value.trim() ? e.target.value : undefined)} />
+            </label>
+            <label>
+              Description
+              <textarea aria-label="Page description" rows={2} placeholder="What the animation shows, for screen readers" value={pub.description ?? ''} onChange={(e) => setPubField('description', e.target.value.trim() ? e.target.value : undefined)} />
+            </label>
+            <label>
+              Reduced motion
+              <select aria-label="Reduced motion" value={pub.reducedMotion ?? 'play'} onChange={(e) => setPubField('reducedMotion', e.target.value === 'pause' ? 'pause' : undefined)}>
+                <option value="play">Play as usual</option>
+                <option value="pause">Start paused (click to play)</option>
+              </select>
             </label>
             <label>
               <input aria-label="Separate data files" type="checkbox" checked={pub.separateFiles === true} onChange={(e) => setPubField('separateFiles', e.target.checked ? true : undefined)} />

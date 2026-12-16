@@ -14,6 +14,7 @@ export * from './viewmodels/nativeMenu';
 export * from './viewmodels/inspector';
 export * from './viewmodels/drivers';
 export * from './viewmodels/cameraDepth';
+export * from './viewmodels/accessibility';
 export * from './viewmodels/sound';
 export * from './viewmodels/shapeDialog';
 export * from './viewmodels/pasteProperties';

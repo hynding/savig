@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_DEFAULT_SHADOW_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { SoundSync, TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings, CubicBezierEasing, SavedEase } from '@savig/engine';
+import type { SoundSync, TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings, CubicBezierEasing, SavedEase, ObjectAccessibility } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -39,7 +39,7 @@ import { groupObjects, placeInstance } from './groups';
 import { setDocumentNotes, setObjectNotes } from './notes';
 import { setPublishSettings } from './publish';
 import { resolveEasing, saveEase as saveEaseCore } from './timelineAgents';
-import { createSymbolAsset, setBitmapSmoothing } from '@savig/engine';
+import { cleanAccessibility, createSymbolAsset, setBitmapSmoothing } from '@savig/engine';
 import { sceneContentAABB, withMeasuredBreaks } from '@savig/interaction';
 
 export interface ShortKeyframe {
@@ -102,6 +102,9 @@ interface ShortObjectCommon {
   /** Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings,
    *  as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal. */
   blend?: BlendMode | 'normal';
+  /** Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard
+   *  order, or hidden for decoration. Top-level objects only. */
+  a11y?: ObjectAccessibility;
   /** Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the
    *  camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at
    *  double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols. */
@@ -306,6 +309,10 @@ function applyMaskFields(project: Project, id: string, o: MaskFields): Project {
   project = applyNotesFields(project, id, o);
   if (o.guide) project = setGuide(project, [id]);
   if (o.blend !== undefined && o.blend !== 'normal') project = setBlendMode(project, [id], o.blend);
+  if (o.a11y) {
+    const a11y = cleanAccessibility(o.a11y);
+    if (a11y) project = { ...project, objects: project.objects.map((x) => (x.id === id ? { ...x, a11y } : x)) };
+  }
   if (o.depth !== undefined || o.attachToCamera) {
     if (o.attachToCamera !== undefined && typeof o.attachToCamera !== 'boolean') throw new Error('compileShort: attachToCamera must be a boolean');
     project = setDepth(project, [id], { ...(o.depth !== undefined ? { depth: o.depth } : {}), ...(o.attachToCamera ? { attachToCamera: true } : {}) });
@@ -334,7 +341,7 @@ function notesFieldsOf(o: { notes?: string; tags?: string[] }): { notes?: string
 }
 
 /** Mask fields, plus the guide flag and blend mode (they ride the same per-object apply/emit seam). */
-type MaskFields = { mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; depth?: number; attachToCamera?: boolean; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
+type MaskFields = { a11y?: ObjectAccessibility; mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; depth?: number; attachToCamera?: boolean; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
 
 /** Set a compiled object's modifiers (after its filters, which filter-param modifiers name). */
 function applyModifierFields(project: Project, id: string, modifiers: MaskFields['modifiers']): Project {
@@ -429,6 +436,7 @@ function maskFieldsOf(o: SceneObject): MaskFields {
     ...(o.maskedBy !== undefined ? { maskedBy: o.maskedBy } : {}),
     ...(o.guide ? { guide: true } : {}),
     ...(o.blendMode ? { blend: o.blendMode } : {}),
+    ...(o.a11y ? { a11y: structuredClone(o.a11y) } : {}),
     ...(typeof o.depth === 'number' ? { depth: o.depth } : {}),
     ...(o.attachToCamera ? { attachToCamera: true } : {}),
     ...(o.modifiers ? { modifiers: structuredClone(o.modifiers) } : {}),

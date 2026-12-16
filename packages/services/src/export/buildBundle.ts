@@ -1,5 +1,5 @@
 import type { HtmlPublishSettings, Project } from '@savig/engine';
-import { soundAssetIds, stripAuthoringNotes } from '@savig/engine';
+import { accessibleTargets, soundAssetIds, stripAuthoringNotes } from '@savig/engine';
 import { bytesToBase64 } from '../bytes';
 import { MissingAssetError } from '../errors';
 import { stableJson } from '../json';
@@ -84,12 +84,24 @@ function scaleCss(project: Project, o: HtmlPublishSettings): { css: string; aspe
 }
 
 function buildPublishedBundle(project: Project, svg: string, audio: Record<string, string>, runtimeJs: string, o: HtmlPublishSettings): ExportFiles {
-  const { css, aspect } = scaleCss(project, o);
+  const scaled = scaleCss(project, o);
+  const aspect = scaled.aspect;
+  // Keyboard focus on buttons and other focusable parts shows a ring (roadmap 19). Only when
+  // something can take focus, so other pages stay byte-identical (parity).
+  const focusable = accessibleTargets(project).some((t) => t.tabIndex !== undefined);
+  const css = focusable ? `${scaled.css}svg [tabindex]:focus-visible{outline:2px solid #4c9ffe;outline-offset:2px}` : scaled.css;
   const markup = aspect ? svg.replace(/^(\s*<svg\b)/, `$1 preserveAspectRatio="${aspect}"`) : svg;
   const opts: string[] = [];
   if (o.autoplay === false) opts.push('autoplay: false');
   if (typeof o.loop === 'boolean') opts.push(`loop: ${o.loop}`);
-  if (o.autoplay === false && typeof o.posterTime === 'number' && Number.isFinite(o.posterTime) && o.posterTime > 0) opts.push(`posterTime: ${o.posterTime}`);
+  const mayPause = o.autoplay === false || o.reducedMotion === 'pause';
+  if (mayPause && typeof o.posterTime === 'number' && Number.isFinite(o.posterTime) && o.posterTime > 0) opts.push(`posterTime: ${o.posterTime}`);
+  if (o.reducedMotion === 'pause') opts.push(`reducedMotion: 'pause'`);
+  // Screen readers name the whole picture after the page title, plus its description (roadmap 19).
+  if (typeof o.description === 'string' && o.description.trim()) {
+    const label = typeof o.title === 'string' && o.title.trim() ? o.title.trim() : project.meta.name;
+    opts.push(`label: ${safeJson(label)}`, `description: ${safeJson(o.description.trim())}`);
+  }
   const extra = opts.map((x) => `,\n  ${x}`).join('');
   const title = typeof o.title === 'string' && o.title.trim() ? o.title.trim() : project.meta.name;
   const preloader = o.preloader === true;

@@ -175,6 +175,7 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   softenFillEdges: 'Soften fill edges',
   inkBottleAt: 'Ink bottle',
   pasteMotion: 'Paste motion',
+  setAccessibility: 'Accessibility',
   setButtonSound: 'Button sound',
 };
 

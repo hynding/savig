@@ -51,3 +51,17 @@ describe('view rotation', () => {
     expect(store.getState().history).toBe(before);
   });
 });
+
+describe('setAccessibility', () => {
+  it('sets and clears fields on the selection in one undo step each', () => {
+    store.getState().selectObjects(['o1']);
+    const before = store.getState().history.past.length;
+    store.getState().setAccessibility({ name: 'Logo', tabIndex: 3 });
+    expect(store.getState().history.present.objects[0].a11y).toEqual({ name: 'Logo', tabIndex: 3 });
+    expect(store.getState().history.past.length).toBe(before + 1);
+    store.getState().setAccessibility({ name: '', tabIndex: null });
+    expect('a11y' in store.getState().history.present.objects[0]).toBe(false);
+    store.getState().setAccessibility({ name: '' }); // nothing to change: no undo step
+    expect(store.getState().history.past.length).toBe(before + 2);
+  });
+});

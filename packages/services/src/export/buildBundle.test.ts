@@ -104,6 +104,17 @@ describe('buildExportBundle publish settings', () => {
     expect(buildExportBundle(withSettings({ posterTime: 2 }), {}, 'X')['index.html']).not.toContain('posterTime');
   });
 
+  it('accessibility (roadmap 19): reduced motion, page description and a focus ring for buttons', () => {
+    const page = buildExportBundle(withSettings({ reducedMotion: 'pause', posterTime: 1, title: 'Show', description: 'A </script> trick' }), {}, 'X')['index.html'];
+    expect(page).toContain("reducedMotion: 'pause'");
+    expect(page).toContain('posterTime: 1');
+    expect(page).toContain('label: "Show"');
+    expect(page).toContain('description: "A \\u003c/script> trick"');
+    expect(page).not.toContain(':focus-visible'); // nothing focusable here
+    const plain = buildExportBundle(withSettings({ title: 'Show' }), {}, 'X')['index.html'];
+    expect(plain).not.toMatch(/reducedMotion|label:|description:/);
+  });
+
   it('separate files move the project and audio out of the page', () => {
     const files = buildExportBundle(withSettings({ separateFiles: true }), { aud: new Uint8Array([1, 2]) }, 'X');
     expect(files['index.html']).not.toContain('id="savig-project"');

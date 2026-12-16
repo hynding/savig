@@ -202,6 +202,8 @@ import {
   softenFillEdges,
   applyStroke,
   transferMotion,
+  setAccessibility,
+  type AccessibilityPatch,
   type ShortDoc,
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
@@ -3486,12 +3488,31 @@ export const tools: ToolDef[] = [
     },
   },
   {
+    name: 'set_accessibility',
+    description:
+      'Accessibility for the published HTML page on top-level objects (root or scene timeline): name (what a screen reader announces), description (read after it), ' +
+      'tabIndex (keyboard order, 1 = first; buttons without one follow the drawing order), hidden (decoration a screen reader skips; not for clickable objects). ' +
+      'Buttons and objects with click behaviors are focusable and Enter or Space presses them. A value sets, null clears, absent keeps. validate warns about unnamed buttons.',
+    inputSchema: obj(
+      { ids, name: { type: ['string', 'null'] }, description: { type: ['string', 'null'] }, tabIndex: { type: ['number', 'null'] }, hidden: { type: ['boolean', 'null'] } },
+      ['ids'],
+    ),
+    run(session, a) {
+      const list = a.ids as string[];
+      const patch: AccessibilityPatch = {};
+      for (const k of ['name', 'description', 'tabIndex', 'hidden'] as const) if (k in a) (patch as Record<string, unknown>)[k] = a[k];
+      session.project = scoped(session, (p) => ({ project: setAccessibility(p, list, patch) })).project;
+      return edited(session, `Set accessibility on ${list.length} object${list.length === 1 ? '' : 's'}.`);
+    },
+  },
+  {
     name: 'set_publish_settings',
     description:
       'HTML publish settings, stored in the document and used by export_html and the editor\'s Export HTML: ' +
       'scale "fit" (default) | "fill" (cover, crops) | "stretch" | "none" (artboard pixel size), align "center" | "top-left" (with scale none), ' +
       'background (CSS color of the page), autoplay (false = waits for a click or tap, showing posterTime seconds), loop (overrides the document), ' +
-      'preloader (a "Loading…" line until the player starts), title (page title), separateFiles (savig-project.json beside index.html; needs a web server). ' +
+      'preloader (a "Loading…" line until the player starts), title (page title), separateFiles (savig-project.json beside index.html; needs a web server), ' +
+      'description (what the animation shows, for screen readers), reducedMotion "pause" (visitors who ask for reduced motion get a paused poster frame and click to play) | "play". ' +
       'A value sets, null clears, absent keeps; replace: true starts from none. No settings = the plain page.',
     inputSchema: obj({
       scale: { type: ['string', 'null'], enum: ['fit', 'fill', 'stretch', 'none', null] },
@@ -3503,6 +3524,8 @@ export const tools: ToolDef[] = [
       preloader: { type: ['boolean', 'null'] },
       title: { type: ['string', 'null'] },
       separateFiles: { type: ['boolean', 'null'] },
+      description: { type: ['string', 'null'] },
+      reducedMotion: { type: ['string', 'null'], enum: ['play', 'pause', null] },
       replace: bool,
     }),
     run(session, a) {

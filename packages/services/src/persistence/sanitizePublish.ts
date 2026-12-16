@@ -20,6 +20,9 @@ export function cleanHtmlPublishSettings(v: unknown): HtmlPublishSettings | unde
   if (typeof o.preloader === 'boolean') out.preloader = o.preloader;
   if (typeof o.title === 'string' && o.title.trim()) out.title = o.title.slice(0, 200);
   if (typeof o.separateFiles === 'boolean') out.separateFiles = o.separateFiles;
+  // Roadmap 19: page description and the reduced-motion choice.
+  if (typeof o.description === 'string' && o.description.trim()) out.description = o.description.slice(0, 2000);
+  if (o.reducedMotion === 'play' || o.reducedMotion === 'pause') out.reducedMotion = o.reducedMotion;
   return Object.keys(out).length ? out : undefined;
 }
 

@@ -6,7 +6,8 @@ import { validateProject } from './validate';
 
 const audioAsset: AudioAsset = { id: 'a1', kind: 'audio', name: 'a1', mimeType: 'audio/mpeg', duration: 10 };
 
-const codes = (p: Parameters<typeof validateProject>[0]) => validateProject(p).map((i) => i.code);
+// The unnamed-button accessibility warning (roadmap 19) has its own tests in a11y.test.ts.
+const codes = (p: Parameters<typeof validateProject>[0]) => validateProject(p).map((i) => i.code).filter((c) => c !== 'unnamed-button');
 
 describe('core/validate', () => {
   it('passes a clean project with no issues', () => {
