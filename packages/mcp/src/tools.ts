@@ -18,6 +18,8 @@ import {
   unbindDriver,
   openLottie,
   importLottieInto,
+  openAnimate,
+  importAnimateInto,
   addImage,
   addImageSequence,
   addVideoReference,
@@ -193,7 +195,7 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo, readAnimateSource, animateName } from '@savig/core/node';
 import { toBase64 } from './base64';
 
 /** A find/find_replace tool's query fields. */
@@ -942,6 +944,52 @@ const documentTools: ToolDef[] = [
         return edited(session, `Imported the Lottie as symbol "${res!.symbolId}" and placed instance "${res!.id}".${warnText(res!.warnings)}`);
       } catch (e) {
         return { isError: true, content: [text(`import_lottie: ${(e as Error).message}`)] };
+      }
+    },
+  },
+  {
+    name: 'import_animate',
+    description:
+      'Import an Adobe Animate document from `path`: a .fla saved by Animate CS5 or later, an unpacked XFL folder, or its .xfl file. ' +
+      'as "document" (default) replaces the working project with it (undo brings the previous one back); ' +
+      'as "symbol" adds its main timeline to the working project as one library symbol (ids prefixed "fla-", "fla2-"…) and places an instance ' +
+      'with the centre of its stage at x/y (default: the artboard centre). ' +
+      'Layers (frame-by-frame where content changes), folders, guide and mask layers, shapes, rectangles and ovals, symbols with graphic/movie clip/button timing and 9-slice, ' +
+      'classic tweens (eases, custom eases, rotation, colour effects, motion guides), bitmaps and bitmap fills, text and fields, scenes and the stage colour carry over; ' +
+      'colour effects become a colorTransform filter. Anything else (sounds, ActionScript, shape tweens, instance filters…) is listed as a warning.',
+    inputSchema: obj({ path: str, as: { type: 'string', enum: ['document', 'symbol'] }, x: num, y: num, name: str, id: str }),
+    run(session, a) {
+      if (typeof a.path !== 'string' || !a.path) return { isError: true, content: [text('import_animate: give `path`')] };
+      const path = resolvePath(a.path);
+      let source: ReturnType<typeof readAnimateSource>;
+      try {
+        source = readAnimateSource(checkRead(session.sandbox, path, 'import_animate'));
+      } catch (e) {
+        if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
+        return { isError: true, content: [text(`import_animate: cannot read ${path}: ${(e as Error).message}`)] };
+      }
+      const name = (a.name as string | undefined) ?? (animateName(path) || undefined);
+      const warnText = (w: string[]) => (w.length ? `\nNot carried over:\n${w.map((m) => `- ${m}`).join('\n')}` : '');
+      try {
+        if (a.as !== 'symbol') {
+          const r = openAnimate(source, name ? { name } : {});
+          session.project = r.project;
+          detachFile(session);
+          session.currentSceneId = session.project.scenes?.[0]?.id;
+          delete session.editingSymbolId;
+          return edited(session, `Opened the Animate document "${r.project.meta.name}" as the working project.${warnText(r.warnings)}`);
+        }
+        let res: { symbolId: string; id: string; warnings: string[] } | undefined;
+        session.project = scoped(session, (p) => {
+          const r = importAnimateInto(p, source, {
+            x: a.x as number | undefined, y: a.y as number | undefined, id: a.id as string | undefined, ...(name ? { name } : {}),
+          });
+          res = r;
+          return r;
+        }).project;
+        return edited(session, `Imported the Animate document as symbol "${res!.symbolId}" and placed instance "${res!.id}".${warnText(res!.warnings)}`);
+      } catch (e) {
+        return { isError: true, content: [text(`import_animate: ${(e as Error).message}`)] };
       }
     },
   },

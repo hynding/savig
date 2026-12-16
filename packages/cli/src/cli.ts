@@ -18,6 +18,9 @@ import {
   renderFrameSequence,
   migrateFile,
   installNodeTextMetrics,
+  readAnimateSource,
+  isAnimatePath,
+  animateName,
   type Region,
 } from '@savig/core/node';
 
@@ -35,6 +38,8 @@ import {
   isDotLottieArchive,
   isLottieData,
   importLottie,
+  importAnimate,
+  isFlaArchive,
   type AssetBinaries,
   type VersionReport,
 } from '@savig/services';
@@ -77,7 +82,8 @@ Commands:
                                In place unless -o; an upgrade across a major keeps the
                                old file as name.vNN.savig. --check only reports, and
                                exits 1 when the file needs upgrading. --json for data.
-  import <file> [-o out.savig] Convert a Lottie (.json / .lottie) to a .savig (default: beside
+  import <file> [-o out.savig] Convert a Lottie (.json / .lottie) or an Adobe Animate document
+                               (.fla from CS5 on, or an XFL folder) to a .savig (default: beside
                                it, same name). What can't carry over is listed on stderr.
   version                      Print the Savig and file format versions (also --version).
 
@@ -118,12 +124,12 @@ interface Loaded {
   project: Project;
   binaries: AssetBinaries;
   /** How the input was read: a ShortDoc is compiled, a project file is migrated. */
-  kind: 'savig' | 'shortdoc' | 'project-json' | 'lottie';
+  kind: 'savig' | 'shortdoc' | 'project-json' | 'lottie' | 'animate';
   /** Schema problems in the input (ShortDoc or project JSON). */
   schema: SchemaIssue[];
   /** For a .savig or project .json: its file format and what loading did to it. */
   versionReport?: VersionReport;
-  /** For a Lottie: what the import could not carry over. */
+  /** For a Lottie or an Animate document: what the import could not carry over. */
   warnings?: string[];
 }
 
@@ -138,6 +144,16 @@ function loadLottie(path: string, source: Uint8Array | unknown): Loaded {
   }
 }
 
+function loadAnimate(path: string): Loaded {
+  try {
+    const name = animateName(path);
+    const { project, warnings } = importAnimate(readAnimateSource(path), name ? { name } : {});
+    return { project, binaries: {}, kind: 'animate', schema: [], warnings };
+  } catch (e) {
+    throw new InputError(`${path}: ${(e as Error).message}`);
+  }
+}
+
 function isProjectJson(v: unknown): boolean {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
@@ -147,6 +163,8 @@ function isProjectJson(v: unknown): boolean {
 
 /** Read a .savig, a ShortDoc .json or a project .json. With `strict`, schema problems stop here. */
 function load(path: string, strict: boolean): Loaded {
+  // An Animate document: a .fla, an XFL folder or its .xfl / DOMDocument.xml.
+  if (isAnimatePath(path) && !/\.fla$/i.test(path)) return loadAnimate(path);
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(readFileSync(path));
@@ -155,6 +173,7 @@ function load(path: string, strict: boolean): Loaded {
   }
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     if (isDotLottieArchive(bytes)) return loadLottie(path, bytes);
+    if (isFlaArchive(bytes)) return loadAnimate(path);
     try {
       const file = loadSavig(bytes);
       return {
@@ -165,6 +184,8 @@ function load(path: string, strict: boolean): Loaded {
       throw new InputError(`${path} is not a readable .savig: ${(e as Error).message}`);
     }
   }
+  // A Flash CS4-or-older .fla: the importer says what to do with it.
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return loadAnimate(path);
   let data: unknown;
   try {
     data = JSON.parse(new TextDecoder().decode(bytes));
@@ -266,8 +287,9 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
     }
     case 'import': {
       const loaded = load(file, true);
-      if (loaded.kind !== 'lottie') throw new InputError(`${file} is not a Lottie animation (.json or .lottie)`);
-      const out = opts.output ? resolve(opts.output) : resolve(file).replace(/\.(json|lottie)$/i, '') + '.savig';
+      if (loaded.kind !== 'lottie' && loaded.kind !== 'animate') throw new InputError(`${file} is not a Lottie animation (.json or .lottie) or an Animate document (.fla or XFL folder)`);
+      const stem = loaded.kind === 'animate' ? join(dirname(resolve(file.replace(/[\\/]DOMDocument\.xml$/, ''))), animateName(file)) : resolve(file).replace(/\.(json|lottie)$/i, '');
+      const out = opts.output ? resolve(opts.output) : `${stem}.savig`;
       write(out.toLowerCase().endsWith('.savig') ? out : `${out}.savig`, saveSavig({ project: loaded.project, binaries: {} }), io);
       for (const w of loaded.warnings ?? []) io.err(`warning: ${w}\n`);
       return 0;
@@ -432,7 +454,8 @@ export function runCli(argv: string[], io: CliIO): number {
   try {
     if (!file) throw new UsageError(`${command} needs a file`);
     if (extra.length) throw new UsageError(`unexpected argument "${extra[0]}"`);
-    if (extname(file) === '') throw new UsageError(`"${file}" has no extension; give a .savig or .json file`);
+    // An XFL folder (an unpacked Animate document) is the one input without an extension.
+    if (extname(file) === '' && !isAnimatePath(file)) throw new UsageError(`"${file}" has no extension; give a .savig or .json file`);
     return runCommand(command, resolve(file), opts, io);
   } catch (e) {
     if (e instanceof UsageError) {

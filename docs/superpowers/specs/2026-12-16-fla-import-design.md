@@ -79,6 +79,14 @@ b < 0: m = 1 + b) are exact special cases. Like every filter it animates through
 `filterTracks`, works on any object, renders in every renderer through the shared filter
 builder, and the Lottie export warns about it. An older 13.x build skips the unknown kind.
 
-## Later slices
+## Agents (18/18)
 
-- 18/18: `savig import file.fla` in the CLI and MCP `import_animate`.
+- `@savig/core`: `openAnimate(source)` (a .fla's bytes or an XFL folder's files by path) and
+  `importAnimateInto(project, source, { x, y, name, id })`, which adds the main timeline as one
+  library symbol (ids under a free "fla-" / "fla2-"… prefix, looping like Animate) plus a placed
+  instance. A document with several scenes is refused as a symbol.
+- `@savig/core/node`: `readAnimateSource(path)` reads a .fla, an XFL folder or its .xfl /
+  DOMDocument.xml (bounded: no symlinks, 20,000 files, 256 MB); `animateName(path)`.
+- CLI: every command reads a .fla or an XFL folder; `savig import file.fla` (or a folder) writes
+  `file.savig`, warnings on stderr.
+- MCP `import_animate { path, as: 'document' | 'symbol', x, y, name, id }`, inside the read sandbox.

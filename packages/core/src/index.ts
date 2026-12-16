@@ -75,6 +75,7 @@ export { templates, getTemplate, type Template } from './templates';
 // Lottie JSON (spec 2026-11-15-lottie-export): pure, so it lives here rather than in core/node.
 export { exportLottie, type LottieAnimation, type LottieExportResult } from '@savig/services';
 export { openLottie, importLottieInto, type ImportLottieOpts } from './lottie';
+export { openAnimate, importAnimateInto, type ImportAnimateOpts, type AnimateSource } from './animate';
 export { addDataTable, setDataTable, setDriver, bindDataDriver, bindAudioDriver, unbindDriver, type DataTableInput, type DataDriverInput, type AudioDriverInput, type DriverShaping } from './drivers';
 
 export { addScene, removeScene, reorderScene, setSceneDuration, setSceneTransition, withScene, isolateScene } from './scenes';
