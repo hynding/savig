@@ -13,14 +13,14 @@ export interface AutosaveStore {
 // Autosave must never break the editor: every operation catches and degrades
 // (save/clear no-op, load -> null) so a failing IndexedDB just means "no
 // recovered draft", not a crash.
-export function createAutosaveStore(factory: IDBFactory = indexedDB): AutosaveStore {
+export function createAutosaveStore(factory: IDBFactory = indexedDB, dbName: string = DB_NAME): AutosaveStore {
   const open = (): Promise<IDBDatabase> =>
     new Promise((resolve, reject) => {
       if (!factory) {
         reject(new Error('IndexedDB unavailable'));
         return;
       }
-      const request = factory.open(DB_NAME, 1);
+      const request = factory.open(dbName, 1);
       request.onupgradeneeded = () => request.result.createObjectStore(STORE);
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);

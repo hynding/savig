@@ -77,13 +77,15 @@ export function deleteLibraryItems(project: Project, ids: readonly string[]): Pr
     const a = project.assets.find((x) => x.id === inUse)!;
     throw new Error(`"${a.name}" is in use (${libraryUseCounts(project).get(inUse)} use${libraryUseCounts(project).get(inUse) === 1 ? '' : 's'})`);
   }
-  let assets = project.assets.filter((a) => !drop.has(a.id));
-  // Prune per-object assets (shapes, text) nothing references any more.
+  return pruneOrphans({ ...project, assets: project.assets.filter((a) => !drop.has(a.id)) });
+}
+
+/** Drop per-object assets (shapes, text) nothing references any more. */
+function pruneOrphans(project: Project): Project {
   const referenced = new Set<string>();
   for (const list of timelineObjects(project)) for (const o of list) referenced.add(o.assetId);
-  for (const a of assets) if (a.kind === 'symbol') for (const o of a.objects) referenced.add(o.assetId);
-  assets = assets.filter((a) => isLibraryAsset(a) || referenced.has(a.id));
-  return { ...project, assets };
+  for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) referenced.add(o.assetId);
+  return { ...project, assets: project.assets.filter((a) => isLibraryAsset(a) || referenced.has(a.id)) };
 }
 
 /** A name not used by another library item: "Name", else "Name 2", "Name 3" … */
@@ -173,4 +175,117 @@ export function setBitmapSmoothing(project: Project, imageId: string, smoothing:
   if (smoothing) delete out.smoothing;
   else out.smoothing = false;
   return { ...project, assets: project.assets.map((a) => (a.id === imageId ? out : a)) };
+}
+
+// --- Libraries across documents (roadmap 17, 16/17): an external .savig's library and My Library ---
+
+/** Everything `ids` need from `project`: the items, and for symbols the shapes, text, pictures,
+ *  SVGs, nested symbols and data tables inside them, in the project's asset order. */
+export function libraryClosure(project: Project, ids: readonly string[]): string[] {
+  const byId = new Map(project.assets.map((a) => [a.id, a] as const));
+  const need = new Set<string>();
+  const add = (id: string) => {
+    if (need.has(id)) return;
+    const a = byId.get(id);
+    if (!a) return;
+    need.add(id);
+    if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o).forEach(add);
+  };
+  ids.forEach(add);
+  return project.assets.filter((a) => need.has(a.id)).map((a) => a.id);
+}
+
+const sameAsset = (a: Asset, b: Asset) => {
+  const strip = (x: Asset) => {
+    const rest = { ...x } as Asset & { folderId?: string };
+    delete rest.folderId;
+    return JSON.stringify(rest);
+  };
+  return strip(a) === strip(b);
+};
+
+export interface LibraryImport {
+  project: Project;
+  /** Source asset id -> its id in the target (equal when kept or reused). */
+  idMap: Map<string, string>;
+  /** The target ids of the items asked for. */
+  imported: string[];
+  /** Source ids whose identical copy was already in the target (nothing copied). */
+  reused: string[];
+}
+
+/** Copy library items (and what they need) from `source` into `target`. An asset already in the
+ *  target with the same id and content is reused; a clashing id gets a new one; clashing item
+ *  names get " 2", " 3" …. The asked-for items land in `folderId` (default the root); what they
+ *  pull in lands at the root. The caller copies binaries (sounds) along `idMap`. */
+export function importLibraryItems(target: Project, source: Project, ids: readonly string[], opts: { folderId?: string } = {}): LibraryImport {
+  for (const id of ids) {
+    const a = source.assets.find((x) => x.id === id);
+    if (!a) throw new Error(`no library item "${id}" in the source`);
+    if (!isLibraryAsset(a)) throw new Error(`"${a.name}" is not a library item`);
+  }
+  if (opts.folderId !== undefined && !(target.libraryFolders ?? []).some((f) => f.id === opts.folderId)) {
+    throw new Error(`no library folder "${opts.folderId}"`);
+  }
+  const closure = libraryClosure(source, ids);
+  const srcById = new Map(source.assets.map((a) => [a.id, a] as const));
+  const tgtById = new Map(target.assets.map((a) => [a.id, a] as const));
+  const idMap = new Map<string, string>();
+  const reused: string[] = [];
+  const toCopy: Asset[] = [];
+  for (const id of closure) {
+    const a = srcById.get(id)!;
+    const existing = tgtById.get(id);
+    if (existing && sameAsset(existing, a)) {
+      idMap.set(id, id);
+      reused.push(id);
+      continue;
+    }
+    idMap.set(id, existing ? newId() : id);
+    toCopy.push(a);
+  }
+  const asked = new Set(ids);
+  let next: Project = target;
+  const added: Asset[] = [];
+  for (const a of toCopy) {
+    const copy = clone(a) as Asset & { folderId?: string };
+    copy.id = idMap.get(a.id)!;
+    delete copy.folderId;
+    if (asked.has(a.id) && opts.folderId !== undefined) copy.folderId = opts.folderId;
+    if (isLibraryAsset(copy)) copy.name = uniqueLibraryName({ ...next, assets: [...next.assets, ...added] }, copy.name);
+    if (copy.kind === 'symbol') {
+      copy.objects = copy.objects.map((o) => {
+        const out = { ...o, assetId: idMap.get(o.assetId) ?? o.assetId };
+        if (o.drivers) {
+          out.drivers = Object.fromEntries(
+            Object.entries(o.drivers).map(([k, d]) => [k, d && d.source.kind === 'data' ? { ...d, source: { ...d.source, assetId: idMap.get(d.source.assetId) ?? d.source.assetId } } : d]),
+          );
+        }
+        return out;
+      });
+    }
+    added.push(copy);
+  }
+  next = { ...target, assets: [...target.assets, ...added] };
+  return { project: next, idMap, imported: ids.map((id) => idMap.get(id)!), reused };
+}
+
+/** Remove items from a library that holds no timeline (My Library): refuses an item another item
+ *  uses; shapes and text only removed symbols held go too. */
+export function removeLibraryItems(project: Project, ids: readonly string[]): Project {
+  const counts = libraryUseCounts(project);
+  const drop = new Set(ids);
+  // Uses from items also being removed don't count.
+  const keptUses = new Map(counts);
+  for (const id of drop) {
+    const a = project.assets.find((x) => x.id === id);
+    if (a?.kind === 'symbol') for (const o of a.objects) for (const r of objectRefs(o)) if (keptUses.has(r)) keptUses.set(r, keptUses.get(r)! - 1);
+  }
+  const busy = ids.find((id) => (keptUses.get(id) ?? 0) > 0);
+  if (busy) throw new Error(`"${project.assets.find((a) => a.id === busy)?.name ?? busy}" is used by another item`);
+  for (const id of drop) {
+    const a = project.assets.find((x) => x.id === id);
+    if (!a || !isLibraryAsset(a)) throw new Error(`no library item "${id}"`);
+  }
+  return pruneOrphans({ ...project, assets: project.assets.filter((a) => !drop.has(a.id)) });
 }

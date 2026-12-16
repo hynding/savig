@@ -53,3 +53,29 @@ describe('library management in the editor (roadmap 17)', () => {
     expect(store.getState().history.past.length).toBe(steps);
   });
 });
+
+describe('import from another library (roadmap 17)', () => {
+  it('copies items with what they need and their sounds, in one undo step', () => {
+    const source = {
+      project: {
+        ...createProject(),
+        assets: [
+          createVectorAsset('rect', { id: 'sh2' }),
+          createSymbolAsset({ id: 'Tree', name: 'Tree', objects: [createSceneObject('sh2', { id: 'leaf' }), createSceneObject('pic', { id: 'p' })] }),
+          img('pic', 10, 20),
+          { id: 'beep', kind: 'audio', name: 'Beep', mimeType: 'audio/wav' } as never,
+        ],
+      },
+      binaries: { beep: new Uint8Array([1, 2, 3]) },
+    };
+    const before = store.getState().history.past.length;
+    const ids = store.getState().importFromLibrary(source, ['Tree', 'beep']);
+    expect(ids).toEqual(['Tree', 'beep']);
+    expect(store.getState().history.past.length).toBe(before + 1);
+    expect(present().assets.filter((a) => a.id === 'pic')).toHaveLength(1); // identical bitmap reused
+    expect(store.getState().binaries.beep).toEqual(new Uint8Array([1, 2, 3]));
+    expect(store.getState().toasts[0]?.message).toBe('Imported 2 items.');
+    expect(store.getState().importFromLibrary(source, ['Tree'])).toEqual(['Tree']);
+    expect(store.getState().toasts[0]?.message).toBe('Already in this library.');
+  });
+});

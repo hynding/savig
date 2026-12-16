@@ -10,6 +10,7 @@ import { useEditor } from '../../store/store';
 import { readFileBytes } from './readFile';
 import { SymbolThumbnail } from './SymbolThumbnail';
 import { svgDataUri } from './thumbnailSvg';
+import { addToMyLibrary } from '../../hooks/useMyLibrary';
 import styles from './AssetPanel.module.css';
 
 const KIND_LABEL: Record<string, string> = { svg: 'SVG graphic', image: 'Bitmap', audio: 'Sound', data: 'Data table', symbol: 'Symbol' };
@@ -66,6 +67,23 @@ export function LibraryPreview({ assetId }: { assetId: string }) {
           />
         </div>
       )}
+      <div className={styles.previewRow}>
+        <button
+          type="button"
+          title="Copy this item (and what it needs) into your personal library"
+          onClick={() => {
+            const s = store.getState();
+            try {
+              const n = addToMyLibrary({ project: s.history.present, binaries: s.binaries }, [asset.id]);
+              intents.pushToast('info', n ? `Added "${asset.name}" to My Library.` : `My Library already has "${asset.name}".`);
+            } catch (err) {
+              intents.pushToast('error', (err as Error).message);
+            }
+          }}
+        >
+          Add to My Library
+        </button>
+      </div>
       {asset.kind === 'symbol' && (
         <div className={styles.previewRow}>
           <button type="button" onClick={() => store.getState().enterSymbol(asset.id)}>Edit</button>

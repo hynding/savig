@@ -840,6 +840,9 @@ export interface EditorState {
   setBitmapSmoothing(imageId: string, smoothing: boolean): void;
   /** Point a bitmap object at another library bitmap, keeping its transform (Swap Bitmap). */
   swapBitmap(objectId: string, imageId: string): void;
+  /** Copy items (and what they need) from another library (an external .savig or My Library)
+   *  into this document, sounds included; one undo step. Returns the new items' ids. */
+  importFromLibrary(source: { project: Project; binaries?: Record<string, Uint8Array> }, ids: string[], folderId?: string | null): string[];
   importFilterPresetPack(json: unknown): { added: number; skipped: number };
   filterPresetPack(name?: string): import('@savig/engine').FilterPresetPack;
   selectFilterKeyframe(ref: FilterKeyframeRef | null): void;

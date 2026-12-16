@@ -3,7 +3,7 @@
 // the resulting descriptor, mirroring how `AssetPanel.tsx` consumes it at runtime.
 import { store } from '@savig/editor-state';
 import { createProject, createSceneObject, createSymbolAsset, createVectorAsset } from '@savig/engine';
-import { assetPanelViewModel, libraryView } from './assetPanel';
+import { assetPanelViewModel, libraryItemRows, libraryView } from './assetPanel';
 
 beforeEach(() => {
   store.getState().newProject();
@@ -164,5 +164,23 @@ describe('library management view (roadmap 17)', () => {
     const unused = libraryView(vm, { unusedOnly: true });
     expect(unused.libraryAssets.map((r) => r.id)).toEqual(['snd']);
     expect(unused.folders[0].assets.map((r) => r.id)).toEqual(['b']);
+  });
+});
+
+describe('libraryItemRows (roadmap 17)', () => {
+  it('lists another library flat by name, with folder paths', () => {
+    const p = {
+      ...createProject(),
+      libraryFolders: [{ id: 'a', name: 'Props' }, { id: 'b', name: 'Trees', parentId: 'a' }],
+      assets: [
+        createVectorAsset('rect', { id: 'v' }),
+        createSymbolAsset({ id: 's2', name: 'Oak', folderId: 'b' }),
+        createSymbolAsset({ id: 's1', name: 'Bush' }),
+      ],
+    };
+    expect(libraryItemRows(p)).toEqual([
+      { id: 's1', name: 'Bush', kind: 'symbol' },
+      { id: 's2', name: 'Oak', kind: 'symbol', folder: 'Props / Trees' },
+    ]);
   });
 });
