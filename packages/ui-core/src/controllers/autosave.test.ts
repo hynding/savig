@@ -65,6 +65,16 @@ describe('makeAutosaveController flush()', () => {
     expect(save).toHaveBeenCalledTimes(1);
     unwatch();
   });
+
+  it('saves again when the document is saved to a file, so the draft knows it is clean (roadmap 19)', () => {
+    const save = vi.fn();
+    const c = makeAutosaveController(store, deps({ persistence: { load: async () => null, save }, delayMs: 60_000 }));
+    const unwatch = c.watch();
+    store.getState().markDocumentSaved({ name: 'a.savig', path: '/d/a.savig' });
+    c.flush();
+    expect(save).toHaveBeenCalledTimes(1);
+    unwatch();
+  });
 });
 
 describe('autosave with document tabs (roadmap 18)', () => {

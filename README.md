@@ -197,6 +197,7 @@ pnpm savig migrate old.savig             # upgrade in place, keeping old.v12.sav
 pnpm savig import intro.lottie          # Lottie -> intro.savig (what can't carry over goes to stderr)
 pnpm savig import walk.fla              # Adobe Animate .fla (CS5+) or XFL folder -> walk.savig
 pnpm savig import poster.psd            # Photoshop .psd / .psb -> poster.savig
+pnpm savig import clip.mp4 --every 2   # video (needs ffmpeg) -> clip.savig, a reference layer + its sound
 pnpm savig --version
 ```
 

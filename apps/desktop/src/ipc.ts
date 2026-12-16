@@ -259,11 +259,21 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
 
   ipcMain.handle(IPC.writeRecovery, async (event, draft: unknown) => {
     senderWindow(event);
-    const d = (draft ?? {}) as { bytes?: unknown; file?: { name?: unknown; path?: unknown }; dirty?: unknown };
+    const d = (draft ?? {}) as { bytes?: unknown; file?: { name?: unknown; path?: unknown }; dirty?: unknown; docs?: unknown };
     if (!isBytes(d.bytes) || d.bytes.byteLength > MAX_BYTES) throw new Error('writeRecovery: bytes must be a Uint8Array');
     // Only remember a file this session really opened or saved.
-    const file = d.file && typeof d.file.path === 'string' && granted.has(d.file.path) ? { name: path.basename(d.file.path), path: d.file.path } : undefined;
-    await recovery.write(d.bytes, { ...(file ? { file } : {}), dirty: d.dirty !== false });
+    const grantedFile = (f: { path?: unknown } | null | undefined) =>
+      f && typeof f.path === 'string' && granted.has(f.path) ? { name: path.basename(f.path), path: f.path } : undefined;
+    const file = grantedFile(d.file);
+    // Every tab's file and unsaved state (roadmap 19), each checked the same way.
+    const docs = Array.isArray(d.docs)
+      ? d.docs.slice(0, 50).map((x) => {
+          const o = (x ?? {}) as { file?: { path?: unknown }; dirty?: unknown };
+          const f = grantedFile(o.file);
+          return { ...(f ? { file: f } : {}), dirty: o.dirty !== false };
+        })
+      : undefined;
+    await recovery.write(d.bytes, { ...(file ? { file } : {}), dirty: d.dirty !== false, ...(docs ? { docs } : {}) });
   });
 
   ipcMain.handle(IPC.readRecovery, async (event) => {
@@ -272,7 +282,8 @@ export function registerIpc(devUrl: string | undefined): DocumentHost {
     if (!draft) return null;
     // The draft's file was granted in the session that wrote it; Save may write back to it.
     if (draft.meta.file) granted.grant(draft.meta.file.path);
-    return { bytes: draft.bytes, ...(draft.meta.file ? { file: draft.meta.file } : {}), dirty: draft.meta.dirty };
+    for (const d of draft.meta.docs ?? []) if (d.file) granted.grant(d.file.path);
+    return { bytes: draft.bytes, ...(draft.meta.file ? { file: draft.meta.file } : {}), dirty: draft.meta.dirty, ...(draft.meta.docs ? { docs: draft.meta.docs } : {}) };
   });
 
   ipcMain.on(IPC.revealFile, (event, filePath: unknown) => {

@@ -8,6 +8,9 @@ export interface AutosaveStore {
   clear(): Promise<void>;
   /** Optional: called after a recovered project was applied (see makeAutosaveController). */
   recovered?(): void;
+  /** Optional: called while recovered document `index` (its position in the saved session) is
+   *  the active one, so its file link can be restored (roadmap 19). */
+  recoveredDocument?(index: number): void;
 }
 
 // Autosave must never break the editor: every operation catches and degrades

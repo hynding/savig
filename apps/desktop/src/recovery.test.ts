@@ -20,4 +20,10 @@ describe('recovery draft', () => {
     expect(parseRecoveryMeta(JSON.stringify({ file: { name: 'a', path: 'relative/a.savig' }, dirty: false }))).toEqual({ dirty: false });
     expect(parseRecoveryMeta(JSON.stringify({}))).toEqual({ dirty: true });
   });
+
+  it('keeps each tab\'s file and unsaved state, dropping unsafe paths (roadmap 19)', () => {
+    const film = { name: 'Film.savig', path: path.resolve('/docs/Film.savig') };
+    const meta = parseRecoveryMeta(JSON.stringify({ dirty: true, docs: [{ file: film, dirty: false }, { file: { name: 'x', path: 'rel/x.savig' }, dirty: true }, null] }));
+    expect(meta.docs).toEqual([{ file: film, dirty: false }, { dirty: true }, { dirty: true }]);
+  });
 });

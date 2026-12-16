@@ -15,6 +15,9 @@ export interface AutosavePersistence {
   save: (bytes: Uint8Array) => void | Promise<void>;
   /** Called right after a recovered project was applied (desktop: re-attach its file). */
   recovered?: () => void;
+  /** Called while each recovered document is the active one, with its position in the saved
+   *  session (desktop: re-attach that document's file, roadmap 19). */
+  recoveredDocument?: (index: number) => void;
 }
 
 export interface AutosaveDeps {
@@ -24,7 +27,7 @@ export interface AutosaveDeps {
   /** Several open documents (roadmap 18 document tabs) in one snapshot; absent = the active
    *  document only. */
   saveSession?: (docs: Array<{ project: Project; binaries: Binaries }>, active: number) => Uint8Array;
-  loadSession?: (bytes: Uint8Array) => { docs: Array<{ project: Project; binaries: Binaries }>; active: number };
+  loadSession?: (bytes: Uint8Array) => { docs: Array<{ project: Project; binaries: Binaries }>; active: number; order?: number[] };
   delayMs: number;
 }
 
@@ -70,11 +73,13 @@ export function makeAutosaveController(store: AutosaveEditorStore, deps: Autosav
         const session = deps.loadSession ? deps.loadSession(bytes) : { docs: [deps.loadSavig(bytes)], active: 0 };
         recovering = true;
         const ids: string[] = [];
+        const order = 'order' in session && session.order ? session.order : session.docs.map((_d, i) => i);
         session.docs.forEach((doc, i) => {
           if (i > 0) store.getState().newDocumentTab();
-          // The active document last, so the desktop's recovered() re-attaches ITS file.
           store.getState().setProject(doc.project, doc.binaries);
           ids.push(store.getState().activeDocumentId);
+          // Each document gets its own file link back while it is the active one.
+          deps.persistence.recoveredDocument?.(order[i] ?? i);
         });
         if (ids.length > 1) store.getState().switchDocumentTab(ids[session.active] ?? ids[0]);
         deps.persistence.recovered?.();
@@ -89,7 +94,15 @@ export function makeAutosaveController(store: AutosaveEditorStore, deps: Autosav
      *  any pending save. */
     watch(): () => void {
       const unsub = store.subscribe((state, prev) => {
-        if (state.history.present === prev.history.present && state.documentTabs === prev.documentTabs) return;
+        // Edits, tabs, and (roadmap 19) a save or a new file link, so the draft's per-document
+        // file and unsaved state stay current.
+        if (
+          state.history.present === prev.history.present &&
+          state.documentTabs === prev.documentTabs &&
+          state.savedProject === prev.savedProject &&
+          state.documentFile === prev.documentFile &&
+          state.activeDocumentId === prev.activeDocumentId
+        ) return;
         if (recovering) return; // don't re-save the project we just recovered
         if (timer) clearTimeout(timer);
         timer = setTimeout(savePresent, deps.delayMs);

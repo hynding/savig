@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -272,5 +273,36 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     const bad = join(dir, 'Bad.psd');
     writeFileSync(bad, new Uint8Array([0x38, 0x42, 0x50, 0x53, 0, 9, ...new Array(30).fill(0)]));
     expect(cli('import', bad)).toMatchObject({ code: 1, err: expect.stringContaining('Unknown Photoshop file version 9') });
+  });
+
+  const hasFfmpeg = (() => {
+    try {
+      execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  it.skipIf(!hasFfmpeg)('import turns a video into a document with a reference layer and its sound (roadmap 19)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-video-'));
+    const clip = join(__dirname, '../../../e2e/fixtures/clip.webm'); // 1 s, 8 fps, 160x120, a tone
+    const out = join(dir, 'Clip.savig');
+    const r = cli('import', clip, '-o', out, '--fps', '24', '--every', '3', '--width', '80');
+    expect(r).toMatchObject({ code: 0 });
+    const { project, binaries } = loadSavig(new Uint8Array(readFileSync(out)));
+    expect(project.meta).toMatchObject({ name: 'clip', width: 80, height: 60, fps: 24 });
+    const layer = project.objects.find((o) => o.frames)!;
+    expect(layer).toMatchObject({ guide: true, base: { x: 0, y: 0 } });
+    expect(layer.frames!.keys).toHaveLength(8);
+    expect(project.audioClips).toHaveLength(1);
+    expect(Object.values(binaries)[0].length).toBeGreaterThan(1000);
+    // --visible draws the pictures; --mute leaves the sound out; the default output sits beside it.
+    const copy = join(dir, 'silent-copy.webm');
+    writeFileSync(copy, readFileSync(clip));
+    expect(cli('import', copy, '--visible', '--mute').code).toBe(0);
+    const second = loadSavig(new Uint8Array(readFileSync(join(dir, 'silent-copy.savig')))).project;
+    expect(second.objects.find((o) => o.frames)!.guide).toBeUndefined();
+    expect(second.audioClips).toHaveLength(0);
+    expect(cli('import', join(dir, 'missing.mp4'))).toMatchObject({ code: 1, err: expect.stringContaining('cannot read') });
   });
 });

@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { compileShort, decompileProject, describeProject, documentOutlineText, isolateScene, validateProject, type ShortDoc } from '@savig/core';
+import { addVideoReference, compileShort, decompileProject, describeProject, documentOutlineText, isolateScene, validateProject, type ShortDoc } from '@savig/core';
 import { checkProjectJson, checkShortDoc, formatSchemaIssues, type SchemaIssue } from '@savig/core/schema';
 import {
   renderAnimatedSvgNode,
@@ -21,12 +21,13 @@ import {
   readAnimateSource,
   isAnimatePath,
   animateName,
+  decodeVideo,
   type Region,
 } from '@savig/core/node';
 
 // Real font metrics (resvg) for Break Apart and rich text layout, as the MCP server does.
 installNodeTextMetrics();
-import { FORMAT_VERSION, SAVIG_VERSION, type Project } from '@savig/engine';
+import { FORMAT_VERSION, SAVIG_VERSION, createProject, type Project } from '@savig/engine';
 import {
   describeVersionReport,
   exportLottie,
@@ -42,6 +43,7 @@ import {
   isFlaArchive,
   isPsd,
   importPsd,
+  sniffImage,
   type AssetBinaries,
   type VersionReport,
 } from '@savig/services';
@@ -88,6 +90,11 @@ Commands:
                                (.fla from CS5 on, or an XFL folder) or a Photoshop .psd / .psb
                                to a .savig (default: beside it, same name). What can't carry
                                over is listed on stderr.
+                               A video (.mp4, .mov, .webm, …; needs ffmpeg) becomes a document
+                               at its picture size: a reference layer of its pictures (never
+                               exported; --visible to draw them) and its sound (--mute leaves
+                               it out). --fps n (default 24), --every n (a picture every n
+                               frames), --from s, --length s, --width px (default 1280).
   version                      Print the Savig and file format versions (also --version).
 
 Export html uses the document's publish settings (scale, autoplay, preloader, …).
@@ -114,6 +121,10 @@ const OPTIONS = {
   from: { type: 'string' },
   to: { type: 'string' },
   once: { type: 'boolean' },
+  every: { type: 'string' },
+  length: { type: 'string' },
+  mute: { type: 'boolean' },
+  visible: { type: 'boolean' },
   json: { type: 'boolean' },
   check: { type: 'boolean' },
   outline: { type: 'boolean' },
@@ -162,6 +173,48 @@ function isProjectJson(v: unknown): boolean {
   const o = v as Record<string, unknown>;
   const meta = o.meta as Record<string, unknown> | undefined;
   return !!meta && typeof meta.version === 'number' && Array.isArray(o.assets);
+}
+
+const VIDEO_FILE = /\.(mp4|m4v|mov|webm|mkv|avi|ogv)$/i;
+
+/** `savig import clip.mp4` (roadmap 19): a new document at the video's picture size holding the
+ *  clip as a frame layer of pictures (a reference layer unless --visible) plus its sound. */
+function importVideoFile(file: string, opts: Opts, io: CliIO): number {
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(readFileSync(file));
+  } catch (e) {
+    throw new InputError(`cannot read ${file}: ${(e as Error).message}`);
+  }
+  const fps = Math.min(120, Math.max(1, num(opts, 'fps', 24)!));
+  const every = Math.max(1, Math.round(num(opts, 'every', 1)!));
+  const from = num(opts, 'from');
+  const length = num(opts, 'length');
+  let decoded;
+  try {
+    decoded = decodeVideo(file, bytes, {
+      fps: fps / every,
+      maxWidth: num(opts, 'width', 1280)!,
+      ...(from !== undefined ? { start: from } : {}),
+      ...(length !== undefined ? { duration: length } : {}),
+      audio: !opts.mute,
+    });
+  } catch (e) {
+    throw new InputError(`${file}: ${(e as Error).message.replace(/^savig\/core: /, '')}`);
+  }
+  const size = sniffImage(decoded.frames[0]);
+  if (!size) throw new InputError(`${file}: the decoded pictures could not be read`);
+  const name = file.replace(/^.*[\\/]/, '').replace(VIDEO_FILE, '') || 'Video';
+  const seconds = (decoded.frames.length * every) / fps;
+  const base = createProject({ name, width: size.width, height: size.height, fps, duration: seconds, durationMode: 'manual' });
+  const r = addVideoReference(base, {
+    frames: decoded.frames, hold: every, start: 0, x: 0, y: 0, name, guide: !opts.visible,
+    ...(decoded.audio ? { audio: decoded.audio } : {}),
+  });
+  const out = opts.output ? resolve(opts.output) : resolve(file).replace(VIDEO_FILE, '.savig');
+  write(out.toLowerCase().endsWith('.savig') ? out : `${out}.savig`, saveSavig({ project: r.project, binaries: r.binaries ?? {} }), io);
+  if (!opts.mute && !decoded.audio) io.err('warning: the clip has no sound.\n');
+  return 0;
 }
 
 /** Read a .savig, a ShortDoc .json or a project .json. With `strict`, schema problems stop here. */
@@ -298,6 +351,7 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
       return opts.check && result.needsUpgrade ? 1 : 0;
     }
     case 'import': {
+      if (VIDEO_FILE.test(file)) return importVideoFile(file, opts, io);
       const loaded = load(file, true);
       if (loaded.kind !== 'lottie' && loaded.kind !== 'animate' && loaded.kind !== 'photoshop') {
         throw new InputError(`${file} is not a Lottie animation (.json or .lottie), an Animate document (.fla or XFL folder) or a Photoshop document (.psd or .psb)`);
