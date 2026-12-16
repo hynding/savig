@@ -107,6 +107,7 @@ import { createUserCommandsSlice } from './slices/userCommandsSlice';
 import { createFilterSlice } from './slices/filterSlice';
 import { createFilterPresetSlice } from './slices/filterPresetSlice';
 import { createPublishSlice } from './slices/publishSlice';
+import { createEaseSlice } from './slices/easeSlice';
 import { createLibrarySlice } from './slices/librarySlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
@@ -2874,6 +2875,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createFilterSlice(set, get),
   ...createFilterPresetSlice(set, get),
   ...createPublishSlice(set, get),
+  ...createEaseSlice(set, get),
   ...createLibrarySlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),

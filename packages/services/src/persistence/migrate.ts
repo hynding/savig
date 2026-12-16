@@ -5,6 +5,7 @@ import { sanitizeInteractionsModel } from './sanitizeInteractions';
 import { sanitizeMasks } from './sanitizeMasks';
 import { sanitizeFilters } from './sanitizeFilters';
 import { sanitizePublish } from './sanitizePublish';
+import { sanitizeEases } from './sanitizeEases';
 import { sanitizeTweens } from './sanitizeTweens';
 import { sanitizeBones } from './sanitizeBones';
 import { sanitizeSkins } from './sanitizeSkins';
@@ -75,6 +76,8 @@ export const formatMigrations: readonly FormatMigration[] = [
   { to: '13.5.0', note: 'HTML publish settings', up: stampOnly },
   // 13.6.0: bitmap smoothing (ImageAsset.smoothing: false). An older 13.x build smooths every bitmap.
   { to: '13.6.0', note: 'Bitmap smoothing', up: stampOnly },
+  // 13.7.0: saved eases (Project.eases). An older 13.x build ignores them; keys already hold the curves.
+  { to: '13.7.0', note: 'Saved eases', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */
@@ -150,7 +153,7 @@ export function migrateProjectWithReport(doc: unknown): { project: Project; repo
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
   // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
   // the final migrated doc, then malformed mask fields.
-  return { project: sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))))))), report };
+  return { project: sanitizeEases(sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project)))))))))))))))))))))))), report };
 }
 
 export function migrateProject(doc: unknown): Project {
