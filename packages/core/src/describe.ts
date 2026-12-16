@@ -2,6 +2,7 @@
  *  parsing raw JSON. Pure; root + symbol assets covered. */
 import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of, describeDriverSource, CAMERA_FOCAL } from '@savig/engine';
 import { textFieldPlaceholders } from '@savig/engine';
+import { describePublish } from './publish';
 import type { Asset, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
@@ -235,6 +236,7 @@ export function describeProject(project: Project): string {
   if (project.markers?.length) lines.push(`Markers: ${markerList(project.markers)}`);
   if (project.guides?.length) lines.push(`Guides: ${project.guides.map((g) => `${g.axis}=${g.pos}`).join(', ')}`);
   lines.push(...describeLibraryFolders(project));
+  lines.push(...describePublish(project));
   lines.push(...describeSwatches(project));
   const tables = project.assets.filter((a) => a.kind === 'data');
   if (tables.length) lines.push(`Data tables: ${tables.map((t) => `${t.id} "${t.name}" ${t.rows.length} rows [${t.columns.join(', ')}]`).join('; ')}`);

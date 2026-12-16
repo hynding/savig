@@ -3,7 +3,7 @@
  *  `@savig/services`, the same code the editor and the MCP server use. `runCli` takes argv and
  *  output sinks and returns the exit code, so it is unit-testable without a process. */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, extname, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compileShort, decompileProject, describeProject, documentOutlineText, isolateScene, validateProject, type ShortDoc } from '@savig/core';
 import { checkProjectJson, checkShortDoc, formatSchemaIssues, type SchemaIssue } from '@savig/core/schema';
@@ -14,6 +14,8 @@ import {
   renderFramePng,
   renderGif,
   renderSpriteSheet,
+  renderAnimatedImage,
+  renderFrameSequence,
   migrateFile,
   installNodeTextMetrics,
   type Region,
@@ -62,6 +64,11 @@ Commands:
   sheet <file> -o out.png      Contact sheet. --count n (default 9) or --times 0,0.5,1;
                                --columns n, --cell-width px (default 200).
   gif <file> -o out.gif        Animated GIF. --fps n, --width px (default 480).
+  apng <file> -o out.png       Lossless animated PNG, transparent unless --background.
+  webp <file> -o out.webp      Lossless animated WebP, transparent unless --background.
+                               Both: --fps n (max 60), --width px (default artboard), --once.
+  frames <file> -o dir|out.zip One image per frame (name_0001.png …) in a new folder or a
+                               zip. --format png|svg, --fps n, --width px, --from n, --to n.
   export <file> -o out --format <format>
                                html (zip with index.html + runtime), svg (SMIL), css-svg,
                                static-svg, lottie (.json), sprite-sheet (zip: png + atlas),
@@ -74,7 +81,9 @@ Commands:
                                it, same name). What can't carry over is listed on stderr.
   version                      Print the Savig and file format versions (also --version).
 
-Preview options (render, sheet, gif):
+Export html uses the document's publish settings (scale, autoplay, preloader, …).
+
+Preview options (render, sheet, gif; --scene also for apng, webp, frames):
   --scene <id|index>           Only that scene, timed from its own start.
   --region x,y,w,h             Zoom in on part of the artboard (artboard units).
   --background <color>         Paint behind the frame (default white).
@@ -93,6 +102,9 @@ const OPTIONS = {
   region: { type: 'string' },
   background: { type: 'string' },
   format: { type: 'string' },
+  from: { type: 'string' },
+  to: { type: 'string' },
+  once: { type: 'boolean' },
   json: { type: 'boolean' },
   check: { type: 'boolean' },
   outline: { type: 'boolean' },
@@ -316,6 +328,45 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
       const out = needOutput(opts, 'gif');
       const project = preview(load(file, true).project, opts);
       write(out, renderGif(project, { fps: num(opts, 'fps'), width: num(opts, 'width', 480), region: region(opts), background: opts.background }), io);
+      return 0;
+    }
+    case 'apng':
+    case 'webp': {
+      const out = needOutput(opts, command);
+      const project = preview(load(file, true).project, opts);
+      try {
+        const r = renderAnimatedImage(project, command, { fps: num(opts, 'fps'), width: num(opts, 'width'), loop: !opts.once, background: opts.background });
+        write(out, r.bytes, io);
+        io.out(`${r.frameCount} frames at ${r.fps} fps, ${r.width}×${r.height}px\n`);
+      } catch (e) {
+        throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
+      }
+      return 0;
+    }
+    case 'frames': {
+      const out = needOutput(opts, 'frames');
+      const format = opts.format ?? 'png';
+      if (format !== 'png' && format !== 'svg') throw new UsageError('frames --format must be png or svg (JPEG frames: use the editor)');
+      const project = preview(load(file, true).project, opts);
+      let r;
+      try {
+        r = renderFrameSequence(project, { format, fps: num(opts, 'fps'), width: num(opts, 'width'), from: num(opts, 'from'), to: num(opts, 'to'), background: opts.background });
+      } catch (e) {
+        throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
+      }
+      if (/\.zip$/i.test(out)) write(out, r.zip(), io);
+      else {
+        mkdirSync(out, { recursive: true });
+        for (const f of r.files) {
+          try {
+            writeFileSync(join(out, f.name), f.bytes, { flag: 'wx' });
+          } catch (e) {
+            if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new UsageError(`${join(out, f.name)} already exists; pick a new folder`);
+            throw e;
+          }
+        }
+        io.out(`Wrote ${r.files.length} frames to ${out}\n`);
+      }
       return 0;
     }
     case 'export': {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
@@ -113,6 +113,22 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     expect(cli('gif', doc, '-o', join(dir, 'a.gif'), '--fps', '4', '--width', '60', '--scene', 'Two').code).toBe(2);
     expect(cli('gif', doc, '-o', join(dir, 'a.gif'), '--fps', '4', '--width', '60').code).toBe(0);
     expect(readFileSync(join(dir, 'a.gif')).subarray(0, 3).toString()).toBe('GIF');
+  });
+
+  it('writes APNG, animated WebP and frame sequences (roadmap 17)', () => {
+    const { dir, doc } = setup();
+    const a = cli('apng', doc, '-o', join(dir, 'a.png'), '--fps', '4', '--width', '40');
+    expect(a.code).toBe(0);
+    expect(a.out).toMatch(/frames at 4 fps, 40×/);
+    expect(isPng(join(dir, 'a.png'))).toBe(true);
+    expect(cli('webp', doc, '-o', join(dir, 'a.webp'), '--fps', '2', '--width', '40', '--once').code).toBe(0);
+    expect(readFileSync(join(dir, 'a.webp')).subarray(8, 12).toString()).toBe('WEBP');
+    const f = cli('frames', doc, '-o', join(dir, 'seq'), '--fps', '2', '--width', '30', '--from', '1', '--to', '2');
+    expect(f.code).toBe(0);
+    expect(readdirSync(join(dir, 'seq'))).toHaveLength(2);
+    expect(cli('frames', doc, '-o', join(dir, 'seq'), '--fps', '2', '--width', '30', '--from', '1', '--to', '2').code).toBe(2);
+    expect(cli('frames', doc, '-o', join(dir, 'seq.zip'), '--format', 'svg', '--fps', '1').code).toBe(0);
+    expect(cli('frames', doc, '-o', join(dir, 'x'), '--format', 'jpeg').code).toBe(2);
   });
 
   it('exports every format', () => {

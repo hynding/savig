@@ -110,12 +110,12 @@ asks once (System Settings > Privacy & Security > Open Anyway) and Windows Smart
 `@savig/core` is a headless, store-free API over the same project model the editor uses:
 builders for every feature, a compact JSON DSL (`compileShort` / `decompileProject`), `describe`
 and `validate`, templates and macros. `@savig/core/node` adds rendering to PNG (resvg), GIF,
-sprite sheets and animated SVG in Node.
+APNG, animated WebP, frame sequences, sprite sheets and animated SVG in Node.
 
 `@savig/mcp` wraps it as a stdio [Model Context Protocol](https://modelcontextprotocol.io) server
 with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, scenes, audio,
-behaviors, lip sync, `render_frame`, `render_gif`, `render_contact_sheet`, `export_svg`,
-`export_lottie`, and more). The render tools can show one scene or zoom in on a region. Most
+behaviors, lip sync, `render_frame`, `render_gif`, `render_apng`, `render_webp`, `render_frames`,
+`render_contact_sheet`, `export_svg`, `export_lottie`, `export_html` with `set_publish_settings`, and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
@@ -171,6 +171,8 @@ pnpm savig describe hero.savig
 pnpm savig sheet hero.savig -o sheet.png --count 12 --scene 2
 pnpm savig render hero.savig -o frame.png --time 1.5 --region 100,50,200,200
 pnpm savig gif hero.savig -o hero.gif --fps 12
+pnpm savig apng hero.savig -o hero.png --fps 24   # also webp; transparent, --once plays once
+pnpm savig frames hero.savig -o frames/ --from 1 --to 48   # hero_0001.png …; -o x.zip, --format svg
 pnpm savig export hero.json --format savig -o hero.savig   # also html, svg, css-svg, static-svg, lottie, sprite-sheet
 pnpm savig migrate old.savig --check     # file format and whether it needs upgrading (exit 1 if so)
 pnpm savig migrate old.savig             # upgrade in place, keeping old.v12.savig; -o to write elsewhere
