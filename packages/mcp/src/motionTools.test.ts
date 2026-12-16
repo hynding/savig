@@ -31,3 +31,15 @@ describe('paste_motion (roadmap 19)', () => {
     expect(() => runTool(s, 'paste_motion', { fromId: 'a', toIds: ['nope'] })).toThrow(/no object/);
   });
 });
+
+describe('set_accessibility (roadmap 19)', () => {
+  it('names a button and clears it again', () => {
+    const s = session();
+    runTool(s, 'set_accessibility', { ids: ['a'], name: 'Spin it', tabIndex: 1 });
+    expect(s.project.objects[0].a11y).toEqual({ name: 'Spin it', tabIndex: 1 });
+    runTool(s, 'set_accessibility', { ids: ['a'], name: null, tabIndex: null });
+    expect(s.project.objects[0].a11y).toBeUndefined();
+    runTool(s, 'set_publish_settings', { description: 'A spinning box', reducedMotion: 'pause' });
+    expect(s.project.publish?.html).toEqual({ description: 'A spinning box', reducedMotion: 'pause' });
+  });
+});

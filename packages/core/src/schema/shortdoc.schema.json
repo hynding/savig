@@ -563,6 +563,10 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
+        },
         "depth": {
           "type": "number",
           "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
@@ -1339,6 +1343,30 @@
       ],
       "description": "Blend modes (spec 2026-11-15-blend-modes): how an object's pixels combine with what is drawn beneath it — CSS/SVG `mix-blend-mode`. 'normal' is never stored (absent = normal)."
     },
+    "ObjectAccessibility": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "What a screen reader announces (aria-label)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Longer description, read after the name."
+        },
+        "tabIndex": {
+          "type": "number",
+          "description": "Keyboard order, 1 = first. Buttons without it follow the drawing order after numbered ones; on another object it makes it focusable."
+        },
+        "hidden": {
+          "type": "boolean",
+          "const": true,
+          "description": "Decoration: hidden from screen readers."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Accessibility for one object in published HTML (roadmap 19)."
+    },
     "PropertyModifier": {
       "type": "object",
       "properties": {
@@ -1826,6 +1854,10 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
+        },
         "depth": {
           "type": "number",
           "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
@@ -2248,6 +2280,10 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
         },
         "depth": {
           "type": "number",
@@ -2712,6 +2748,10 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
         },
         "depth": {
           "type": "number",
@@ -3334,6 +3374,10 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
         },
         "depth": {
           "type": "number",
@@ -4047,6 +4091,10 @@
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
         },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
+        },
         "depth": {
           "type": "number",
           "description": "Camera depth (roadmap 16, spec 2026-12-14-camera-depth): px behind (+) or in front of (−) the camera's focal plane, so camera pans and zooms parallax it (1000 pans at half speed, −500 at double). A group's or frame layer's depth applies to everything in it. Ignored inside symbols."
@@ -4461,6 +4509,10 @@
             }
           ],
           "description": "Blend mode (spec 2026-11-15-blend-modes): how this object (a frame layer: all its drawings, as one) combines with what is beneath — 'multiply', 'screen', 'overlay', … Absent = normal."
+        },
+        "a11y": {
+          "$ref": "#/definitions/ObjectAccessibility",
+          "description": "Accessibility for published HTML (roadmap 19): screen-reader name and description, keyboard order, or hidden for decoration. Top-level objects only."
         },
         "depth": {
           "type": "number",
@@ -5016,6 +5068,18 @@
         "title": {
           "type": "string",
           "description": "Page title (default: the document name)."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the animation for screen readers (roadmap 19)."
+        },
+        "reducedMotion": {
+          "type": "string",
+          "enum": [
+            "play",
+            "pause"
+          ],
+          "description": "Visitors who ask their system for reduced motion (roadmap 19): 'pause' starts paused on the poster frame until they click; absent or 'play' plays as usual."
         },
         "separateFiles": {
           "type": "boolean",

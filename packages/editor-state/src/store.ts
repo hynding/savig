@@ -119,6 +119,7 @@ import { createLibrarySlice } from './slices/librarySlice';
 import { createShapeModifySlice } from './slices/shapeModifySlice';
 import { createMotionClipSlice } from './slices/motionClipSlice';
 import { createPlayRangeSlice } from './slices/playRangeSlice';
+import { createA11ySlice } from './slices/a11ySlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
 
@@ -2907,6 +2908,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createShapeModifySlice(set, get),
   ...createMotionClipSlice(set, get),
   ...createPlayRangeSlice(set, get),
+  ...createA11ySlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),
 

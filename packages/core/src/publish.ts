@@ -6,7 +6,7 @@ import type { HtmlPublishSettings, Project } from '@savig/engine';
 /** A settings patch: a value sets the field, null clears it, absent leaves it. */
 export type HtmlPublishPatch = { [K in keyof HtmlPublishSettings]?: HtmlPublishSettings[K] | null };
 
-const KEYS = ['scale', 'align', 'background', 'autoplay', 'loop', 'posterTime', 'preloader', 'title', 'separateFiles'] as const;
+const KEYS = ['scale', 'align', 'background', 'autoplay', 'loop', 'posterTime', 'preloader', 'title', 'separateFiles', 'description', 'reducedMotion'] as const;
 
 /** Merge `patch` into the document's HTML publish settings (`replace: true` starts from none).
  *  Empty settings remove `publish` so the export is the plain page again. */

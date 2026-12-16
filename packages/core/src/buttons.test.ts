@@ -25,7 +25,8 @@ describe('createButton', () => {
     expect([p.objects[0].anchorX, p.objects[0].anchorY]).toEqual([50, 30]);
     const leaves = flattenInstances(p, 0);
     expect(leaves.map((l) => [l.renderId, l.exposed])).toEqual([['btn/face', true], ['btn/glow', false]]);
-    expect(validateProject(p)).toEqual([]);
+    // Only the accessibility nudge: the new button has no screen-reader name yet (roadmap 19).
+    expect(validateProject(p).map((i) => i.code)).toEqual(['unnamed-button']);
     expect(describeProject(p)).toContain('BUTTON states: glow=over/down');
   });
 
@@ -54,6 +55,6 @@ describe('setButtonStates / setSymbolButton', () => {
   it('validate flags unknown states', () => {
     const p = createButton(scene(), ['face'], { symbolId: 'b' });
     const bad = { ...p, assets: p.assets.map((a) => (a.id === 'b' && a.kind === 'symbol' ? { ...a, objects: [{ ...a.objects[0], buttonStates: ['hover'] as never }] } : a)) };
-    expect(validateProject(bad).map((i) => i.code)).toEqual(['button-state-unknown']);
+    expect(validateProject(bad).map((i) => i.code).filter((c) => c !== 'unnamed-button')).toEqual(['button-state-unknown']);
   });
 });

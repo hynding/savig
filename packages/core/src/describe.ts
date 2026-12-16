@@ -84,6 +84,9 @@ function describeObject(project: Project, o: SceneObject): string {
     parts.push(`layer opacity=${o.tracks.opacity?.length ? `keyed@[${o.tracks.opacity.map((k) => `${round(k.time)}:${round(k.value)}`).join(',')}]` : round(o.base.opacity)}`);
   }
   // Camera depth (roadmap 16): "depth=1000 (pans 50%)" / "ATTACHED to camera".
+  // Accessibility (roadmap 19): a11y="Play" tab=1, or a11y=hidden.
+  if (o.a11y?.hidden) parts.push('a11y=hidden');
+  else if (o.a11y) parts.push([o.a11y.name ? `a11y=${JSON.stringify(o.a11y.name)}` : 'a11y', o.a11y.tabIndex ? `tab=${o.a11y.tabIndex}` : '', o.a11y.description ? 'described' : ''].filter(Boolean).join(' '));
   if (o.attachToCamera) parts.push('ATTACHED to camera');
   else if (typeof o.depth === 'number') parts.push(`depth=${o.depth} (pans ${Math.round((CAMERA_FOCAL / (CAMERA_FOCAL + o.depth)) * 100)}%)`);
   if (o.tags?.length) parts.push(`tags=[${o.tags.join(', ')}]`);

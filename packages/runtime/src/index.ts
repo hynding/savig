@@ -27,6 +27,7 @@ import type {
   SessionHost,
 } from '@savig/engine';
 import { applyProjectFrame, applyTextFields } from './frame';
+import { applyAccessibility, prefersReducedMotion } from './a11y';
 
 /** Real glyph widths for text fields that re-wrap in the player (canvas measureText). */
 function installCanvasTextMeasurer(doc: Document): void {
@@ -51,6 +52,13 @@ interface CreateOptions {
   /** Seconds: with autoplay off, the frame shown until the first click (playback then starts
    *  from the beginning, in step with the audio). */
   posterTime?: number;
+  /** Roadmap 19: 'pause' = when the visitor asks for reduced motion, start paused like
+   *  `autoplay: false`. Absent = play as usual (parity). */
+  reducedMotion?: 'pause';
+  /** Roadmap 19: the published page's title and description, read by screen readers for the
+   *  whole picture. */
+  label?: string;
+  description?: string;
 }
 
 const POINTER_KINDS: readonly PointerEventKind[] = ['click', 'pointerdown', 'pointerup'];
@@ -113,6 +121,9 @@ function create(options: CreateOptions): void {
     if (id) nodes.set(id, node);
   });
 
+  // Screen-reader names, keyboard focus and descriptions (roadmap 19).
+  const accessible = applyAccessibility(svg, nodes, project, { label: options.label, description: options.description });
+
   let clock = createClock();
   let interactiveSession: InteractiveSession | null = null;
 
@@ -128,8 +139,9 @@ function create(options: CreateOptions): void {
   // to true (existing, pre-M9 behavior: every export autoplays); `host.pause()` clears it,
   // `host.play()` sets it back (so an explicit `play` in the SAME initial handler, or later,
   // still autoplays/resumes normally).
-  let autoplayIntent = options.autoplay !== false;
-  const poster = options.autoplay === false && options.posterTime !== undefined && Number.isFinite(options.posterTime) && options.posterTime > 0
+  const clickToPlay = options.autoplay === false || (options.reducedMotion === 'pause' && prefersReducedMotion(typeof window === 'undefined' ? null : window));
+  let autoplayIntent = !clickToPlay;
+  const poster = clickToPlay && options.posterTime !== undefined && Number.isFinite(options.posterTime) && options.posterTime > 0
     ? Math.min(options.posterTime, duration > 0 ? duration : options.posterTime)
     : 0;
   if (poster > 0) clock = seek(clock, poster);
@@ -235,6 +247,16 @@ function create(options: CreateOptions): void {
         if (owner && buttons.has(owner) && node instanceof SVGElement) node.style.cursor = 'pointer';
       }
     }
+    // Keyboard: Enter or Space on a focused button presses it like a click (roadmap 19).
+    for (const [objectId, { el, role }] of accessible) {
+      if (role !== 'button') continue;
+      el.addEventListener('keydown', (e: Event) => {
+        const k = (e as KeyboardEvent).key;
+        if (k !== 'Enter' && k !== ' ') return;
+        e.preventDefault();
+        for (const kind of ['pointerdown', 'pointerup', 'click'] as const) session.firePointer(kind, [objectId]);
+      });
+    }
     svg.addEventListener('pointerover', (e: Event) => {
       const chain = chainFromTarget(e.target);
       session.pointerAt(chain.length > 0 ? chain : null);
@@ -267,7 +289,7 @@ function create(options: CreateOptions): void {
   if (autoplayIntent) {
     clock = play(clock, performance.now() / 1000);
     createAudioStarter(expandAudioClips(project), project.audioTracks, audio)();
-  } else if (options.autoplay === false) {
+  } else if (clickToPlay) {
     // Click to play (publish setting): the first click or tap starts playback and audio.
     const doc = svg.ownerDocument;
     const start = (): void => {

@@ -85,9 +85,9 @@ describe('SavigRuntime.create interactivity', () => {
     };
   }
 
-  function runtime(): { create: (options: { svg: SVGSVGElement; project: Project; audio: Record<string, string> }) => void } {
+  function runtime(): { create: (options: { svg: SVGSVGElement; project: Project; audio: Record<string, string>; label?: string; description?: string }) => void } {
     return (globalThis as unknown as {
-      SavigRuntime: { create: (options: { svg: SVGSVGElement; project: Project; audio: Record<string, string> }) => void };
+      SavigRuntime: { create: (options: { svg: SVGSVGElement; project: Project; audio: Record<string, string>; label?: string; description?: string }) => void };
     }).SavigRuntime;
   }
 
@@ -318,4 +318,54 @@ describe('SavigRuntime.create interactivity', () => {
     raf.flush(); // painted on the next frame while playing (immediately when paused)
     expect(node('btn/glow').getAttribute('visibility')).toBe('visible');
   });
+
+  it('accessibility (roadmap 19): clickable objects become named buttons that Enter presses', () => {
+    const project = createProject();
+    const asset = createVectorAsset('rect');
+    project.assets.push(asset);
+    project.objects.push(
+      createSceneObject(asset.id, {
+        id: 'o1',
+        name: 'Box',
+        a11y: { name: 'Fade the box', description: 'Makes it see-through', tabIndex: 2 },
+        behaviors: [{ id: 'b1', event: 'click', actions: [{ kind: 'setOpacity', args: { value: '0.25' } }] }],
+      }),
+      createSceneObject(asset.id, { id: 'o2', a11y: { hidden: true } }),
+    );
+    const svg = buildSvg(['o1', 'o2']);
+    const raf = stubRaf();
+    runtime().create({ svg, project, audio: {}, label: 'Demo', description: 'A box that fades' });
+    raf.flush();
+
+    const node = svg.querySelector('[data-savig-object="o1"]')!;
+    const button = node.parentElement!;
+    expect(button.getAttribute('role')).toBe('button');
+    expect(button.getAttribute('aria-label')).toBe('Fade the box');
+    expect(button.getAttribute('tabindex')).toBe('2');
+    expect(svg.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe('Makes it see-through');
+    expect(svg.querySelector('[data-savig-object="o2"]')!.parentElement!.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.getAttribute('aria-label')).toBe('Demo');
+    expect(svg.getAttribute('role')).toBeNull(); // it has a button, so it is not one flat image
+
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    raf.flush();
+    expect(node.getAttribute('opacity')).toBe('0.25');
+  });
+
+  it('accessibility: a still picture with a description reads as one image; plain projects are untouched', () => {
+    const project = createProject();
+    const asset = createVectorAsset('rect');
+    project.assets.push(asset);
+    project.objects.push(createSceneObject(asset.id, { id: 'o1' }));
+    const plain = buildSvg(['o1']);
+    stubRaf();
+    runtime().create({ svg: plain, project, audio: {} });
+    expect(plain.outerHTML).not.toMatch(/role=|aria-|<desc/);
+
+    const svg = buildSvg(['o1']);
+    runtime().create({ svg, project, audio: {}, label: 'Box', description: 'A red box' });
+    expect(svg.getAttribute('role')).toBe('img');
+    expect(svg.getAttribute('aria-label')).toBe('Box');
+  });
 });
+

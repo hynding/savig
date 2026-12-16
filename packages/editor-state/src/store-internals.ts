@@ -928,6 +928,9 @@ export interface EditorState {
   /** Move the loop range's ends (1-based frames; swapped when reversed). No-op while off. */
   setPlayRangeFrames(first: number, last: number): void;
   toggleFrameThumbnails(): void;
+  /** Accessibility for published HTML (roadmap 19) on `ids` (default the selection); null, '' or
+   *  false clears a field. One undo step. */
+  setAccessibility(patch: { name?: string | null; description?: string | null; tabIndex?: number | null; hidden?: boolean | null }, ids?: string[]): void;
   /** Turn the Stage view (roadmap 19); 0 resets. Normalised to (-180, 180]. */
   setViewRotation(deg: number): void;
   /** Paste Motion / Paste Properties (roadmap 19): paste the clipboard's chosen parts onto every
