@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -896,6 +896,9 @@ export interface EditorState {
    *  offset / rotation / scale (merged over the current fill), or with null go back to the plain
    *  fill. One undo step. */
   setBitmapFill(fill: (Partial<BitmapFill> & { imageId?: string }) | null): void;
+  /** Modify › Shape (roadmap 19): Smooth, Straighten, Optimize Curves or Expand Fill / Inset
+   *  every selected path, one undo step; returns how many shapes changed (0 toasts why). */
+  modifyShape(op: ShapeModifyOp): number;
   /** Library management (roadmap 17): copy a symbol (own shapes, same folder); returns its id. */
   duplicateSymbol(symId: string): string | undefined;
   /** A new empty symbol, opened for editing (Animate's New Symbol); returns its id. */

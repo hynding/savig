@@ -26,6 +26,7 @@ export * from './path';
 export * from './primitives';
 export * from './brush';
 export * from './pencil';
+export * from './shapeModify';
 export * from './geom/arcLength';
 export * from './geom/simplify';
 export * from './geom/boolean';

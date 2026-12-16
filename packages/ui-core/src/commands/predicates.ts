@@ -45,6 +45,19 @@ export const vectorSelected = (s: EditorState): boolean => {
   return s.history.present.assets.find((a) => a.id === obj.assetId)?.kind === 'vector';
 };
 
+/** Modify › Shape (roadmap 19): some selected object is an unlocked vector path. Cheap flag
+ *  reads only; the store's modifyShape gates the rest (morphs, skins, booleans) with a toast. */
+export const canModifyShape = (s: EditorState): boolean => {
+  const objects = selectActiveObjects(s);
+  const assets = s.history.present.assets;
+  return s.selectedObjectIds.some((id) => {
+    const o = objects.find((obj) => obj.id === id);
+    if (!o || o.locked || o.isGroup) return false;
+    const a = assets.find((x) => x.id === o.assetId);
+    return a?.kind === 'vector' && a.shapeType === 'path';
+  });
+};
+
 /** Trace Bitmap (roadmap 11): exactly one unlocked picture (image object) selected — the same
  *  condition under which the Inspector shows its Trace Bitmap section. */
 export const canTraceBitmap = (s: EditorState): boolean => {

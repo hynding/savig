@@ -1,4 +1,5 @@
 import type { CommandHost } from '@savig/ui-core';
+import type { ShapeDialogKind } from '@savig/ui-core';
 import { requestCloseTab, requestNewProject } from './confirmReplace';
 import * as fileOps from './fileOps';
 import { saveToCloudFlow } from './cloud/cloudActions';
@@ -14,6 +15,8 @@ export interface OverlayApi {
   openExportVideo: (opts?: { format?: 'gif' | 'sprites' | 'apng' | 'webp' | 'frames' | 'html' }) => void;
   openGettingStarted: () => void;
   openCloud: () => void;
+  /** Modify › Shape options (roadmap 19). */
+  openShapeDialog?: (kind: ShapeDialogKind) => void;
   closeOverlay: () => void;
 }
 
@@ -36,6 +39,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     openPalette: overlay.openPalette,
     openShortcuts: overlay.openShortcuts,
     openAbout: overlay.openAbout,
+    ...(overlay.openShapeDialog ? { openShapeDialog: overlay.openShapeDialog } : {}),
     openTemplates: overlay.openTemplates,
     openExportVideo: overlay.openExportVideo,
     openGettingStarted: overlay.openGettingStarted,

@@ -15,6 +15,7 @@ export * from './viewmodels/inspector';
 export * from './viewmodels/drivers';
 export * from './viewmodels/cameraDepth';
 export * from './viewmodels/sound';
+export * from './viewmodels/shapeDialog';
 export * from './viewmodels/timeline';
 export * from './viewmodels/graphEditor';
 export * from './viewmodels/layersPanel';

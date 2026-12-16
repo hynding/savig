@@ -116,6 +116,7 @@ import { createPinWarpSlice } from './slices/pinWarpSlice';
 import { createWeightPaintSlice } from './slices/weightPaintSlice';
 import { createBrushLibrarySlice } from './slices/brushLibrarySlice';
 import { createLibrarySlice } from './slices/librarySlice';
+import { createShapeModifySlice } from './slices/shapeModifySlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
 
@@ -2900,6 +2901,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createWeightPaintSlice(set, get),
   ...createBrushLibrarySlice(set, get),
   ...createLibrarySlice(set, get),
+  ...createShapeModifySlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),
 
