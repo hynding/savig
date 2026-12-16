@@ -37,3 +37,13 @@ describe('shape tools (roadmap 19)', () => {
     expect(() => runTool(s, 'expand_fill', { objectId: 'nope', distance: 2 })).toThrow(/no object/);
   });
 });
+
+describe('set_style strokeScale (roadmap 19)', () => {
+  it('sets and clears the stroke scale mode', () => {
+    const s = session();
+    runTool(s, 'set_style', { objectId: 'sq', stroke: '#000', strokeWidth: 2, strokeScale: 'none' });
+    expect(asset(s).style.strokeScale).toBe('none');
+    runTool(s, 'set_style', { objectId: 'sq', strokeScale: 'normal' });
+    expect(asset(s).style.strokeScale).toBeUndefined();
+  });
+});

@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS } from '@savig/engine';
+import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -422,6 +422,9 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
   }
 
   for (const a of project.assets) {
+    if (a.kind === 'vector' && a.style.strokeScale !== undefined && !STROKE_SCALE_MODES.includes(a.style.strokeScale)) {
+      issues.push({ severity: 'warn', code: 'stroke-scale', message: `shape asset "${a.id}" has an unknown strokeScale "${String(a.style.strokeScale)}" (use none, horizontal, vertical or hairline); it scales normally`, objectId: a.id });
+    }
     if (a.kind !== 'symbol') continue;
     for (const [state, id] of Object.entries(a.buttonSounds ?? {})) {
       if (assets.get(id ?? '')?.kind !== 'audio') {

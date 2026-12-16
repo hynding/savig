@@ -1187,11 +1187,13 @@ const documentTools: ToolDef[] = [
   {
     name: 'set_style',
     description:
-      'Restyle an existing shape or text: fill, stroke (CSS colors or "none"), strokeWidth, strokeLinecap (butt/round/square), strokeLinejoin (miter/round/bevel); ' +
+      'Restyle an existing shape or text: fill, stroke (CSS colors or "none"), strokeWidth, strokeLinecap (butt/round/square), strokeLinejoin (miter/round/bevel), ' +
+      'strokeScale (shapes: how the stroke thickness follows the object\'s scale — normal, none = keeps its width, horizontal / vertical = follows one axis, hairline = always 1 px); ' +
       'text also takes fontSize, fontFamily, textAnchor (start/middle/end) and content. A new fill/stroke replaces that paint\'s gradient.',
     inputSchema: obj({
       objectId: str, fill: str, stroke: str, strokeWidth: num,
       strokeLinecap: { type: 'string', enum: ['butt', 'round', 'square'] }, strokeLinejoin: { type: 'string', enum: ['miter', 'round', 'bevel'] },
+      strokeScale: { type: 'string', enum: ['normal', 'none', 'horizontal', 'vertical', 'hairline'] },
       fontSize: num, fontFamily: str, textAnchor: { type: 'string', enum: ['start', 'middle', 'end'] }, content: str,
     }, ['objectId']),
     run(session, a) {

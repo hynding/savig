@@ -168,6 +168,7 @@ function describeObject(project: Project, o: SceneObject): string {
     const preset = WIDTH_PRESET_IDS.find((id) => JSON.stringify(WIDTH_PRESETS[id]) === JSON.stringify(profile));
     parts.push(`width ${preset ?? profile.map((s) => `${round(s.t)}:${round(s.w)}`).join(' ')}`);
   }
+  if (asset?.kind === 'vector' && asset.style.strokeScale) parts.push(`stroke-scale ${asset.style.strokeScale}`);
   if (o.symbolTime || o.symbolTimeTrack?.length) parts.push('time-remapped');
   if (o.trim) {
     const tracks = (['start', 'end', 'offset'] as const)
