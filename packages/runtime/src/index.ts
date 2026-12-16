@@ -28,6 +28,7 @@ import type {
 } from '@savig/engine';
 import { applyProjectFrame, applyTextFields } from './frame';
 import { applyAccessibility, prefersReducedMotion } from './a11y';
+import { createCaptionView } from './captions';
 
 /** Real glyph widths for text fields that re-wrap in the player (canvas measureText). */
 function installCanvasTextMeasurer(doc: Document): void {
@@ -127,9 +128,12 @@ function create(options: CreateOptions): void {
   let clock = createClock();
   let interactiveSession: InteractiveSession | null = null;
 
+  // Captions (roadmap 19): a caption line and a CC toggle when the project has a track.
+  const captions = createCaptionView(svg, project);
   const apply = (time: number): void => {
     // Button symbols: hovered/pressed instances paint their Over/Down state.
     applyProjectFrame(svg, nodes, project, time, interactiveSession ? { buttonStates: interactiveSession.buttonStates() } : undefined);
+    captions?.update(time);
   };
   // Autoplay intent (review fix — Important): `createSession` fires the initial `sceneStart`
   // event SYNCHRONOUSLY during construction, before the runtime has decided whether to autoplay.

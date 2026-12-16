@@ -22,6 +22,7 @@ export * from './persistence/sanitizeEases';
 export * from './persistence/sanitizeBitmapFills';
 export * from './persistence/sanitizeStrokeScale';
 export * from './persistence/sanitizeA11y';
+export * from './persistence/sanitizeCaptions';
 export * from './persistence/sanitizePinWarp';
 export * from './export/lottie';
 export * from './export/renderDocument';

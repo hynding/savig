@@ -45,6 +45,15 @@ function fakeDeps() {
 const opts = { format: 'mp4' as const, fps: 2, width: 100 };
 
 describe('exportVideo', () => {
+  it('asks the frame source to burn in captions only when the option is on (roadmap 19)', async () => {
+    for (const captions of [undefined, true]) {
+      const { deps } = fakeDeps();
+      const makeFrameSource = vi.fn(() => ({ frameSvg: (t: number) => `<svg data-t="${t}"/>` }));
+      await exportVideo(projectWith3s(), {}, { ...opts, captions }, () => {}, new AbortController().signal, { ...deps, makeFrameSource });
+      expect(makeFrameSource).toHaveBeenCalledWith(expect.anything(), { captions: captions === true });
+    }
+  });
+
   it('a native session with an OS H.264 encoder gets that encoder, sized to the output', async () => {
     const { calls, deps, ffmpeg } = fakeDeps();
     const native = { ...ffmpeg, h264Encoder: 'h264_videotoolbox' as const };

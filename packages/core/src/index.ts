@@ -53,6 +53,7 @@ export { setClipSound, addSymbolSound, removeSymbolSound, setButtonSound, type S
 export { modifyShape, smoothShape, straightenShape, optimizeShape, expandFill, softenFillEdges, applyStroke } from './shape';
 export { copyMotion, pasteMotion, transferMotion, type PasteMotionOptions } from './motion';
 export { setAccessibility, type AccessibilityPatch } from './a11y';
+export { addCaptions, removeCaptions, type AddCaptionsOptions } from './captions';
 export { setSymbolScale9, symbolContentBox } from './scale9';
 export { addGuide, setGuides, clearGuides } from './guides';
 export { createLibraryFolder, renameLibraryFolder, deleteLibraryFolder, moveToLibraryFolder } from './libraryFolders';

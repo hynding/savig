@@ -346,6 +346,9 @@ export interface EditorState {
   /** Timeline frame thumbnails (roadmap 19): frame-by-frame keys show a picture of their drawing.
    *  A persistent view preference. */
   frameThumbnails: boolean;
+  /** Captions (roadmap 19): the editor shows the current caption over the Stage. A persistent
+   *  view preference. */
+  showCaptions: boolean;
   /** Rich text (roadmap 17): the text object open for typing on the Stage and its selection
    *  (code points, start <= end). Null = not typing. Transient. */
   textEdit: { objectId: string; start: number; end: number } | null;
@@ -930,6 +933,14 @@ export interface EditorState {
   toggleFrameThumbnails(): void;
   /** Accessibility for published HTML (roadmap 19) on `ids` (default the selection); null, '' or
    *  false clears a field. One undo step. */
+  /** Captions (roadmap 19): add a track from SRT / WebVTT text (one undo step); returns its id,
+   *  or null (with a toast) when the text has no cues. */
+  importCaptions(text: string, opts?: { label?: string; lang?: string }): string | null;
+  /** Remove one track, or every track when `id` is left out (one undo step). */
+  removeCaptionTrack(id?: string): void;
+  /** The track the player and video use. */
+  setDefaultCaptionTrack(id: string): void;
+  toggleCaptions(): void;
   setAccessibility(patch: { name?: string | null; description?: string | null; tabIndex?: number | null; hidden?: boolean | null }, ids?: string[]): void;
   /** Turn the Stage view (roadmap 19); 0 resets. Normalised to (-180, 180]. */
   setViewRotation(deg: number): void;

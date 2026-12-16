@@ -421,6 +421,13 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
     }
   }
 
+  // Captions (roadmap 19): cues past the end of the movie never show.
+  const movieEnd = computeProjectDuration(project);
+  for (const t of project.captions ?? []) {
+    const late = t.cues.filter((c) => c.start >= movieEnd);
+    if (late.length && movieEnd > 0) issues.push({ severity: 'warn', code: 'caption-after-end', message: `caption track "${t.label}" has ${late.length} cue(s) starting after the movie ends (${Math.round(movieEnd * 100) / 100}s); they never show` });
+  }
+
   // Accessible published HTML (roadmap 19): a button with no name is announced by a fallback.
   for (const o of unnamedButtons(project)) {
     issues.push({ severity: 'warn', code: 'unnamed-button', message: `"${o.id}" can be clicked in the player but has no accessible name; screen readers will call it "${o.name || 'Button'}" (set_accessibility name)`, objectId: o.id });

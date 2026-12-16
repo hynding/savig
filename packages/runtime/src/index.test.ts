@@ -367,5 +367,27 @@ describe('SavigRuntime.create interactivity', () => {
     expect(svg.getAttribute('role')).toBe('img');
     expect(svg.getAttribute('aria-label')).toBe('Box');
   });
+
+  it('captions (roadmap 19): the cue at the time shows under the picture, and CC hides it', () => {
+    const project = createProject();
+    const asset = createVectorAsset('rect');
+    project.assets.push(asset);
+    project.objects.push(createSceneObject(asset.id, { id: 'o1' }));
+    project.captions = [{ id: 't', label: 'English', lang: 'en', cues: [{ start: 0.5, end: 1.5, text: 'Hello' }] }];
+    const svg = buildSvg(['o1']);
+    stubRaf();
+    runtime().create({ svg, project, audio: {} });
+    const box = document.querySelector('.savig-cc') as HTMLElement;
+    const seek = (globalThis as unknown as { savigSeek: (t: number) => void }).savigSeek;
+    seek(1);
+    expect(box.textContent).toBe('Hello');
+    expect(box.getAttribute('lang')).toBe('en');
+    seek(2);
+    expect(box.textContent).toBe('');
+    const toggle = document.querySelector('.savig-cc-toggle') as HTMLButtonElement;
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(box.hidden).toBe(true);
+  });
 });
 

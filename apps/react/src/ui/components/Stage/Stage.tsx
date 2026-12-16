@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth } from '@savig/engine';
+import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
+import { selectMasterTime } from '@savig/editor-state';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
 import type { BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
 import { guideSnapTargets, groupBBox, groupAABB, instanceAABB, entityAABB, isSymbolInstance, multiSelectionAABB, objectAABB, resolveObjectAnchor, nodeSnapVertices, type AABB } from '@savig/interaction';
@@ -2902,6 +2903,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
         </g>
       </svg>
       <StageRulers />
+      <StageCaption />
       {viewRotation !== 0 && !previewMode && (
         // View rotation (roadmap 19): the angle, and one click back to upright.
         <button
@@ -2938,3 +2940,16 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     </div>
   );
 }
+
+/** Captions (roadmap 19): the default track's cue at the playhead (master time), over the bottom
+ *  of the Stage, like the published player shows it. */
+function StageCaption() {
+  const text = useEditor((s) => (s.showCaptions ? captionTextAt(defaultCaptionTrack(s.history.present.captions), selectMasterTime(s)) : ''));
+  if (!text) return null;
+  return (
+    <div className={styles.caption} data-testid="stage-caption" aria-live="polite">
+      {text}
+    </div>
+  );
+}
+
