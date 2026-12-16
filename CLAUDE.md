@@ -23,7 +23,7 @@ pnpm lint                    # eslint .
 pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.generated.ts
 pnpm build:schema            # regenerate packages/core/src/schema/*.schema.json
 pnpm mcp                     # MCP server on stdio
-pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, apng, webp, frames, export, migrate, import
+pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, apng, webp, frames, export, migrate, import (Lottie, .fla)
 pnpm version:set 1.2.0       # set SAVIG_VERSION + root/desktop package.json together
 pnpm desktop                 # build + launch the Electron app (apps/desktop)
 pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first
@@ -57,7 +57,7 @@ Key places:
 - **Exporters** live in `services/src/export/`: `buildBundle.ts` (zip with `index.html` +
   `savig-runtime.js`), `animatedSvg.ts` (SMIL), `cssSvg.ts`, `lottie.ts`, `spriteSheet.ts`,
   `videoArgs.ts` (ffmpeg argv, shared by ffmpeg.wasm and the desktop native encoder). Node renders are in `core/src/node/`.
-  Importers are in `services/src/import/` (SVG, bitmaps, Lottie in `import/lottie/`).
+  Importers are in `services/src/import/` (SVG, bitmaps, Lottie in `import/lottie/`, Animate .fla / XFL in `import/xfl/`).
 - **Editor store.** `editor-state/src/store.ts`. Every edit goes through `commit(next)`, which
   pushes undo history and auto re-bakes shape tweens and bone springs (`autoRebake.ts`). Store
   actions are wrapped by `labelActions` (`historyLabels.ts`) so each undo step gets a name for the

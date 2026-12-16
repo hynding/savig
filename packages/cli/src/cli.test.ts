@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
@@ -219,5 +219,32 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     expect(isPng(join(dir, 'f.png'))).toBe(true);
     expect(cli('import', join(dir, 'box.savig'))).toMatchObject({ code: 1 });
   });
-});
 
+  it('import converts an Animate .fla or XFL folder, and every command reads one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-fla-'));
+    const docXml = '<DOMDocument width="120" height="60" frameRate="12"><timelines><DOMTimeline name="S"><layers><DOMLayer name="Art"><frames><DOMFrame index="0">' +
+      '<elements><DOMRectangleObject x="10" y="10" objectWidth="40" objectHeight="20"><fill><SolidColor color="#FF0000"/></fill></DOMRectangleObject>' +
+      '<DOMVideoInstance/></elements></DOMFrame></frames></DOMLayer></layers></DOMTimeline></timelines></DOMDocument>';
+    const fla = join(dir, 'Walk.fla');
+    writeFileSync(fla, zipSync({ 'DOMDocument.xml': strToU8(docXml) }));
+    const r = cli('import', fla);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('warning: VideoInstance elements were left out.');
+    expect(loadSavig(new Uint8Array(readFileSync(join(dir, 'Walk.savig')))).project.meta).toMatchObject({ name: 'Walk', width: 120, fps: 12 });
+    // An unpacked XFL folder, by folder or by its .xfl file.
+    const folder = join(dir, 'Run');
+    mkdirSync(folder);
+    writeFileSync(join(folder, 'DOMDocument.xml'), docXml);
+    writeFileSync(join(folder, 'Run.xfl'), 'PROXY-CS5');
+    expect(cli('import', folder).code).toBe(0);
+    expect(loadSavig(new Uint8Array(readFileSync(join(dir, 'Run.savig')))).project.meta.name).toBe('Run');
+    expect(cli('import', join(folder, 'Run.xfl'), '-o', join(dir, 'again')).code).toBe(0);
+    expect(existsSync(join(dir, 'again.savig'))).toBe(true);
+    expect(cli('describe', fla).out).toContain('Walk');
+    expect(cli('render', folder, '-o', join(dir, 'f.png')).code).toBe(0);
+    expect(isPng(join(dir, 'f.png'))).toBe(true);
+    const old = join(dir, 'Old.fla');
+    writeFileSync(old, new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    expect(cli('import', old)).toMatchObject({ code: 1, err: expect.stringContaining('CS4 or earlier') });
+  });
+});

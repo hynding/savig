@@ -128,7 +128,7 @@ behaviors, lip sync, `render_frame`, `render_gif`, `render_apng`, `render_webp`,
 `duplicate_symbol`, `new_symbol`, `set_bitmap`, `swap_bitmap`, `import_library_items`), `convert_to_frames`, saved eases (`save_ease`, `list_eases`,
 `delete_ease`; any `easing` also takes a preset name like `backOut`), painting (`brush_path` with the built-in brushes, `set_bitmap_fill`, `magic_wand`), Asset Warp pins (`add_warp_pin`, `move_warp_pin`, `remove_warp_pin`), painted bone weights (`paint_weights`, `get_skin_weights`, `set_skin_weights`), video reference import (`import_video`, needs ffmpeg), and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
-`.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
+`.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`) and Adobe Animate documents (`import_animate`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
 text, fonts, colors and names (`find`, `find_replace`), lists the whole document tree (`outline`),
 styles paragraph text and makes input fields (`set_text_style`, `set_text_field`), applies and
@@ -192,6 +192,7 @@ pnpm savig export hero.json --format savig -o hero.savig   # also html, svg, css
 pnpm savig migrate old.savig --check     # file format and whether it needs upgrading (exit 1 if so)
 pnpm savig migrate old.savig             # upgrade in place, keeping old.v12.savig; -o to write elsewhere
 pnpm savig import intro.lottie          # Lottie -> intro.savig (what can't carry over goes to stderr)
+pnpm savig import walk.fla              # Adobe Animate .fla (CS5+) or XFL folder -> walk.savig
 pnpm savig --version
 ```
 
