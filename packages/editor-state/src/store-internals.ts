@@ -738,6 +738,9 @@ export interface EditorState {
   importImageSequence(images: ImageAsset[], opts?: { hold?: number; name?: string }): void;
   /** Wrap the selected top-level objects in a new frame layer as its first key (at the playhead). */
   convertToFrameLayer(): void;
+  /** Convert the selected tweened objects to frame-by-frame layers (roadmap 18): one static drawing
+   *  every `every` frames (1 = every frame, 2 = on twos). One undo step. */
+  convertTweenToFrames(every?: number): void;
   /** F6: new key at the playhead pre-filled with a deep copy of the drawing shown there. */
   insertFrameKeyframe(): void;
   /** F7: new empty key at the playhead. */

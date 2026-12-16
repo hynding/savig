@@ -7,6 +7,7 @@ export * from './transform';
 export * from './groupTransform';
 export * from './frameLayer';
 export * from './frameTween';
+export * from './frameByFrame';
 export * from './bones';
 export * from './springs';
 export * from './skin';

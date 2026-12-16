@@ -1,4 +1,4 @@
-import { exposedFrameKeyId, MAX_SHAPE_HINTS, isBone, isLockedInTree, snapToFrame } from '@savig/engine';
+import { exposedFrameKeyId, MAX_SHAPE_HINTS, isBone, isLockedInTree, snapToFrame, tweenToFramesBlocker } from '@savig/engine';
 import type { SceneObject } from '@savig/engine';
 import { selectActiveObjects, selectTargetFrameLayer, isShapeBuilderEligible, isBlendEligible } from '@savig/editor-state';
 import type { EditorState } from '@savig/editor-state';
@@ -217,5 +217,15 @@ export function canDetachFromBone(s: EditorState): boolean {
   return s.selectedObjectIds.some((id) => {
     const o = objects.find((x) => x.id === id);
     return !!o && !isBone(o) && isBone(objects.find((x) => x.id === o.parentId));
+  });
+}
+
+/** Convert tween to frame-by-frame (roadmap 18): some selected object is animated and convertible. */
+export function canConvertTweenToFrames(s: EditorState): boolean {
+  const objects = selectActiveObjects(s);
+  const assets = s.history.present.assets;
+  return s.selectedObjectIds.some((id) => {
+    const o = objects.find((x) => x.id === id);
+    return !!o && tweenToFramesBlocker(o, assets) === null;
   });
 }
