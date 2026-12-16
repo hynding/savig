@@ -108,6 +108,7 @@ import { createFilterSlice } from './slices/filterSlice';
 import { createFilterPresetSlice } from './slices/filterPresetSlice';
 import { createPublishSlice } from './slices/publishSlice';
 import { createEaseSlice } from './slices/easeSlice';
+import { createBrushLibrarySlice } from './slices/brushLibrarySlice';
 import { createLibrarySlice } from './slices/librarySlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
@@ -233,6 +234,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   guidesLocked: false,
   presetLibrary: [],
   filterPresetLibrary: [],
+  brushLibrary: [],
   // Stage frame on by default so the artboard bounds are always visible. A persistent
   // view preference (survives newProject).
   frameEnabled: true,
@@ -2876,6 +2878,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createFilterPresetSlice(set, get),
   ...createPublishSlice(set, get),
   ...createEaseSlice(set, get),
+  ...createBrushLibrarySlice(set, get),
   ...createLibrarySlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),

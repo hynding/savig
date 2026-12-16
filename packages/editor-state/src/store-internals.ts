@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -344,6 +344,11 @@ export interface EditorState {
   /** Filter presets (spec 2026-12-15-filter-presets): the user's own filter stacks, shared by every
    *  project like `presetLibrary`. Not part of the project or its undo history. */
   filterPresetLibrary: FilterPreset[];
+  /** Brush library (roadmap 18): the user's own brushes, shared by every project like
+   *  `filterPresetLibrary`. Not part of the project or its undo history. */
+  brushLibrary: BrushPreset[];
+  /** How far pen pressure moves the brush width, 0..1 (1 = the full range, as before). */
+  brushPressureSensitivity: number;
   /** Stage-frame overlay: outline the artboard + dim everything outside it. */
   frameEnabled: boolean;
   /** Timeline horizontal zoom: a multiplier on the base 100 px/s scale (1 = 100%). */
@@ -1105,6 +1110,17 @@ export interface EditorState {
   setBrushTaperIn(n: number): void;
   setBrushTaperOut(n: number): void;
   setBrushUsePressure(b: boolean): void;
+  /** Brush library (roadmap 18). */
+  setBrushPressureSensitivity(n: number): void;
+  /** Load a built-in or saved brush (by id or name) into the Brush tool's options; false if unknown. */
+  pickBrush(idOrName: string): boolean;
+  /** Save the Brush tool's options as a named brush (same name replaces); its id, or null for no name. */
+  saveBrush(name: string): string | null;
+  deleteBrush(id: string): void;
+  setBrushLibrary(brushes: readonly BrushPreset[]): void;
+  /** Add the brushes in a pack (same names skipped). Throws on a file that isn't a pack. */
+  importBrushPack(json: string): { added: number; skipped: number };
+  brushPackJson(): string;
   setPencilMode(mode: PencilMode): void;
   setPencilWidth(n: number): void;
   setPencilColor(color: string): void;
@@ -1297,6 +1313,7 @@ export const TRANSIENT_DEFAULTS = {
   brushTaperIn: 0,
   brushTaperOut: 0,
   brushUsePressure: false,
+  brushPressureSensitivity: 1,
   pencilMode: 'smooth' as PencilMode,
   pencilWidth: 2,
   pencilColor: '#000000',

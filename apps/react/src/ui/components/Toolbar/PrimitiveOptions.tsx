@@ -3,6 +3,7 @@ import { store } from '@savig/editor-state';
 import { primitiveOptionsViewModel, primitiveOptionsIntents } from '@savig/ui-core';
 import { useEditorVM } from '../../store/store';
 import styles from './ToolPalette.module.css';
+import { BrushLibraryControls } from './BrushLibraryControls';
 
 // Creation-time options for the primitive tools. Rendered only while a primitive
 // tool is active; the values feed the Stage drag generator (they are not stored on
@@ -103,6 +104,7 @@ export function PrimitiveOptions() {
   if (vm.kind === 'brush') {
     return (
       <div className={styles.bar} role="group" aria-label="Brush options">
+        <BrushLibraryControls vm={vm} intents={intents} />
         <label>
           Size
           <input
@@ -156,6 +158,20 @@ export function PrimitiveOptions() {
             title="Bakes the stroke as a filled outline — draw-on (trim) and stroke animation won't apply."
           />
         </label>
+        {vm.brushUsePressure && (
+          <label>
+            Sensitivity
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(vm.brushPressureSensitivity * 100)}
+              onChange={(e) => intents.setBrushPressureSensitivity(Number(e.target.value) / 100)}
+              title="How far pen pressure changes the width (100% = thin ×0.1 to thick ×2)"
+            />
+          </label>
+        )}
       </div>
     );
   }

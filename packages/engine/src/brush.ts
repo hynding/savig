@@ -61,6 +61,9 @@ export interface BrushWidthOpts {
   taperOut: number;
   /** Optional pressure lookup, normalized-t -> pressure [0,1]; absent = no pressure influence (1x). */
   pressureAtT?: (t: number) => number;
+  /** Brush library (roadmap 18): how far pressure moves the width, 0..1. Absent = 1 (the full
+   *  ×0.1..×2 range, as before). Pressure 0.5 (a mouse) is always ×1. */
+  pressureSensitivity?: number;
 }
 
 /** Width floor: outlineStroke's rails need non-zero width, and taper endpoints visually
@@ -93,9 +96,10 @@ function rampOut(t: number, taperOut: number): number {
 // 0.5, pen 0..1) to a symmetric-around-1x multiplier, clamped to [0.1, 2].
 export function buildBrushWidthFn(opts: BrushWidthOpts): (t: number) => number {
   const { size, taperIn, taperOut, pressureAtT } = opts;
+  const sens = opts.pressureSensitivity === undefined ? 1 : Math.min(1, Math.max(0, opts.pressureSensitivity));
   return (t: number): number => {
     const pressureScale = pressureAtT
-      ? Math.min(PRESSURE_SCALE_MAX, Math.max(PRESSURE_SCALE_MIN, 2 * pressureAtT(t)))
+      ? Math.min(PRESSURE_SCALE_MAX, Math.max(PRESSURE_SCALE_MIN, sens === 1 ? 2 * pressureAtT(t) : 1 + sens * (2 * pressureAtT(t) - 1)))
       : 1;
     const width = size * rampIn(t, taperIn) * rampOut(t, taperOut) * pressureScale;
     return Math.max(WIDTH_FLOOR, width);

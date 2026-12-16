@@ -11,6 +11,7 @@
 // (which edits an ALREADY-drawn primitive's own asset; see inspector.ts's InspectorSymbolVM
 // sibling `primitive` field / `inspectorIntents.setPrimitiveParam`).
 import type { EditorState, SprayOptions, ToolMode } from '@savig/editor-state';
+import { BUILTIN_BRUSHES, matchingBrush } from '@savig/engine';
 import type { PencilMode } from '@savig/engine';
 
 export type PrimitiveOptionsKind = 'none' | 'polygon' | 'star' | 'brush' | 'bucket' | 'eraser' | 'lasso' | 'spray' | 'pencil';
@@ -28,6 +29,11 @@ export interface PrimitiveOptionsVM {
   brushTaperIn: number;
   brushTaperOut: number;
   brushUsePressure: boolean;
+  /** Brush library (roadmap 18): pen-pressure sensitivity 0..1, every brush (built-ins first,
+   *  then the user's own) and the one the current options match ('' = custom settings). */
+  brushPressureSensitivity: number;
+  brushes: { id: string; name: string; builtin: boolean }[];
+  currentBrushId: string;
   /** Pencil (roadmap 16): cleanup mode, stroke width and colour (#rrggbb). */
   pencilMode: PencilMode;
   pencilWidth: number;
@@ -60,6 +66,20 @@ export function primitiveOptionsViewModel(s: EditorState): PrimitiveOptionsVM {
     brushTaperIn: s.brushTaperIn,
     brushTaperOut: s.brushTaperOut,
     brushUsePressure: s.brushUsePressure,
+    brushPressureSensitivity: s.brushPressureSensitivity,
+    brushes: [...BUILTIN_BRUSHES, ...s.brushLibrary].map((b) => ({ id: b.id, name: b.name, builtin: b.builtin === true })),
+    currentBrushId:
+      matchingBrush(
+        {
+          size: s.brushSize,
+          smoothing: s.brushSmoothing,
+          taperIn: s.brushTaperIn,
+          taperOut: s.brushTaperOut,
+          usePressure: s.brushUsePressure,
+          ...(s.brushPressureSensitivity !== 1 ? { pressureSensitivity: s.brushPressureSensitivity } : {}),
+        },
+        s.brushLibrary,
+      )?.id ?? '',
     pencilMode: s.pencilMode,
     pencilWidth: s.pencilWidth,
     pencilColor: s.pencilColor,
@@ -90,6 +110,12 @@ export function primitiveOptionsIntents(store: PrimitiveOptionsStore) {
     setBrushTaperIn: (n: number) => s().setBrushTaperIn(n),
     setBrushTaperOut: (n: number) => s().setBrushTaperOut(n),
     setBrushUsePressure: (b: boolean) => s().setBrushUsePressure(b),
+    setBrushPressureSensitivity: (n: number) => s().setBrushPressureSensitivity(n),
+    pickBrush: (id: string) => s().pickBrush(id),
+    saveBrush: (name: string) => s().saveBrush(name),
+    deleteBrush: (id: string) => s().deleteBrush(id),
+    importBrushPack: (json: string) => s().importBrushPack(json),
+    brushPackJson: () => s().brushPackJson(),
     setPencilMode: (m: PencilMode) => s().setPencilMode(m),
     setPencilWidth: (n: number) => s().setPencilWidth(n),
     setPencilColor: (c: string) => s().setPencilColor(c),

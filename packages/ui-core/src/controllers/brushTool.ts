@@ -71,6 +71,7 @@ export function makeBrushToolController(store: ControllerStore) {
             taperIn,
             taperOut,
             pressureAtT: usePressure ? pressureLookup(pts, press) : undefined,
+            ...(usePressure && s.brushPressureSensitivity !== 1 ? { pressureSensitivity: s.brushPressureSensitivity } : {}),
           });
           const rings = outlineStroke(path, widthFn, 'round', 'round');
           s.addVectorOutline(rings, { fill: BRUSH_INK_COLOR, stroke: 'none', strokeWidth: 0 });
