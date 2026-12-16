@@ -84,6 +84,9 @@ export interface CommandHost {
   /** Modify › Shape options (roadmap 19): Optimize Curves or Expand Fill. Hosts without dialogs
    *  leave it out and the command runs with the default settings. */
   openShapeDialog?(kind: ShapeDialogKind): void;
+  /** Paste Properties (roadmap 19): pick which parts of the copied motion to paste. Hosts without
+   *  dialogs leave it out and every part is pasted. */
+  openPasteProperties?(): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;
