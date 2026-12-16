@@ -130,7 +130,7 @@ export interface SceneScope {
 export type ToolMode =
   | 'select' | 'pen' | 'node' | 'rect' | 'ellipse' | 'motion'
   | 'polygon' | 'star' | 'line' | 'brush' | 'eyedropper' | 'scissors' | 'text' | 'bone' | 'bucket' | 'inkBottle' | 'eraser' | 'width' | 'lasso' | 'camera' | 'rotate3d'
-  | 'spray' | 'pencil';
+  | 'spray' | 'pencil' | 'rotateView' | 'timeScrub';
 
 /** Spray brush options (roadmap 12). `symbolId` null = spray plain dots of `dotSize` in `color`. */
 export interface SprayOptions {
@@ -276,7 +276,7 @@ export const DOCUMENT_KEYS = [
   'editPath', 'selectedObjectId', 'selectedObjectIds', 'selectedSceneId', 'selectedAudioTrackId', 'selectedAudioClipId', 'selectedNodeIndex',
   'selectedNodeRing', 'selectedKeyframe', 'selectedShapeKeyframe', 'selectedColorKeyframe', 'selectedGradientKeyframe',
   'selectedDashKeyframe', 'selectedTrimKeyframe', 'selectedRemapKeyframe', 'selectedProgressKeyframe', 'selectedFilterKeyframe',
-  'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'playRange', 'time', 'zoom', 'pan',
+  'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'playRange', 'time', 'zoom', 'pan', 'viewRotation',
 ] as const;
 
 export interface EditorState {
@@ -391,6 +391,9 @@ export interface EditorState {
   theme: Theme;
   zoom: number;
   pan: { x: number; y: number };
+  /** Stage view rotation in degrees, (-180, 180] (roadmap 19). View only: the artwork and exports
+   *  never turn. Turns about the artboard centre. */
+  viewRotation: number;
   activeTool: ToolMode;
   /** Creation-time options for the primitive tools (used by the Stage drag, not stored
    *  parametrically on the asset — a stamped primitive is an ordinary editable path). */
@@ -925,6 +928,8 @@ export interface EditorState {
   /** Move the loop range's ends (1-based frames; swapped when reversed). No-op while off. */
   setPlayRangeFrames(first: number, last: number): void;
   toggleFrameThumbnails(): void;
+  /** Turn the Stage view (roadmap 19); 0 resets. Normalised to (-180, 180]. */
+  setViewRotation(deg: number): void;
   /** Paste Motion / Paste Properties (roadmap 19): paste the clipboard's chosen parts onto every
    *  selected object from the playhead, one undo step; returns how many objects changed. */
   pasteMotion(opts?: { parts?: readonly MotionPart[]; staticValues?: boolean }): number;
@@ -1384,7 +1389,7 @@ export const PATH_DEFAULT_STYLE: VectorStyle = { fill: 'none', stroke: '#000000'
 // Tools usable INSIDE a symbol in edit mode: select + the geometry-create tools + node + motion
 // (each tool's edit actions are now routed to the active scene — author-in-symbol phases). (phase 2/8)
 export const SYMBOL_EDIT_TOOLS: ReadonlySet<ToolMode> = new Set([
-  'select', 'rect', 'ellipse', 'polygon', 'star', 'line', 'pen', 'brush', 'node', 'motion', 'scissors', 'text', 'bone', 'bucket', 'inkBottle', 'eraser', 'width', 'lasso', 'rotate3d', 'pencil',
+  'select', 'rect', 'ellipse', 'polygon', 'star', 'line', 'pen', 'brush', 'node', 'motion', 'scissors', 'text', 'bone', 'bucket', 'inkBottle', 'eraser', 'width', 'lasso', 'rotate3d', 'pencil', 'rotateView', 'timeScrub',
 ]);
 
 export const TRANSIENT_DEFAULTS = {
@@ -1418,6 +1423,7 @@ export const TRANSIENT_DEFAULTS = {
   autoKey: true,
   zoom: 1,
   pan: { x: 0, y: 0 },
+  viewRotation: 0,
   activeTool: 'select' as ToolMode,
   polygonSides: 5,
   starPoints: 5,

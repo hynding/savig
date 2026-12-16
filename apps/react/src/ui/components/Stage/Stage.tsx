@@ -25,6 +25,7 @@ import { useSprayTool } from './useSprayTool';
 import { useEraserTool } from './useEraserTool';
 import { useLassoTool } from './useLassoTool';
 import { useCameraTool } from './useCameraTool';
+import { useViewTools } from './useViewTools';
 import { useRotate3DDrag } from './useRotate3DDrag';
 import { useGradientDrag } from './useGradientDrag';
 import { useRotateDrag } from './useRotateDrag';
@@ -749,6 +750,8 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   const objectDrag = useObjectDrag();
   const panZoom = usePanZoom();
   const contentRef = useRef<SVGGElement | null>(null);
+  const viewTools = useViewTools(contentRef, project.meta.width, project.meta.height);
+  const viewRotation = useEditor((s) => s.viewRotation);
   // Node-tool anchor dragging + snapping lives in useNodeDrag (owns the grab flag + snap-target
   // refs); the grab is started from onBackgroundPointerDown via beginGrab.
   const nodeDrag = useNodeDrag();
@@ -1579,8 +1582,14 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
         tabIndex={-1}
         className={styles.svg}
         viewBox={`0 0 ${project.meta.width} ${project.meta.height}`}
+        onPointerDownCapture={(e) => {
+          if (!previewMode) viewTools.onPointerDownCapture(e);
+        }}
         onPointerDown={onBackgroundPointerDown}
-        onDoubleClick={onSvgDoubleClick}
+        onDoubleClick={() => {
+          if (activeTool === 'rotateView') useEditor.getState().setViewRotation(0);
+          else onSvgDoubleClick();
+        }}
         onWheel={(e) => {
           // The camera tool's wheel zooms the camera, not the editor view.
           if (cameraView && activeTool === 'camera' && !previewMode) cameraTool.wheel(e.deltaY, cameraPose);
@@ -1630,7 +1639,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
           if (p) useEditor.getState().placeSymbolInstanceAt(symId, p.x, p.y);
         }}
       >
-        <g ref={contentRef} transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
+        <g ref={contentRef} transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})${viewRotation ? ` rotate(${viewRotation}, ${project.meta.width / 2}, ${project.meta.height / 2})` : ''}`}>
           {/* buildDefs' sanitized svg-asset markup legitimately needs parsed-markup
               injection (gradients/tints/clip defs render as real JSX below instead —
               React cannot mix children with dangerouslySetInnerHTML on one element,
@@ -2893,6 +2902,19 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
         </g>
       </svg>
       <StageRulers />
+      {viewRotation !== 0 && !previewMode && (
+        // View rotation (roadmap 19): the angle, and one click back to upright.
+        <button
+          type="button"
+          className={styles.viewRotation}
+          data-testid="view-rotation"
+          title="The view is rotated (the artwork is not). Click to reset."
+          aria-label={`Reset view rotation (${Math.round(viewRotation)}°)`}
+          onClick={() => useEditor.getState().setViewRotation(0)}
+        >
+          ⟳ {Math.round(viewRotation)}°
+        </button>
+      )}
       {shapeBuilder && (
         <div
           data-testid="sb-hint"

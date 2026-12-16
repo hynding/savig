@@ -68,6 +68,8 @@ export const COMMANDS: Command[] = [
   tool('tool.scissors', 'Scissors tool', 'scissors', 'c'),
   tool('tool.text', 'Text tool', 'text', 't'),
   tool('tool.bone', 'Bone tool', 'bone', 'j'),
+  tool('tool.rotateView', 'Rotate view tool', 'rotateView', 'h'),
+  tool('tool.timeScrub', 'Time scrub tool', 'timeScrub', 'z'),
 
   // --- Edit ---
   { id: 'edit.undo', title: 'Undo', category: 'Edit', chord: { mod: true, key: 'z' }, preventDefault: true, run: (c) => c.state.undo() },
@@ -240,6 +242,7 @@ export const COMMANDS: Command[] = [
 
   // --- View ---
   { id: 'view.onionSkin', title: 'Toggle onion skin', category: 'View', chord: { key: 'o', ignoreShift: true }, run: (c) => c.state.toggleOnionSkin() },
+  { id: 'view.resetRotation', title: 'Reset view rotation', category: 'View', when: (s) => s.viewRotation !== 0, unavailableHint: 'The view is not rotated', keywords: ['rotate view', 'straighten view', 'rotation tool', 'canvas rotation'], run: (c) => c.state.setViewRotation(0) },
   { id: 'view.playRange', title: 'Toggle loop playback range', category: 'View', run: (c) => c.state.setPlayRange(!c.state.playRange), keywords: ['loop playback', 'play range', 'loop range', 'repeat section', 'in out points'] },
   { id: 'view.frameThumbnails', title: 'Toggle frame thumbnails', category: 'View', run: (c) => c.state.toggleFrameThumbnails(), keywords: ['timeline preview', 'thumbnails', 'frame preview', 'cell pictures'] },
   { id: 'view.editMultipleFrames', title: 'Toggle edit multiple frames', category: 'View', run: (c) => c.state.setEditMultipleFrames(!c.state.multiFrame), keywords: ['multi-frame', 'multiple frames', 'frame by frame', 'move all frames', 'onion'] },
