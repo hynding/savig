@@ -84,6 +84,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   { to: '13.8.0', note: 'Bitmap fills', up: stampOnly },
   // 13.9.0: Asset Warp pins (SceneObject.pinWarp). An older 13.x build ignores them and draws the drawing unbent.
   { to: '13.9.0', note: 'Asset Warp pins', up: stampOnly },
+  // 13.10.0: the colorTransform filter (Animate's Advanced colour effect, roadmap 18 .fla import).
+  // An older 13.x build skips the unknown filter kind and draws the object uncoloured.
+  { to: '13.10.0', note: 'Colour transform filter', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

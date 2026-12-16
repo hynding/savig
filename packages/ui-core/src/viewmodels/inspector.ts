@@ -353,10 +353,11 @@ export const FILTER_KIND_LABELS: Record<FilterKind, string> = {
   bevel: 'Bevel',
   gradientGlow: 'Gradient glow',
   gradientBevel: 'Gradient bevel',
+  colorTransform: 'Color transform',
 };
 export const FILTER_KIND_OPTIONS: { kind: FilterKind; label: string }[] = FILTER_KINDS.map((kind) => ({ kind, label: FILTER_KIND_LABELS[kind] }));
 
-const PARAM_STEP: Record<string, number> = { opacity: 0.05, strength: 0.1, knockout: 1, type: 1, brightness: 0.05, contrast: 0.05, saturation: 0.05, hue: 1 };
+const PARAM_STEP: Record<string, number> = { opacity: 0.05, strength: 0.1, knockout: 1, type: 1, brightness: 0.05, contrast: 0.05, saturation: 0.05, hue: 1, redMultiplier: 0.05, greenMultiplier: 0.05, blueMultiplier: 0.05, alphaMultiplier: 0.05, redOffset: 1, greenOffset: 1, blueOffset: 1, alphaOffset: 1 };
 
 /** Property modifiers (specs 2026-11-16-property-modifiers, 2026-11-16-modifiers-everywhere): one
  *  card per modified channel. */

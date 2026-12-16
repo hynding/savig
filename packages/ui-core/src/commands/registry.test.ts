@@ -399,7 +399,7 @@ describe('filter.add.<kind> commands (filters spec 2026-11-13)', () => {
 
   it('one per kind, available only for a single unlocked selection, and adds the filter', () => {
     const ids = COMMANDS.filter((c) => c.id.startsWith('filter.add.')).map((c) => c.id);
-    expect(ids).toEqual(['filter.add.blur', 'filter.add.dropShadow', 'filter.add.glow', 'filter.add.adjustColor', 'filter.add.bevel', 'filter.add.gradientGlow', 'filter.add.gradientBevel']);
+    expect(ids).toEqual(['filter.add.blur', 'filter.add.dropShadow', 'filter.add.glow', 'filter.add.adjustColor', 'filter.add.bevel', 'filter.add.gradientGlow', 'filter.add.gradientBevel', 'filter.add.colorTransform']);
     const cmd = COMMANDS.find((c) => c.id === 'filter.add.glow')!;
     expect(cmd.when!(store.getState())).toBe(false);
     store.getState().addVectorShape('rect', { x: 0, y: 0, width: 10, height: 10 });

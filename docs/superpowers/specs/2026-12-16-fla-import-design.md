@@ -1,0 +1,66 @@
+# Animate document import (.fla / XFL), roadmap 18 item 6
+
+**Goal.** Open an Adobe Animate document (a CS5+ `.fla`, which is a zip, or an unpacked XFL
+folder) as an editable Savig project, so work made in Animate can move into Savig.
+
+**Clean-room.** Written from the public description of the XFL format and from inspecting
+self-made and corpus documents as input data. No code from other XFL readers is used.
+Pre-CS5 binary `.fla` files (an OLE compound file) are refused with a message that says to
+re-save them in Animate.
+
+## Reading
+
+- `services/src/import/xfl/xml.ts`: a small strict XML parser (depth limit 256, only the five
+  predefined and numeric entities, so no external entities or entity expansion).
+- `edges.ts`: decodes a DOMShape `<Edge edges="…">` string (`!` move, `|` `/` line, `[` `]`
+  quadratic; decimal twips or `#` hex fixed point; `S` selection markers skipped). The fill on
+  each side of an edge is recovered by chaining every edge that borders a fill style into closed
+  loops (fillStyle1 forward, fillStyle0 reversed). Strokes are runs of edges with a stroke style.
+  Quadratics become cubic handles at 2/3.
+- `geometry.ts`: matrices, colour effects, fills. An instance matrix splits exactly into Savig's
+  translate · anchor · rotate · skewX · scale about the instance's transformation point.
+  Animate's gradient square (±819.2 px before its matrix) maps to objectBoundingBox fractions.
+
+## Mapping (16/18)
+
+| Animate | Savig |
+|---|---|
+| Document width, height, frame rate | `meta` (manual duration = main timeline length, looping) |
+| Stage colour (not white) | locked "Background" layer with a stage-size rectangle |
+| Layer with one keyframe spanning the timeline | group |
+| Layer whose content changes | frame-by-frame layer, one key per Animate keyframe, frame labels kept |
+| Layer folder | group holding its layers |
+| Guide layer / hidden layer | `guide: true` / `hidden: true` |
+| Shape | one vector object per fill (holes as compound rings, evenodd) and per stroke run; fills under strokes |
+| Solid fill alpha | object opacity |
+| Linear / radial gradient | `fillGradient` / `strokeGradient` (repeat/reflect are padded, warned) |
+| Rectangle / oval primitive | path (rounded corners kept; oval angles and inner radius warned) |
+| Group (DOMGroup) | group |
+| Symbol (library item) | symbol asset, built once; 9-slice guides become `scale9` |
+| Symbol instance | object with the instance's transform, anchor at its transformation point |
+| Graphic instance loop / play once / single frame, first frame | `symbolTime` (startOffset = the keyframe's time, phase = first frame) / `symbolTimeTrack` / `freezeFirstFrame` |
+| Movie clip instance | loops from the keyframe where it appears |
+| Button instance | its Up frame (`freezeFirstFrame`) |
+| Alpha colour effect | opacity |
+| Tint, brightness, Advanced colour effect | the new **colorTransform filter** (exact) |
+| Blend modes multiply, screen, overlay, darken, lighten, hard light, difference | `blendMode` |
+| Static / dynamic / input text | text asset with runs as style ranges; dynamic → dynamic field, input → input field bound to its variable |
+
+Anything else is left out and named once in the import's `warnings` (bitmaps, tweens, masks,
+extra scenes, sounds, ActionScript, filters on instances, TLF text, video, components, camera).
+
+## colorTransform filter (format 13.10.0)
+
+A new `FilterKind`, `colorTransform`: each channel becomes value × multiplier + offset
+(`redMultiplier` … `alphaMultiplier`, default 1, range −10..10; `redOffset` … `alphaOffset`,
+default 0, range −255..255), one `feColorMatrix` on unpremultiplied colour. It is Animate's
+Advanced colour effect; tint (m = 1 − t, o = t·c) and brightness (b > 0: m = 1 − b, o = 255b;
+b < 0: m = 1 + b) are exact special cases. Like every filter it animates through
+`filterTracks`, works on any object, renders in every renderer through the shared filter
+builder, and the Lottie export warns about it. An older 13.x build skips the unknown kind.
+
+## Later slices
+
+- 17/18: classic tweens (keys with eases, motion guides), bitmaps and bitmap fills, mask layers,
+  scenes, sounds where they fit, and File › Open / drop of `.fla` in the editor.
+- 18/18: `savig import file.fla` in the CLI and MCP `import_animate`.

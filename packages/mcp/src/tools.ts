@@ -222,7 +222,8 @@ const FILTER_HELP =
   'kind: blur {blur px} | dropShadow {dx, dy, blur, opacity 0..1, color} | glow {blur, strength 0..10, opacity, color} | ' +
   'adjustColor {brightness, contrast, saturation (each -1..1), hue (-180..180 deg)} | ' +
   'bevel {blur, strength, distance, angle deg, type 0 inner/1 outer/2 full, knockout 0|1, color = highlight, shadowColor} | ' +
-  'gradientGlow / gradientBevel {blur, strength, distance, angle, type, knockout, ramp: [{offset 0..1, color, opacity?}] (2..32 stops)}';
+  'gradientGlow / gradientBevel {blur, strength, distance, angle, type, knockout, ramp: [{offset 0..1, color, opacity?}] (2..32 stops)} | ' +
+  'colorTransform {redMultiplier, greenMultiplier, blueMultiplier, alphaMultiplier (each -10..10, default 1), redOffset, greenOffset, blueOffset, alphaOffset (each -255..255, default 0)}: each channel = value x multiplier + offset (Animate Advanced colour effect)';
 
 /** A gradient filter's color ramp (2..32 stops). */
 const RAMP_SCHEMA = {
