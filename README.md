@@ -119,7 +119,7 @@ with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, s
 behaviors, lip sync, `render_frame`, `render_gif`, `render_apng`, `render_webp`, `render_frames`,
 `render_contact_sheet`, `export_svg`, `export_lottie`, `export_html` with `set_publish_settings`, library tools (`list_library`, `delete_unused_items`,
 `duplicate_symbol`, `new_symbol`, `set_bitmap`, `swap_bitmap`, `import_library_items`), `convert_to_frames`, saved eases (`save_ease`, `list_eases`,
-`delete_ease`; any `easing` also takes a preset name like `backOut`), and more). The render tools can show one scene or zoom in on a region. Most
+`delete_ease`; any `easing` also takes a preset name like `backOut`), painting (`brush_path` with the built-in brushes, `set_bitmap_fill`, `magic_wand`), and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
