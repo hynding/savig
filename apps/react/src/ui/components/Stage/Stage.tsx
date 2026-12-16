@@ -17,6 +17,7 @@ import { BoneOverlay, posedObjects } from './BoneOverlay';
 import { ShapeHintOverlay } from './ShapeHintOverlay';
 import { WarpOverlay } from './WarpOverlay';
 import { PinWarpOverlay } from './PinWarpOverlay';
+import { WeightPaintOverlay } from './WeightPaintOverlay';
 import { WidthOverlay } from './WidthOverlay';
 import { useBrushTool } from './useBrushTool';
 import { usePencilTool } from './usePencilTool';
@@ -211,6 +212,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   const pan = useEditor((s) => s.pan);
   const activeTool = useEditor((s) => s.activeTool);
   const warpMode = useEditor((s) => s.warpMode);
+  const weightPaint = useEditor((s) => s.weightPaint);
   const selectedNodeIndex = useEditor((s) => s.selectedNodeIndex);
   const selectedNodeRing = useEditor((s) => s.selectedNodeRing);
   const correspondenceEditing = useEditor((s) => s.correspondenceEditing);
@@ -459,6 +461,19 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
     return { mode: warpMode, obj, src, transform: buildTransform(state, anchorX, anchorY) };
   }, [warpMode, activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
+
+  // Painted weights (roadmap 18): the selected skinned drawing's rest outline, transform and bone.
+  const selectedWeights = useMemo(() => {
+    if (!weightPaint || activeTool !== 'select' || !selectedId || selectedIds.length !== 1) return null;
+    const obj = project.objects.find((o) => o.id === selectedId);
+    const asset = obj ? assetsById.get(obj.assetId) : undefined;
+    if (!obj?.skin || obj.hidden || asset?.kind !== 'vector' || asset.shapeType !== 'path' || !asset.path) return null;
+    const boneIndex = obj.skin.bones.indexOf(weightPaint.boneId);
+    if (boneIndex < 0) return null;
+    const state = sampleObject(obj, time, asset.primitive);
+    const { anchorX, anchorY } = resolveAnchor(obj, state, 'path', pathBounds(asset.path));
+    return { obj, path: asset.path, boneIndex, transform: buildTransform(state, anchorX, anchorY) };
+  }, [weightPaint, activeTool, selectedId, selectedIds, project.objects, assetsById, time]);
 
   // Width tool (spec 2026-11-18-variable-width): the selected stroked drawing's centreline (rect /
   // ellipse outlines included, they become paths on commit) in its own coordinates.
@@ -2418,6 +2433,21 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                 );
               })()}
             </g>
+          )}
+          {selectedWeights && weightPaint && (
+            <WeightPaintOverlay
+              obj={selectedWeights.obj}
+              objects={project.objects}
+              path={selectedWeights.path}
+              transform={selectedWeights.transform}
+              time={time}
+              zoom={zoom}
+              boneIndex={selectedWeights.boneIndex}
+              radius={weightPaint.radius}
+              strength={weightPaint.strength}
+              mode={weightPaint.mode}
+              onCommit={(w) => useEditor.getState().setSkinWeights(selectedWeights.obj.id, w)}
+            />
           )}
           {selectedWarp && selectedWarp.mode === 'pins' && (
             <PinWarpOverlay

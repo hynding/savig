@@ -740,6 +740,9 @@ export interface InspectorSingleVM {
   boneOwner: string | null;
   /** Bone skinning: the names of the bones bending this drawing, or null when it isn't skinned. */
   skinBones: string[] | null;
+  /** Painted weights (roadmap 18): the skin's bones (id + name) and the weight brush, when on. */
+  skinBoneList: { id: string; name: string }[] | null;
+  weightPaint: { boneId: string; radius: number; strength: number; mode: 'add' | 'remove' | 'smooth' } | null;
   mask: InspectorMaskVM | null;
   filters: InspectorFilterVM[];
   modifiers: InspectorModifiersVM;
@@ -1216,6 +1219,8 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
       return p?.isGroup && p.bone ? p.name : null;
     })(),
     skinBones: obj.skin ? obj.skin.bones.map((id) => objects.find((o) => o.id === id)?.name ?? id) : null,
+    skinBoneList: obj.skin ? obj.skin.bones.map((id) => ({ id, name: objects.find((o) => o.id === id)?.name ?? id })) : null,
+    weightPaint: obj.skin ? s.weightPaint : null,
     filters: filtersVM(obj, snapped),
     modifiers: modifiersVM(obj, asset),
     obj,
@@ -1332,6 +1337,7 @@ export function inspectorIntents(store: InspectorStore) {
     detachSelectedFromBone: () => s().detachFromBone(s().selectedObjectIds),
     bindSelectedSkin: () => bindSelectedSkin(s()),
     unbindSkin: (id: string) => s().unbindSkin(id),
+    setWeightPaint: (p: Parameters<EditorState['setWeightPaint']>[0]) => s().setWeightPaint(p),
     rebindSkin: (id: string) => {
       const o = selectActiveObjects(s()).find((x) => x.id === id);
       if (o?.skin) s().bindSkin(id, o.skin.bones);

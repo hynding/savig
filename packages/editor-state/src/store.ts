@@ -111,6 +111,7 @@ import { createEaseSlice } from './slices/easeSlice';
 import { createBitmapFillSlice } from './slices/bitmapFillSlice';
 import { createMagicWandSlice } from './slices/magicWandSlice';
 import { createPinWarpSlice } from './slices/pinWarpSlice';
+import { createWeightPaintSlice } from './slices/weightPaintSlice';
 import { createBrushLibrarySlice } from './slices/brushLibrarySlice';
 import { createLibrarySlice } from './slices/librarySlice';
 import { createBoneSlice } from './slices/boneSlice';
@@ -2884,6 +2885,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createBitmapFillSlice(set, get),
   ...createMagicWandSlice(set, get),
   ...createPinWarpSlice(set, get),
+  ...createWeightPaintSlice(set, get),
   ...createBrushLibrarySlice(set, get),
   ...createLibrarySlice(set, get),
   ...createBoneSlice(set, get),

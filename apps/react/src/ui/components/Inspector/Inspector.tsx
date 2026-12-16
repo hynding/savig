@@ -1314,6 +1314,27 @@ export function Inspector() {
           <span title={vm.skinBones.join(', ')}>Skin · {vm.skinBones.length} bone{vm.skinBones.length === 1 ? '' : 's'}</span>
           <button title="Re-capture the drawing at the current pose" onClick={() => intents.rebindSkin(vm.obj.id)}>Rebind</button>
           <button onClick={() => intents.unbindSkin(vm.obj.id)}>Unbind</button>
+          <button
+            aria-pressed={!!vm.weightPaint}
+            title="Brush how strongly each bone pulls the drawing (Esc to finish)"
+            onClick={() => intents.setWeightPaint(vm.weightPaint ? null : {})}
+          >
+            Paint weights
+          </button>
+        </div>
+      )}
+      {vm.weightPaint && vm.skinBoneList && (
+        <div className={styles.row} data-testid="weight-brush">
+          <select aria-label="Weight bone" value={vm.weightPaint.boneId} onChange={(e) => intents.setWeightPaint({ boneId: e.target.value })}>
+            {vm.skinBoneList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <select aria-label="Weight brush mode" value={vm.weightPaint.mode} onChange={(e) => intents.setWeightPaint({ mode: e.target.value as 'add' | 'remove' | 'smooth' })}>
+            <option value="add">Add</option>
+            <option value="remove">Remove</option>
+            <option value="smooth">Smooth</option>
+          </select>
+          <NumberField label="Weight brush size" value={vm.weightPaint.radius} min={1} max={500} step={5} onCommit={(n) => intents.setWeightPaint({ radius: n })} />
+          <NumberField label="Weight brush strength" value={vm.weightPaint.strength} min={0.01} max={1} step={0.1} onCommit={(n) => intents.setWeightPaint({ strength: n })} />
         </div>
       )}
       {isInstance && symbol && (
