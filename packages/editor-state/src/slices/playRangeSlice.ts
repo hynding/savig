@@ -1,9 +1,9 @@
-// Loop playback range and timeline frame thumbnails (roadmap 19, spec
-// 2026-12-16-play-range-thumbnails-design). View state only: nothing here touches the document.
+// Loop playback range, timeline frame thumbnails and Stage view rotation (roadmap 19, specs
+// 2026-12-16-play-range-thumbnails-design and 2026-12-16-view-rotation-time-scrub-design). View state only: nothing here touches the document.
 import { type SliceCreator } from '../store-internals';
 import { selectEditDuration } from '../selectors';
 
-export const createPlayRangeSlice: SliceCreator<'setPlayRange' | 'setPlayRangeFrames' | 'toggleFrameThumbnails'> = (set, get) => ({
+export const createPlayRangeSlice: SliceCreator<'setPlayRange' | 'setPlayRangeFrames' | 'toggleFrameThumbnails' | 'setViewRotation'> = (set, get) => ({
   setPlayRange(on) {
     if (!on) {
       set({ playRange: null });
@@ -30,5 +30,12 @@ export const createPlayRangeSlice: SliceCreator<'setPlayRange' | 'setPlayRangeFr
   },
   toggleFrameThumbnails() {
     set({ frameThumbnails: !get().frameThumbnails });
+  },
+  setViewRotation(deg) {
+    if (!Number.isFinite(deg)) return;
+    let r = deg % 360;
+    if (r > 180) r -= 360;
+    if (r <= -180) r += 360;
+    set({ viewRotation: Math.abs(r) < 1e-9 ? 0 : r });
   },
 });

@@ -36,3 +36,18 @@ describe('loop playback range', () => {
     expect(store.getState().frameThumbnails).toBe(true);
   });
 });
+
+describe('view rotation', () => {
+  it('normalises to (-180, 180] and never touches the document', () => {
+    const before = store.getState().history;
+    store.getState().setViewRotation(270);
+    expect(store.getState().viewRotation).toBe(-90);
+    store.getState().setViewRotation(-540);
+    expect(store.getState().viewRotation).toBe(180);
+    store.getState().setViewRotation(Number.NaN);
+    expect(store.getState().viewRotation).toBe(180);
+    store.getState().setViewRotation(0);
+    expect(store.getState().viewRotation).toBe(0);
+    expect(store.getState().history).toBe(before);
+  });
+});

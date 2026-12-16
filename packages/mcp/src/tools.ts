@@ -3,7 +3,7 @@
  *  directly unit-testable. `server.ts` wires this table to the protocol. Mutating tools return a
  *  describe + a thumbnail image so the agent sees the effect of each edit. */
 import { FILTER_KINDS, FORMAT_VERSION, SAVIG_VERSION, bakeProjectSprings, createProject, naturalCompare, resolveTimeline } from '@savig/engine';
-import type { SoundSync, GradientStop, DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
+import type { MotionPart, SoundSync, GradientStop, DataAsset, TraceCorners, TraceCurveFit, AnchorMode, ShapeHint, Behavior, BehaviorAction, Easing, EasingName, AnimatableProperty, PathData, Project, Value, VectorStyle, TextField, FindQuery, Transition, TrimProperty, VoicedViseme } from '@savig/engine';
 import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { exportLottie, exportProject } from '@savig/services';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -201,6 +201,7 @@ import {
   expandFill,
   softenFillEdges,
   applyStroke,
+  transferMotion,
   type ShortDoc,
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
@@ -3113,6 +3114,35 @@ export const tools: ToolDef[] = [
         project: applyStroke(p, id, { color: a.color as string, width: a.width as number, ...(typeof a.keyAt === 'number' ? { keyAt: a.keyAt } : {}) }),
       })).project;
       return edited(session, `Stroked "${id}" with ${a.color as string} at ${a.width as number}px.`);
+    },
+  },
+  {
+    name: 'paste_motion',
+    description:
+      'Copy Motion / Paste Motion: copy one object\'s animation and paste it onto others, relative to each target\'s own pose, starting at `start` seconds (default 0). ' +
+      'The clip spans the source\'s first to last transform or filter key; position and rotation keys are offsets, scale and opacity are factors, so the motion plays wherever the target sits. ' +
+      'Keys of a pasted property inside the pasted window are replaced; keys outside it stay. `parts` (default all) picks position, scale, rotation, opacity, filters (replaces the ' +
+      'target\'s filters and their keys), blend (the blend mode) and eases (without it pasted keys take the default ease). staticValues (Paste Properties) also copies values the source did not animate.',
+    inputSchema: obj(
+      {
+        fromId: str,
+        toIds: ids,
+        start: num,
+        parts: { type: 'array', items: { type: 'string', enum: ['position', 'scale', 'rotation', 'opacity', 'filters', 'blend', 'eases'] } },
+        staticValues: bool,
+      },
+      ['fromId', 'toIds'],
+    ),
+    run(session, a) {
+      const to = a.toIds as string[];
+      session.project = scoped(session, (p) => ({
+        project: transferMotion(p, a.fromId as string, to, {
+          ...(typeof a.start === 'number' ? { start: a.start } : {}),
+          ...(Array.isArray(a.parts) ? { parts: a.parts as MotionPart[] } : {}),
+          ...(a.staticValues === true ? { staticValues: true } : {}),
+        }),
+      })).project;
+      return edited(session, `Pasted the motion of "${a.fromId as string}" onto ${to.length} object${to.length === 1 ? '' : 's'}.`);
     },
   },
   {
