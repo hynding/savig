@@ -60,3 +60,11 @@ export class FlaImportError extends Error {
     this.name = 'FlaImportError';
   }
 }
+
+/** A Photoshop document (.psd / .psb) that cannot be imported (roadmap 19). */
+export class PsdImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PsdImportError';
+  }
+}

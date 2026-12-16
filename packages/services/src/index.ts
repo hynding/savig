@@ -13,6 +13,8 @@ export * from './import/lottie/dotLottie';
 export * from './import/lottie/lottieSymbol';
 export * from './import/xfl/importXfl';
 export * from './import/xfl/animateSymbol';
+export * from './import/psd/importPsd';
+export { readPsd, type PsdDocument, type PsdLayerRecord } from './import/psd/readPsd';
 export * from './persistence/sanitizeImages';
 export * from './persistence/sanitizeBlend';
 export * from './persistence/sanitizeMotionPresets';
