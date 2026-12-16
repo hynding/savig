@@ -774,6 +774,11 @@ export interface VectorStyle {
    *  the stroke scaling strokeWidth, sorted by t. Present = the stroke draws as a filled outline
    *  (see geom/widthStroke.ts) and dashes/trim do not apply. Absent = uniform width. */
   widthProfile?: WidthStop[];
+  /** Stroke scale mode (roadmap 19, spec 2026-12-16-stroke-scale-design): how the stroke's
+   *  thickness follows the object's scale — 'none' keeps it, 'horizontal' / 'vertical' follow one
+   *  axis, 'hairline' is always 1 Stage pixel. Absent = normal, scales with the object (parity).
+   *  A variable-width stroke (`widthProfile`) ignores it. */
+  strokeScale?: 'none' | 'horizontal' | 'vertical' | 'hairline';
   /** Global swatch link (roadmap 12): the id of the project swatch this fill was painted from.
    *  The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch
    *  recolors every live link. Editor/agent bookkeeping only, never rendered. */

@@ -5,7 +5,7 @@ import {
   angleToLinearCoords,
   linearCoordsToAngle,
 } from '@savig/engine';
-import type { BitmapFill, ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset } from '@savig/engine';
+import type { BitmapFill, ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset, StrokeScaleMode } from '@savig/engine';
 import { store } from '@savig/editor-state';
 import { useEditorVM } from '../../store/store';
 import { inspectorViewModel, inspectorIntents, soundViewModel, soundIntents, SOUND_SYNC_OPTIONS, swatchesViewModel, STAGE_PRESETS, FILTER_KIND_OPTIONS, BLEND_MODE_OPTIONS, defaultWiggle } from '@savig/ui-core';
@@ -1866,6 +1866,24 @@ export function Inspector() {
                   </option>
                 ))}
                 {widthPreset === 'custom' && <option value="custom">custom</option>}
+              </select>
+            </div>
+          )}
+          {!vector.style.widthProfile && (
+            <div className={styles.row}>
+              <label htmlFor="insp-strokeScale">scale</label>
+              <select
+                id="insp-strokeScale"
+                aria-label="stroke scale"
+                title="How the stroke's thickness follows the object's scale (hairline: always 1 px)"
+                value={vector.style.strokeScale ?? 'normal'}
+                onChange={(e) => intents.setStrokeScale(e.target.value as 'normal' | StrokeScaleMode)}
+              >
+                <option value="normal">normal</option>
+                <option value="none">none</option>
+                <option value="horizontal">horizontal</option>
+                <option value="vertical">vertical</option>
+                <option value="hairline">hairline</option>
               </select>
             </div>
           )}

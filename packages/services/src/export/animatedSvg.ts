@@ -259,6 +259,11 @@ export function renderAnimatedSvgDocument(project: Project, env?: DomEnv, binari
         }
 
         // Dash offset (dashOffsetTrack) and trim window (dasharray width animates too).
+        // Stroke scale modes (roadmap 19): the width that keeps the stroke's thickness per frame.
+        const strokeWidth = seriesFor(sampled.frames, objectId, (it) => it.strokeWidth);
+        if (strokeWidth[0] !== undefined && !isConstant(strokeWidth)) {
+          appendAnim(shape, 'animate', { attributeName: 'stroke-width', values: (strokeWidth as string[]).join(';'), ...timing });
+        }
         const dashoffset = seriesFor(sampled.frames, objectId, (it) => it.strokeDashoffset);
         if (dashoffset[0] !== undefined && !isConstant(dashoffset)) {
           appendAnim(shape, 'animate', { attributeName: 'stroke-dashoffset', values: (dashoffset as string[]).join(';'), ...timing });

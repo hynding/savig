@@ -40,6 +40,7 @@ import {
   sampleFilters,
   sameWrapChain,
   sampleObject,
+  scaledStrokeWidth,
   skinnedPath,
   symbolHasBoundText,
   symbolUsesFilters,
@@ -656,10 +657,12 @@ function renderLeaf(
     const pathBox = (obj.skin || obj.pinWarp) && basePath ? pathBounds(basePath) : framePath ? pathBounds(framePath) : undefined;
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
     const transform = (groupPrefix ? groupPrefix + ' ' : '') + buildTransform(state, anchorX, anchorY);
+    // Stroke scale mode (roadmap 19): the frame-0 width, as computeFrame writes it each frame.
+    const scaledWidth = asset.style.strokeScale && !obj.boolean && !hasWidthProfile(asset.style) ? scaledStrokeWidth(asset.style, transform) : undefined;
     let shape = renderShapeToSvg(
       asset.shapeType,
       state.geometry ?? {},
-      asset.style,
+      scaledWidth !== undefined ? { ...asset.style, strokeWidth: scaledWidth } : asset.style,
       framePath,
       leaf.renderId,
       { fill: !!fillGrad || !!bitmap, stroke: !!strokeGrad },
