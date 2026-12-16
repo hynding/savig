@@ -10,6 +10,7 @@ export type {
 } from './store-internals';
 export { DEFAULT_SPRAY_OPTIONS } from './store-internals';
 export { CAMERA_AXES, cameraEditable } from './slices/cameraSlice';
+export { activeAudioClips } from './slices/audioSlice';
 export { DEFAULT_FIND_STATE, type FindState, type FindPanelQuery } from './store-internals';
 export { engineFindQuery, selectFindResults } from './slices/findSlice';
 export type { StoredChord, SavedCommand } from './store-internals';

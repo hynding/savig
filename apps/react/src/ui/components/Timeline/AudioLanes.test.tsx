@@ -317,3 +317,22 @@ describe('AudioLanes window-listener stability (deferral: pointer-effect re-atta
     expect(useEditor.getState().history.present.audioClips[0].trackId).toBe(trackId);
   });
 });
+
+describe('AudioLanes sound settings (roadmap 19)', () => {
+  it('pressing a clip selects it without a commit; the badge shows sync and repeats', () => {
+    const clipId = withAudioClip(10);
+    render(<Timeline />);
+    const clip = screen.getByTestId(`audio-clip-${clipId}`);
+    mockRect(clip, 200, 300);
+    const pastBefore = useEditor.getState().history.past.length;
+    fireEvent.pointerDown(clip, { clientX: 350, clientY: 100 });
+    fireEvent.pointerUp(window, { clientX: 350, clientY: 100 });
+    expect(useEditor.getState().selectedAudioClipId).toBe(clipId);
+    expect(useEditor.getState().history.past.length).toBe(pastBefore);
+    expect(screen.queryByTestId(`audio-clip-badge-${clipId}`)).toBeNull();
+    act(() => useEditor.getState().setAudioClipSound(clipId, { sync: 'event', repeat: 3 }));
+    expect(screen.getByTestId(`audio-clip-badge-${clipId}`).textContent).toBe('Event ×3');
+    act(() => useEditor.getState().setAudioClipSound(clipId, { loop: true }));
+    expect(screen.getByTestId(`audio-clip-badge-${clipId}`).textContent).toBe('Event Loop');
+  });
+});
