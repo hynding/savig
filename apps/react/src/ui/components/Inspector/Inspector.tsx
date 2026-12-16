@@ -1042,6 +1042,10 @@ export function Inspector() {
         <div className={styles.row}>
           <button onClick={() => intents.ungroupSelected()}>Ungroup</button>
         </div>
+        <div className={styles.row}>
+          <span title="Fades everything in the group; keyed when auto-key is on">opacity</span>
+          <NumberField label="Group opacity" value={vm.opacity} min={0} max={1} step={0.1} onCommit={(n) => intents.setProperty('opacity', Math.min(1, Math.max(0, n)))} />
+        </div>
         {guideRow(vm.guide)}
         {buttonStatesRow(vm.buttonStates)}
         {blendRow(vm.blendMode)}
