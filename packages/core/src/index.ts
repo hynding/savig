@@ -56,6 +56,7 @@ export { addSwatch, editSwatch, applySwatch } from './swatches';
 export { spray } from './spray';
 export { pencilPath, type PencilInput } from './pencil';
 export { brushPath, setFillPicture, type BrushInput } from './painting';
+export { addPin, movePin, removePin, paintSkinWeights, setSkinWeights, getSkinWeights } from './warpAgents';
 export { breakApart, distributeToLayers, type SceneEditReport } from './breakApart';
 export { transformFrames, type TransformFramesInput } from './multiFrame';
 export type { SprayInput } from './spray';
