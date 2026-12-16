@@ -4,6 +4,7 @@ import {
   computeProjectDuration,
   createClock,
   createSession,
+  expandAudioClips,
   expandOverrides,
   fadeEnvelopePoints,
   pause,
@@ -261,7 +262,7 @@ function create(options: CreateOptions): void {
   apply(clock.time);
   if (autoplayIntent) {
     clock = play(clock, performance.now() / 1000);
-    createAudioStarter(project.audioClips, project.audioTracks, audio)();
+    createAudioStarter(expandAudioClips(project), project.audioTracks, audio)();
   } else if (options.autoplay === false) {
     // Click to play (publish setting): the first click or tap starts playback and audio.
     const doc = svg.ownerDocument;
@@ -270,7 +271,7 @@ function create(options: CreateOptions): void {
       if (clock.playing) return;
       if (poster > 0) clock = seek(clock, 0);
       clock = play(clock, performance.now() / 1000);
-      createAudioStarter(project.audioClips, project.audioTracks, audio)();
+      createAudioStarter(expandAudioClips(project), project.audioTracks, audio)();
       scheduleLoop();
     };
     doc.addEventListener('pointerdown', start);

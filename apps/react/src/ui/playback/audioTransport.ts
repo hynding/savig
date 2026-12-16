@@ -1,5 +1,6 @@
 import { createAudioEngine } from '@savig/services';
 import type { AudioContextLike, AudioEngine } from '@savig/services';
+import { expandAudioClips } from '@savig/engine';
 import type { Project } from '@savig/engine';
 
 export interface AudioTransport {
@@ -36,7 +37,9 @@ export function createAudioTransport(makeCtx: () => AudioContextLike = defaultMa
 
   return {
     async start(project, binaries, fromTime) {
-      if (project.audioClips.length === 0) return;
+      // Repeats, loops, sync and symbol sounds resolve to plain clips (roadmap 19).
+      const clips = expandAudioClips(project);
+      if (clips.length === 0) return;
       if (!ctx) {
         ctx = makeCtx();
         engine = createAudioEngine(ctx);
@@ -45,7 +48,7 @@ export function createAudioTransport(makeCtx: () => AudioContextLike = defaultMa
       // policy) — otherwise ctx.currentTime would be frozen and the visual clock
       // (which masters off it) would freeze too. This is the Play-gesture resume.
       if (ctx.resume) await ctx.resume();
-      const assetIds = new Set(project.audioClips.map((c) => c.assetId));
+      const assetIds = new Set(clips.map((c) => c.assetId));
       await Promise.all(
         Array.from(assetIds).map((id) => {
           const bytes = binaries[id];
@@ -54,7 +57,7 @@ export function createAudioTransport(makeCtx: () => AudioContextLike = defaultMa
       );
       anchorPlayhead = fromTime;
       anchorCtxTime = engine!.currentTime;
-      engine!.start(project.audioClips, project.audioTracks, fromTime);
+      engine!.start(clips, project.audioTracks, fromTime);
       active = true; // only after scheduling succeeds
     },
     stop() {

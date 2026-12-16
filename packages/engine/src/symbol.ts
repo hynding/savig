@@ -16,7 +16,7 @@ import { normalizeRepeat, repeatDeltaTransform } from './repeat';
 import { buttonStatesOf, buttonVisibility } from './button';
 import { mapScale9, scale9Axes, scale9Cells, scale9Of, SCALE9_CELL_SEP } from './scale9';
 import { cameraLayerCorrection, cameraLayerOf, sampleCamera } from './camera';
-import type { Asset, ButtonState, Project, SceneObject, SymbolTiming } from './types';
+import type { Asset, ButtonState, Project, SceneObject, SymbolAsset, SymbolTiming } from './types';
 
 /** Does `containerSymId` transitively contain an instance of `targetSymId`? Walks the container
  *  symbol's scene, recursing into nested symbol instances; cycle-guarded by a visited-asset Set so
@@ -76,6 +76,18 @@ export function remapLocalTime(parentTime: number, timing: SymbolTiming, symbolD
     return m <= symbolDuration ? m : 2 * symbolDuration - m; // forward, then mirrored back
   }
   return t % symbolDuration; // t > 0, so the mod is in range
+}
+
+/** An instance's internal clock at a parent-timeline time (47c/47f): freeze first frame wins,
+ *  then a keyed time remap, then the instance timing, else the parent's own time. */
+export function instanceChildTime(o: SceneObject, localTime: number, asset: SymbolAsset): number {
+  return o.freezeFirstFrame
+    ? 0
+    : o.symbolTimeTrack && o.symbolTimeTrack.length > 0
+      ? Math.max(0, interpolate(o.symbolTimeTrack, localTime)) // direct keyframed remap (47c); supersedes symbolTime
+      : o.symbolTime
+        ? remapLocalTime(localTime, o.symbolTime, symbolEffectiveDuration(asset))
+        : localTime;
 }
 
 export interface InstanceLeaf {
@@ -283,14 +295,7 @@ export function flattenInstances(project: Project, time: number, opts?: FlattenO
         // The INSTANCE's own transform sampled at the parent timeline (st, above); its INTERNALS
         // sample at the per-instance remapped time (47c). Absent symbolTime => identity (parity).
         // Freeze first frame (47f): wins over all other remap logic — forces childTime to 0.
-        const childTime =
-          o.freezeFirstFrame
-            ? 0
-            : o.symbolTimeTrack && o.symbolTimeTrack.length > 0
-              ? Math.max(0, interpolate(o.symbolTimeTrack, localTime)) // direct keyframed remap (47c); supersedes symbolTime
-              : o.symbolTime
-                ? remapLocalTime(localTime, o.symbolTime, symbolEffectiveDuration(asset))
-                : localTime;
+        const childTime = instanceChildTime(o, localTime, asset);
         // Clip context (slice 47e): when this symbol has clip:true and there is no
         // enclosing clip already, establish a new clip context for its leaves.
         // v1: only the outermost clipping ancestor establishes the context; a nested

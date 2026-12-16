@@ -74,6 +74,14 @@ const clip = (over: Partial<AudioClip>): AudioClip => ({
 });
 
 describe('audioEngine (legacy scheduling, single implicit lane)', () => {
+  it('an event sound never plays from the middle, but plays whole when it starts later (roadmap 19)', async () => {
+    const { ctx, started } = makeFakeCtx(10);
+    const engine = createAudioEngine(ctx);
+    await engine.decode('a1', new Uint8Array([1]));
+    engine.start([clip({ id: 'mid', startTime: 0, sync: 'event' }), clip({ id: 'at', startTime: 2, sync: 'event' }), clip({ id: 'later', startTime: 3, sync: 'event' })], undefined, 2);
+    expect(started.map((s) => [s.when, s.offset, s.duration])).toEqual([[10, 0, 5], [11, 0, 5]]);
+  });
+
   it('schedules a clip that starts in the future relative to fromTime', async () => {
     const { ctx, started } = makeFakeCtx(10);
     const engine = createAudioEngine(ctx);

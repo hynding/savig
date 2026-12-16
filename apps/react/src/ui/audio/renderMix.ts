@@ -2,7 +2,7 @@
 // AudioContextLike, so createAudioEngine builds the EXACT live mixer graph (gain/mute/solo/
 // pan/filter/fades) against the offline context — zero new mix math. 44.1kHz stereo; ffmpeg
 // resamples for Opus (48k) itself.
-import { computeProjectDuration } from '@savig/engine';
+import { computeProjectDuration, expandAudioClips } from '@savig/engine';
 import type { Project } from '@savig/engine';
 import { createAudioEngine, type AudioContextLike } from '@savig/services';
 
@@ -27,7 +27,8 @@ export async function renderMasterMix(
   makeCtx: (channels: number, length: number, sampleRate: number) => OfflineCtxLike = defaultMakeCtx,
 ): Promise<RenderedMix | null> {
   const duration = computeProjectDuration(project);
-  if (project.audioClips.length === 0 || duration <= 0) return null;
+  const clips = expandAudioClips(project);
+  if (clips.length === 0 || duration <= 0) return null;
 
   const ctx = makeCtx(2, Math.ceil(duration * SAMPLE_RATE), SAMPLE_RATE);
   const engine = createAudioEngine(ctx);
@@ -41,7 +42,7 @@ export async function renderMasterMix(
       // undecodable asset — its clips are skipped by start(), same as the live transport
     }
   }
-  engine.start(project.audioClips, project.audioTracks, 0);
+  engine.start(clips, project.audioTracks, 0);
   const rendered = await ctx.startRendering();
   const channels: Float32Array[] = [];
   for (let c = 0; c < rendered.numberOfChannels; c++) channels.push(rendered.getChannelData(c));

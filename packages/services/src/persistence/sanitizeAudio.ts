@@ -173,7 +173,53 @@ function sanitizeClip(clip: AudioClip): AudioClip {
     changed = true;
   }
 
+  // Sound sync, repeats and loops (roadmap 19): unknown values go, absent is the old behaviour.
+  if (out.sync !== undefined && !SYNCS.has(out.sync)) {
+    delete out.sync;
+    changed = true;
+  }
+  if (out.repeat !== undefined) {
+    const r = out.repeat as unknown;
+    if (!(isFiniteNumber(r) && Number.isInteger(r) && r >= 2)) {
+      delete out.repeat;
+      changed = true;
+    } else if (r > MAX_REPEAT) {
+      out.repeat = MAX_REPEAT;
+      changed = true;
+    }
+  }
+  if (out.loop !== undefined && out.loop !== true) {
+    delete out.loop;
+    changed = true;
+  }
+
   return changed ? out : clip;
+}
+
+const SYNCS = new Set<unknown>(['event', 'start', 'stop', 'stream']);
+/** Plays per clip: more than any timeline needs, few enough that expansion stays small. */
+const MAX_REPEAT = 1000;
+
+/** A symbol's own sounds (roadmap 19): entries that are not clips go; the rest are sanitized like
+ *  timeline clips. These are new, so unlike `audioClips` they are checked field by field. */
+function sanitizeSymbolClips(raw: unknown): AudioClip[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const ok = (c: unknown): c is AudioClip => {
+    if (typeof c !== 'object' || c === null || Array.isArray(c)) return false;
+    const x = c as Record<string, unknown>;
+    return (
+      typeof x.id === 'string' && typeof x.assetId === 'string' &&
+      isFiniteNumber(x.startTime) && x.startTime >= 0 && isFiniteNumber(x.inPoint) && x.inPoint >= 0 &&
+      isFiniteNumber(x.outPoint) && x.outPoint >= x.inPoint && isFiniteNumber(x.volume)
+    );
+  };
+  const kept = raw.filter(ok);
+  const cleaned = sanitizeClips(kept).map((c) => {
+    const v = clamp(c.volume, 0, 1);
+    return v === c.volume ? c : { ...c, volume: v };
+  });
+  const same = kept.length === raw.length && cleaned.every((c, i) => c === kept[i]);
+  return same ? (raw as AudioClip[]) : cleaned;
 }
 
 function sanitizeAssets(assets: Asset[]): Asset[] {
@@ -187,6 +233,15 @@ function sanitizeAssets(assets: Asset[]): Asset[] {
 }
 
 function sanitizeAsset(asset: Asset): Asset {
+  if (asset.kind === 'symbol') {
+    if (asset.audioClips === undefined) return asset;
+    const clips = sanitizeSymbolClips(asset.audioClips);
+    if (clips === asset.audioClips) return asset;
+    const out = { ...asset };
+    if (clips && clips.length) out.audioClips = clips;
+    else delete out.audioClips;
+    return out;
+  }
   if (asset.kind !== 'audio') return asset;
   const audio = asset as AudioAsset;
   if (audio.duration === undefined || (isFiniteNumber(audio.duration) && audio.duration >= 0)) {

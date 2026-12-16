@@ -1,4 +1,5 @@
 import { computeProjectDuration } from './duration';
+import { clipTimelineEnd } from './soundClip';
 import type { Project, Scene } from './types';
 
 export interface SceneSpan {
@@ -138,7 +139,7 @@ export function computeProjectDurationMulti(project: Project): number {
   const spans = resolveTimeline(project);
   let max = spans.length ? spans[spans.length - 1].end : 0;
   for (const clip of project.audioClips) {
-    const end = clip.startTime + (clip.outPoint - clip.inPoint);
+    const end = clipTimelineEnd(clip);
     if (end > max) max = end;
   }
   return max;
