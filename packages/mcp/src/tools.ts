@@ -68,6 +68,8 @@ import {
   applySwatch,
   spray,
   pencilPath,
+  brushPath,
+  setFillPicture,
   breakApart,
   transformFrames,
   distributeToLayers,
@@ -184,7 +186,7 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
 import { toBase64 } from './base64';
 
 /** A find/find_replace tool's query fields. */
@@ -1342,6 +1344,79 @@ export const tools: ToolDef[] = [
         return out;
       });
       return edited(session, `Drew pencil path "${r.id}"${r.where}: ${made.shape} with ${made.nodes} nodes.`);
+    },
+  },
+  {
+    name: 'brush_path',
+    description:
+      'Brush tool: paint a stroke along `points` [{x,y,pressure?}…] (artboard coords; pressure 0..1, default 0.5) with a brush, like the editor\'s Brush. ' +
+      '`brush` names one: Pen (default, 2px), Fineliner, Marker, Inker (tapered, pressure), Soft brush (tapered, pressure), Ribbon (long tapers). ' +
+      'Override `size` (px), `smoothing` 0..1, `taperIn`/`taperOut` 0..0.5 (fraction of the stroke), `usePressure`, `pressureSensitivity` 0..1; `color` hex (default #000000). ' +
+      'A plain brush gives a round-capped stroked path; tapers or pressure bake it to a filled outline. Returns the new id.' + KEY_TARGET_DOC,
+    inputSchema: obj({
+      points: { type: 'array', items: obj({ x: num, y: num, pressure: num }, ['x', 'y']) },
+      brush: str, size: num, smoothing: num, taperIn: num, taperOut: num, usePressure: bool, pressureSensitivity: num,
+      color: str, id: str, name: str, ...KEY_TARGET,
+    }, ['points']),
+    run(session, a) {
+      if (!Array.isArray(a.points)) return { isError: true, content: [text('brush_path: points must be an array of { x, y }')] };
+      let outline = false;
+      const r = addInScene(session, a, (p) => {
+        const out = brushPath(p, {
+          points: a.points as { x: number; y: number; pressure?: number }[], brush: a.brush as string | undefined,
+          size: a.size as number | undefined, smoothing: a.smoothing as number | undefined,
+          taperIn: a.taperIn as number | undefined, taperOut: a.taperOut as number | undefined,
+          usePressure: a.usePressure as boolean | undefined, pressureSensitivity: a.pressureSensitivity as number | undefined,
+          color: a.color as string | undefined, id: a.id as string | undefined, name: a.name as string | undefined,
+        });
+        outline = out.outline;
+        return out;
+      });
+      return edited(session, `Painted brush stroke "${r.id}"${r.where}${outline ? ' (filled outline)' : ''}.`);
+    },
+  },
+  {
+    name: 'set_bitmap_fill',
+    description:
+      'Bitmap fill: fill shape `id` (rect, ellipse or path) with library picture `imageId` (from add_image), tiled at its natural size in the shape\'s own space. ' +
+      '`x`/`y` move the tiles, `rotation` (degrees) turns them, `scale` (0.01–100) sizes them. `imageId: null` goes back to the plain fill. ' +
+      'Wins over the fill color and gradient; not keyed. Lottie export draws the plain fill instead.',
+    inputSchema: obj({ id: str, imageId: { type: ['string', 'null'] }, x: num, y: num, rotation: num, scale: num }, ['id', 'imageId']),
+    run(session, a) {
+      session.project = scoped(session, (p) => ({
+        project: setFillPicture(p, a.id as string, a.imageId === null ? null : {
+          imageId: a.imageId as string,
+          ...(a.x !== undefined ? { x: a.x as number } : {}),
+          ...(a.y !== undefined ? { y: a.y as number } : {}),
+          ...(a.rotation !== undefined ? { rotation: a.rotation as number } : {}),
+          ...(a.scale !== undefined ? { scale: a.scale as number } : {}),
+        }),
+      })).project;
+      return edited(session, a.imageId === null ? `"${a.id}" is back to its plain fill.` : `"${a.id}" is filled with picture "${a.imageId}".`);
+    },
+  },
+  {
+    name: 'magic_wand',
+    description:
+      'Magic Wand: cut the area of similar color around pixel (`x`, `y`) of image object `id` (picture pixels, 0,0 = its top-left) out as a new shape laid exactly over the picture, ' +
+      'with the picture\'s transform and animation. `fill` "picture" (default: a bitmap fill of the same picture, so it shows the same pixels) or "color" (the area\'s average color). ' +
+      '`tolerance` 0–100 (default 15), `contiguous` (default true; false takes every matching pixel), `curveFit` pixels | tight (default) | normal | smooth. Returns the new id.',
+    inputSchema: obj({
+      id: str, x: num, y: num, fill: { type: 'string', enum: ['picture', 'color'] }, tolerance: num, contiguous: bool,
+      curveFit: { type: 'string', enum: ['pixels', 'tight', 'normal', 'smooth'] }, newId: str,
+    }, ['id', 'x', 'y']),
+    run(session, a) {
+      let info = { id: '', area: 0, color: '' };
+      session.project = scoped(session, (p) => {
+        const r = magicWandObject(p, a.id as string, {
+          x: a.x as number, y: a.y as number, fill: a.fill as 'picture' | 'color' | undefined,
+          tolerance: a.tolerance as number | undefined, contiguous: a.contiguous as boolean | undefined,
+          curveFit: a.curveFit as TraceCurveFit | undefined, id: a.newId as string | undefined,
+        });
+        info = r;
+        return { project: r.project };
+      }).project;
+      return edited(session, `Cut out "${info.id}" from "${a.id}": ${info.area} px² around ${info.color}.`);
     },
   },
   {

@@ -98,6 +98,13 @@ function describeObject(project: Project, o: SceneObject): string {
   }
   const img = !o.isGroup ? project.assets.find((x) => x.id === o.assetId) : undefined;
   if (img?.kind === 'image') parts.push(`image ${img.width}×${img.height}px ${img.mimeType.slice(6)}`);
+  // Bitmap fill (roadmap 18): "fill=picture img1 (Bricks) scale 2 rot 45".
+  if (img?.kind === 'vector' && img.style.fillBitmap) {
+    const f = img.style.fillBitmap;
+    const pic = project.assets.find((x) => x.id === f.imageId);
+    const tf = [f.x || f.y ? `offset ${round(f.x ?? 0)},${round(f.y ?? 0)}` : '', f.scale !== undefined ? `scale ${round(f.scale)}` : '', f.rotation ? `rot ${round(f.rotation)}` : ''].filter(Boolean).join(' ');
+    parts.push(`fill=picture ${f.imageId}${pic ? ` (${pic.name})` : ' (missing)'}${tf ? ` ${tf}` : ''}`);
+  }
   if (o.skin) parts.push(`skin → ${o.skin.bones.join(', ')}`);
   if (img?.kind === 'text') parts.push(...richTextParts(img));
   if (o.textAnimator) {
