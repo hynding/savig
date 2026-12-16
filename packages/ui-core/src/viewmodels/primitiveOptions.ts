@@ -43,7 +43,11 @@ export interface PrimitiveOptionsVM {
   /** Eraser diameter. */
   eraserSize: number;
   /** Lasso: freehand drag or polygon clicks. */
-  lassoMode: 'freehand' | 'polygon';
+  lassoMode: 'freehand' | 'polygon' | 'wand';
+  /** Magic Wand options (roadmap 18). */
+  wandTolerance: number;
+  wandContiguous: boolean;
+  wandFill: 'picture' | 'color';
   /** Spray brush options (roadmap 12) and the symbols it can spray (library order). */
   spray: SprayOptions;
   spraySymbols: { id: string; name: string }[];
@@ -86,6 +90,9 @@ export function primitiveOptionsViewModel(s: EditorState): PrimitiveOptionsVM {
     bucketColor: s.bucketColor,
     eraserSize: s.eraserSize,
     lassoMode: s.lassoMode,
+    wandTolerance: s.wandTolerance,
+    wandContiguous: s.wandContiguous,
+    wandFill: s.wandFill,
     spray: s.spray,
     spraySymbols: s.history.present.assets.filter((a) => a.kind === 'symbol').map((a) => ({ id: a.id, name: a.name })),
   };
@@ -121,7 +128,10 @@ export function primitiveOptionsIntents(store: PrimitiveOptionsStore) {
     setPencilColor: (c: string) => s().setPencilColor(c),
     setBucketColor: (c: string) => s().setBucketColor(c),
     setEraserSize: (n: number) => s().setEraserSize(n),
-    setLassoMode: (m: 'freehand' | 'polygon') => s().setLassoMode(m),
+    setLassoMode: (m: 'freehand' | 'polygon' | 'wand') => s().setLassoMode(m),
+    setWandTolerance: (n: number) => s().setWandTolerance(n),
+    setWandContiguous: (b: boolean) => s().setWandContiguous(b),
+    setWandFill: (f: 'picture' | 'color') => s().setWandFill(f),
     setSprayOptions: (patch: Partial<SprayOptions>) => s().setSprayOptions(patch),
   };
 }

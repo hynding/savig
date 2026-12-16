@@ -93,6 +93,103 @@ export function traceBitmap(img: RasterImage, options: TraceOptions = {}): Trace
   return regions.sort((a, b) => b.area - a.area);
 }
 
+// ---------- Magic Wand (roadmap 18, spec 2026-12-16-magic-wand-design) ----------
+
+export interface WandOptions {
+  /** How far a pixel's color may be from the clicked one, 0–100 (largest channel difference as a
+   *  percent of 255). Default 15. */
+  tolerance?: number;
+  /** Only pixels joined to the clicked one (4-connected). Default true; false takes every match. */
+  contiguous?: boolean;
+  /** Pixels with alpha below this (0–255) are empty; empty pixels only match empty ones. Default 128. */
+  alphaThreshold?: number;
+  /** How closely the outline follows the pixels. Default 'tight'. */
+  curveFit?: TraceCurveFit;
+  /** Output units per pixel (when the caller decoded a downscaled copy). Default 1. */
+  pixelSize?: number;
+}
+
+export const WAND_DEFAULTS = { tolerance: 15, contiguous: true, alphaThreshold: 128, curveFit: 'tight' as TraceCurveFit };
+
+/** The region of `img` the Magic Wand takes when clicked at pixel (`x`, `y`): its outline (in
+ *  output units, holes as rings) and average color. Null outside the picture. */
+export function wandRegion(img: RasterImage, x: number, y: number, options: WandOptions = {}): TracedRegion | null {
+  const W = Math.floor(img.width);
+  const H = Math.floor(img.height);
+  const sx = Math.floor(x);
+  const sy = Math.floor(y);
+  if (!(W > 0 && H > 0) || img.data.length < W * H * 4 || sx < 0 || sy < 0 || sx >= W || sy >= H) return null;
+  const tol = (Math.max(0, Math.min(100, options.tolerance ?? WAND_DEFAULTS.tolerance)) / 100) * 255;
+  const alphaMin = options.alphaThreshold ?? WAND_DEFAULTS.alphaThreshold;
+  const contiguous = options.contiguous ?? WAND_DEFAULTS.contiguous;
+  const fit = options.curveFit ?? WAND_DEFAULTS.curveFit;
+  const px = options.pixelSize && options.pixelSize > 0 ? options.pixelSize : 1;
+  const d = img.data;
+  const seed = sy * W + sx;
+  const seedEmpty = d[seed * 4 + 3] < alphaMin;
+  const r0 = d[seed * 4];
+  const g0 = d[seed * 4 + 1];
+  const b0 = d[seed * 4 + 2];
+  const like = (i: number) => {
+    const empty = d[i * 4 + 3] < alphaMin;
+    if (empty || seedEmpty) return empty === seedEmpty;
+    return Math.abs(d[i * 4] - r0) <= tol && Math.abs(d[i * 4 + 1] - g0) <= tol && Math.abs(d[i * 4 + 2] - b0) <= tol;
+  };
+  const labels = new Int32Array(W * H).fill(-1);
+  let area = 0;
+  let sr = 0;
+  let sg = 0;
+  let sb = 0;
+  const take = (i: number) => {
+    labels[i] = 0;
+    area++;
+    sr += d[i * 4];
+    sg += d[i * 4 + 1];
+    sb += d[i * 4 + 2];
+  };
+  if (contiguous) {
+    const stack = [seed];
+    take(seed);
+    while (stack.length) {
+      const i = stack.pop()!;
+      const cx = i % W;
+      const cy = (i - cx) / W;
+      const visit = (j: number) => {
+        if (labels[j] === -1 && like(j)) {
+          take(j);
+          stack.push(j);
+        }
+      };
+      if (cx > 0) visit(i - 1);
+      if (cx < W - 1) visit(i + 1);
+      if (cy > 0) visit(i - W);
+      if (cy < H - 1) visit(i + W);
+    }
+  } else {
+    for (let i = 0; i < W * H; i++) if (like(i)) take(i);
+  }
+  const paths: PathData[] = [];
+  for (const loop of makeLoopTracer(W, H)(labels, 0)) {
+    const poly = loopPolygon(loop, W);
+    const simple = FIT_EPSILON[fit] > 0 ? simplifyClosed(poly, FIT_EPSILON[fit]) : dropCollinear(poly);
+    if (simple.length < 3) continue;
+    paths.push(fit === 'pixels' ? polygonPath(simple, px) : smoothPath(simple, CORNER_ANGLE.normal, px));
+  }
+  if (paths.length === 0) return null;
+  // The outer boundary first (largest box), then the rest as evenodd rings.
+  const span = (p: PathData) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const n of p.nodes) {
+      x0 = Math.min(x0, n.anchor.x); x1 = Math.max(x1, n.anchor.x);
+      y0 = Math.min(y0, n.anchor.y); y1 = Math.max(y1, n.anchor.y);
+    }
+    return (x1 - x0) * (y1 - y0);
+  };
+  paths.sort((a, b) => span(b) - span(a));
+  const hex = (v: number) => Math.round(v / area).toString(16).padStart(2, '0');
+  return { color: seedEmpty ? '#ffffff' : `#${hex(sr)}${hex(sg)}${hex(sb)}`, area, path: paths[0], rings: paths.slice(1) };
+}
+
 // ---------- quantization ----------
 
 function quantize(img: RasterImage, W: number, H: number, k: number, alphaMin: number): { labels: Int32Array; palette: string[] } {
