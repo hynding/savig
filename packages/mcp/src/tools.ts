@@ -26,6 +26,14 @@ import {
   setBlendMode,
   setDepth,
   setPublishSettings,
+  listLibrary,
+  deleteUnusedItems,
+  duplicateSymbol as duplicateSymbolCore,
+  newSymbol as newSymbolCore,
+  replaceBitmap as replaceBitmapCore,
+  setBitmapSmoothing as setBitmapSmoothingCore,
+  swapBitmap as swapBitmapCore,
+  importLibraryFrom,
   publishSettingsOf,
   setSkew,
   setRotation3D,
@@ -1684,6 +1692,129 @@ export const tools: ToolDef[] = [
       if (!Array.isArray(a.guides)) return { isError: true, content: [text('set_guides: guides must be an array of { axis, pos }')] };
       session.project = setGuides(session.project, a.guides as { axis: 'x' | 'y'; pos: number }[]);
       return edited(session, `${(a.guides as unknown[]).length} guide(s) set.`);
+    },
+  },
+  {
+    name: 'list_library',
+    description:
+      'List the library: every imported SVG, bitmap, sound, data table and symbol as `id "name" kind uses=N [UNUSED] [in Folder] [sharp]`. ' +
+      'uses counts objects anywhere (inside symbols too), audio clips and drivers; UNUSED = nothing on the timeline reaches it (delete_unused_items removes those). ' +
+      'Filter by query (part of the name), kind (svg, image, audio, data, symbol) or unusedOnly; sort order (default) | name | kind | uses.',
+    inputSchema: obj({ query: str, kind: { type: 'string', enum: ['svg', 'image', 'audio', 'data', 'symbol'] }, unusedOnly: bool, sort: { type: 'string', enum: ['order', 'name', 'kind', 'uses'] } }),
+    run(session, a) {
+      const rows = listLibrary(session.project, { query: a.query as string | undefined, kind: a.kind as never, unusedOnly: a.unusedOnly as boolean | undefined, sort: a.sort as never });
+      if (rows.length === 0) return { content: [text('No library items match.')] };
+      return {
+        content: [text(rows.map((r) => `${r.id} ${JSON.stringify(r.name)} ${r.kind} uses=${r.uses}${r.unused ? ' UNUSED' : ''}${r.folder ? ` in ${r.folder}` : ''}${r.smoothing === false ? ' sharp' : ''}`).join('\n'))],
+      };
+    },
+  },
+  {
+    name: 'delete_unused_items',
+    description:
+      'Delete library items nothing on the timeline reaches (Animate\'s Select Unused + Delete): all of them, or only `ids` (each must be unused). ' +
+      'An item only an unused symbol uses counts as unused. dryRun: true only lists them. Undoable.',
+    inputSchema: obj({ ids: { type: 'array', items: str }, dryRun: bool }),
+    run(session, a) {
+      const r = deleteUnusedItems(session.project, a.ids as string[] | undefined);
+      if (r.deleted.length === 0) return { content: [text('Every library item is in use.')] };
+      const list = r.deleted.map((d) => `${d.id} ${JSON.stringify(d.name)}`).join(', ');
+      if (a.dryRun === true) return { content: [text(`Would delete ${r.deleted.length}: ${list}`)] };
+      session.project = r.project;
+      return edited(session, `Deleted ${r.deleted.length} unused item(s): ${list}.`);
+    },
+  },
+  {
+    name: 'duplicate_symbol',
+    description: 'Copy a library symbol as a new one ("<name> copy" unless name is given, same folder). The copy has its own shapes and text; nested symbols, bitmaps and SVGs stay shared. Returns the new id.',
+    inputSchema: obj({ symbolId: str, name: str, id: str }, ['symbolId']),
+    run(session, a) {
+      const r = duplicateSymbolCore(session.project, a.symbolId as string, { name: a.name as string | undefined, id: a.id as string | undefined });
+      session.project = r.project;
+      const name = session.project.assets.find((x) => x.id === r.id)!.name;
+      return edited(session, `Duplicated symbol ${a.symbolId as string} as "${name}" (${r.id}).`);
+    },
+  },
+  {
+    name: 'new_symbol',
+    description: 'Add a new empty symbol to the library (name defaults to "Symbol", "Symbol 2" …; optional folderId, button: true for a button symbol). Fill it with edit_symbol, place it with place_instance.',
+    inputSchema: obj({ name: str, id: str, folderId: str, button: bool }),
+    run(session, a) {
+      const r = newSymbolCore(session.project, { name: a.name as string | undefined, id: a.id as string | undefined, folderId: a.folderId as string | undefined, button: a.button as boolean | undefined });
+      session.project = r.project;
+      return edited(session, `New empty symbol "${session.project.assets.find((x) => x.id === r.id)!.name}" (${r.id}).`);
+    },
+  },
+  {
+    name: 'set_bitmap',
+    description:
+      'Change a library bitmap: smoothing false draws enlarged pixels sharp (pixel art), true smooths (default); ' +
+      'path (a local PNG/JPEG/GIF/WebP) or dataUrl replaces its pixels in place, so every use updates (pixel pivots keep their place).',
+    inputSchema: obj({ imageId: str, smoothing: bool, path: str, dataUrl: str }, ['imageId']),
+    run(session, a) {
+      const id = a.imageId as string;
+      if (a.path !== undefined && a.dataUrl !== undefined) return { isError: true, content: [text('set_bitmap: give `path` or `dataUrl`, not both')] };
+      let project = session.project;
+      const done: string[] = [];
+      if (a.path !== undefined || a.dataUrl !== undefined) {
+        let src: string | Uint8Array;
+        if (a.path !== undefined) {
+          try {
+            src = new Uint8Array(readFileSync(checkRead(session.sandbox, a.path as string, 'set_bitmap')));
+          } catch (e) {
+            if (/is outside the folders/.test((e as Error).message)) return { isError: true, content: [text((e as Error).message)] };
+            return { isError: true, content: [text(`set_bitmap: could not read "${a.path as string}"`)] };
+          }
+        } else src = a.dataUrl as string;
+        project = replaceBitmapCore(project, id, src);
+        const img = project.assets.find((x) => x.id === id) as { width: number; height: number };
+        done.push(`replaced (${img.width}×${img.height})`);
+      }
+      if (a.smoothing !== undefined) {
+        project = setBitmapSmoothingCore(project, id, a.smoothing as boolean);
+        done.push(a.smoothing ? 'smoothing on' : 'smoothing off (sharp pixels)');
+      }
+      if (done.length === 0) return { isError: true, content: [text('set_bitmap: give smoothing, path or dataUrl')] };
+      session.project = project;
+      return edited(session, `Bitmap ${id}: ${done.join(', ')}.`);
+    },
+  },
+  {
+    name: 'swap_bitmap',
+    description: 'Point bitmap objects (in the current scene or symbol) at another library bitmap, keeping their transform and pivot (Animate\'s Swap Bitmap).',
+    inputSchema: obj({ ids: { type: 'array', items: str }, imageId: str }, ['ids', 'imageId']),
+    run(session, a) {
+      session.project = scoped(session, (p) => ({ project: swapBitmapCore(p, a.ids as string[], a.imageId as string) })).project;
+      return edited(session, `Swapped ${(a.ids as string[]).join(', ')} to bitmap ${a.imageId as string}.`);
+    },
+  },
+  {
+    name: 'import_library_items',
+    description:
+      'Copy library items from another .savig (path) into this document, with everything they need (a symbol\'s shapes, bitmaps, nested symbols, data tables; sounds with their audio). ' +
+      'Without ids, lists that file\'s library instead. Identical assets already here are reused; clashing ids and names get new ones. folderId files the items. Undoable.',
+    inputSchema: obj({ path: str, ids: { type: 'array', items: str }, folderId: str }, ['path']),
+    run(session, a) {
+      let source;
+      try {
+        source = loadSavig(new Uint8Array(readFileSync(checkRead(session.sandbox, a.path as string, 'import_library_items'))));
+      } catch (e) {
+        const m = (e as Error).message;
+        return { isError: true, content: [text(/is outside the folders/.test(m) ? m : `import_library_items: could not open "${a.path as string}" as a .savig (${m})`)] };
+      }
+      const ids = a.ids as string[] | undefined;
+      if (!ids || ids.length === 0) {
+        const rows = listLibrary(source.project, { sort: 'name' });
+        return { content: [text(rows.length ? rows.map((r) => `${r.id} ${JSON.stringify(r.name)} ${r.kind}${r.folder ? ` in ${r.folder}` : ''}`).join('\n') : 'That file\'s library is empty.')] };
+      }
+      const r = importLibraryFrom(session.project, source.project, ids, a.folderId !== undefined ? { folderId: a.folderId as string } : {});
+      const copied = [...r.idMap].filter(([from]) => !r.reused.includes(from));
+      if (copied.length === 0) return { content: [text('Already in this library: nothing copied.')] };
+      session.project = r.project;
+      const bytes: AssetBinaries = { ...(session.binaries ?? {}) };
+      for (const [from, to] of copied) if (source.binaries[from]) bytes[to] = source.binaries[from];
+      session.binaries = bytes;
+      return edited(session, `Imported ${ids.map((id) => `${id} as ${r.idMap.get(id)}`).join(', ')} (${copied.length} asset(s) copied, ${r.reused.length} reused).`);
     },
   },
   {

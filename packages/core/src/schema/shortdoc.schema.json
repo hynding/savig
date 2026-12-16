@@ -3321,6 +3321,10 @@
         },
         "height": {
           "type": "number"
+        },
+        "smoothing": {
+          "type": "boolean",
+          "description": "false draws enlarged pixels sharp (pixel art, roadmap 17). Default true."
         }
       },
       "required": [

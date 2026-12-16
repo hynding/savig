@@ -59,6 +59,14 @@ can't, so it warns. `sanitizeImages` keeps only `false`.
   preview pane ("Add to My Library"); import or remove them in the My Library section; Export… saves
   it as a .savig to share or back up, which Open Library… reads on another machine.
 
-## Later
+## Agents (17/17)
 
-17/17 agents: core, describe use counts, MCP tools.
+- core `library.ts`: `listLibrary` (uses, unused, folder path, sharp bitmaps; query / kind /
+  unusedOnly / sort), `deleteUnusedItems` (all or given unused ids), `duplicateSymbol`, `newSymbol`,
+  `replaceBitmap` (data URL or bytes), `setBitmapSmoothing`, `swapBitmap`, `importLibraryFrom`.
+- describe: `Unused library items (n): "A", "B" …`.
+- ShortDoc: `image.smoothing: false` (round-trips).
+- MCP: `list_library`, `delete_unused_items` (`dryRun`), `duplicate_symbol`, `new_symbol`,
+  `set_bitmap` (smoothing, replace from `path` / `dataUrl`), `swap_bitmap`, `import_library_items`
+  (lists another .savig's library without `ids`; imports with sounds). File reads go through the
+  folder sandbox.
