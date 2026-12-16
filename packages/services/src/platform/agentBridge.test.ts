@@ -67,4 +67,24 @@ describe('agent bridge helpers', () => {
     expect(agentHistoryLabel('   ')).toBe('Agent: edit');
     expect(agentHistoryLabel('x'.repeat(200)).length).toBe('Agent: '.length + 80);
   });
+
+  it('serves document tabs when the editor has them', async () => {
+    const plain = createAgentBridgeHandler(TOKEN, host());
+    expect((await plain({ method: 'GET', path: '/v1/documents', authorization: auth })).status).toBe(404);
+    const h: AgentBridgeHost = {
+      ...host(),
+      listDocuments: vi.fn(async () => [{ id: 'doc-1', name: 'Film', dirty: false, active: true }]),
+      switchDocument: vi.fn(async () => ({ revision: 9, name: 'B', project: {}, sceneId: null, dirty: false, documentId: 'doc-2' })),
+    };
+    const handle = createAgentBridgeHandler(TOKEN, h);
+    expect(await handle({ method: 'GET', path: '/v1/documents', authorization: auth })).toEqual({ status: 200, body: [{ id: 'doc-1', name: 'Film', dirty: false, active: true }] });
+    expect((await handle({ method: 'POST', path: '/v1/documents/switch', authorization: auth, body: '{}' })).status).toBe(400);
+    expect((await handle({ method: 'POST', path: '/v1/documents/switch', authorization: auth, body: '{"id":"doc-2"}' })).body).toMatchObject({ documentId: 'doc-2' });
+    expect(h.switchDocument).toHaveBeenCalledWith('doc-2');
+    const bad = await handle({ method: 'POST', path: '/v1/document', authorization: auth, body: JSON.stringify({ baseRevision: 3, project: {}, label: 'x', documentId: 5 }) });
+    expect(bad.status).toBe(400);
+    await handle({ method: 'POST', path: '/v1/document', authorization: auth, body: JSON.stringify({ baseRevision: 3, project: {}, label: 'x', documentId: 'doc-1' }) });
+    expect(h.apply).toHaveBeenCalledWith({ baseRevision: 3, project: {}, label: 'x', documentId: 'doc-1' });
+  });
 });
+

@@ -28,14 +28,21 @@ describe('confirmReplaceProject', () => {
 });
 
 describe('requestNewProject', () => {
-  it('resets on confirm, keeps the project on cancel', async () => {
+  it('opens a new tab without asking, keeping the edited document in its tab (roadmap 18)', async () => {
     addContent();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const confirm = vi.spyOn(window, 'confirm');
     const before = useEditor.getState().history.present;
     await requestNewProject();
-    expect(useEditor.getState().history.present).toBe(before);
-    confirm.mockReturnValue(true);
-    await requestNewProject();
+    expect(confirm).not.toHaveBeenCalled();
     expect(useEditor.getState().history.present.assets).toHaveLength(0);
+    expect(useEditor.getState().documentTabs).toHaveLength(2);
+    useEditor.getState().switchDocumentTab(useEditor.getState().documentTabs[0].id);
+    expect(useEditor.getState().history.present).toBe(before);
+    useEditor.getState().closeDocumentTab(useEditor.getState().documentTabs[1].id);
+  });
+
+  it('resets an untouched Untitled in place', async () => {
+    await requestNewProject();
+    expect(useEditor.getState().documentTabs).toHaveLength(1);
   });
 });

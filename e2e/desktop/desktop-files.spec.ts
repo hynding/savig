@@ -41,7 +41,7 @@ test('Save and Open go through native dialogs and real files', async () => {
     expect(saveOpts.defaultPath.endsWith('.savig')).toBe(true);
     expect(saveOpts.filters[0].extensions).toEqual(['savig']);
 
-    // New asks through the native confirm (answered "Continue"), then Open reads the file back.
+    // New opens a tab (the saved document stays in the first), then Open reads the file back into it.
     await page.getByRole('button', { name: 'New', exact: true }).click();
     await expect(page.locator('[data-savig-object]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Open', exact: true }).click();
@@ -52,7 +52,7 @@ test('Save and Open go through native dialogs and real files', async () => {
   }
 });
 
-test('New with unsaved changes asks Save / Don\'t Save / Cancel; Cancel keeps the project', async () => {
+test('New with unsaved changes opens a new tab without asking; the drawing stays in its tab', async () => {
   const { app, page } = await launchDesktop();
   try {
     await app.evaluate(({ dialog }) => {
@@ -71,9 +71,11 @@ test('New with unsaved changes asks Save / Don\'t Save / Cancel; Cancel keeps th
     await page.mouse.move(box.x + 160, box.y + 160, { steps: 4 });
     await page.mouse.up();
     await page.getByRole('button', { name: 'New', exact: true }).click();
-    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual([
-      expect.stringMatching(/^Do you want to save the changes you made to “.+”\? \[Save\|Don't Save\|Cancel\]$/),
-    ]);
+    const tabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await expect(page.locator('[data-savig-object]')).toHaveCount(0);
+    expect(await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual([]);
+    await tabs.first().click();
     await expect(page.locator('[data-savig-object]')).toHaveCount(1);
   } finally {
     await closeDesktop(app);

@@ -54,3 +54,18 @@ test('open a second document in a tab, switch between them and close it', async 
   await expect(tabs).toHaveCount(0);
   await expect(objects).toHaveCount(0);
 });
+
+test('New opens a new tab when the document has work in it, and Open opens beside it', async ({ page }) => {
+  await page.goto('/');
+  const objects = page.locator('section[aria-label="Stage"] [data-savig-object]');
+  const tabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(tabs).toHaveCount(0); // an untouched Untitled is just reset
+  await page.getByLabel('Import SVG').setInputFiles('e2e/fixtures/box.svg');
+  await page.getByTestId(/^asset-/).first().click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await expect(tabs).toHaveCount(2);
+  await expect(objects).toHaveCount(0);
+  await tabs.first().click();
+  await expect(objects).toHaveCount(1);
+});

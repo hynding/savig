@@ -2,7 +2,7 @@
 // changes, opens files the OS hands the app, and answers the close prompt. Started once from
 // main.tsx when the preload bridge is present; the web never loads any of this behaviour.
 import type { SavigDesktopBridge } from '@savig/services';
-import { selectAnyDocumentDirty, selectDocumentDirty } from '@savig/editor-state';
+import { selectAnyDocumentDirty } from '@savig/editor-state';
 import { useEditor } from './store/store';
 import { openFileAsDocument } from './fileOps';
 import { confirmDiscardAllChanges } from './confirmReplace';
@@ -23,15 +23,15 @@ export function startDesktopIntegration(bridge: SavigDesktopBridge, whenRecovere
   push();
   const unsubStore = useEditor.subscribe(push);
 
-  // A file the app was launched with opens once crash recovery has run. It asks first only when a
-  // recovered draft has unsaved changes; a fresh launch opens it straight away.
+  // A file the app was launched with opens once crash recovery has run, in a tab of its own beside
+  // any recovered draft (an empty Untitled is simply replaced).
   void whenRecovered()
     .then(() => bridge.takePendingOpen())
     .then((file) => {
-      if (file) void openFileAsDocument(file, { ask: selectDocumentDirty(useEditor.getState()) });
+      if (file) void openFileAsDocument(file);
     });
-  // Files opened later (double-click while running, Open Recent) offer to save changes first.
-  const unsubOpen = bridge.onOpenFile((file) => void openFileAsDocument(file, { ask: true }));
+  // Files opened later (double-click while running, Open Recent) open in their own tab too.
+  const unsubOpen = bridge.onOpenFile((file) => void openFileAsDocument(file));
 
   // Closing with unsaved changes: Save / Don't Save / Cancel, then let the close go ahead.
   const unsubClose = bridge.onCloseRequested(() => {
@@ -55,6 +55,10 @@ export function startDesktopIntegration(bridge: SavigDesktopBridge, whenRecovere
         return agent.redo(typeof payload === 'number' ? payload : 1);
       case 'history':
         return agent.history();
+      case 'listDocuments':
+        return agent.listDocuments!();
+      case 'switchDocument':
+        return agent.switchDocument!(String(payload));
       default:
         throw new Error(`unknown agent request "${op}"`);
     }

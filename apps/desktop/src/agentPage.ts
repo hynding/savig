@@ -38,5 +38,7 @@ export function pageAgentHost(getWindow: () => BrowserWindow | undefined, devUrl
     undo: (steps) => ask('undo', steps),
     redo: (steps) => ask('redo', steps),
     history: () => ask('history'),
+    listDocuments: () => ask('listDocuments'),
+    switchDocument: (id) => ask('switchDocument', id),
   };
 }

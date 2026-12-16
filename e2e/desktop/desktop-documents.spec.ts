@@ -81,21 +81,21 @@ test('a .savig on the command line opens at launch, clean', async () => {
   }
 });
 
-test('a file opened while running offers to save unsaved changes first', async () => {
+test('a file opened while running opens in its own tab, keeping unsaved work', async () => {
   const dir = tmp();
   const file = path.join(dir, 'Stick.savig');
   copyFileSync(DEMO, file);
   const { app, page } = await launchDesktop();
   try {
-    await stubDialogs(app, { messageResponse: 2 }); // Cancel
+    await stubDialogs(app, { messageResponse: 2 }); // Cancel, if anything asked
     await drawRect(page);
     await app.evaluate(({ app: a }, p) => { a.emit('open-file', { preventDefault() {} }, p); }, file);
-    await expect.poll(() => calls(app).then((c) => c.message)).toBe(1);
-    await expect(page).toHaveTitle(/ — Edited — Savig$/); // kept
-
-    await setMessageResponse(app, 1); // Don't Save
-    await app.evaluate(({ app: a }, p) => { a.emit('open-file', { preventDefault() {} }, p); }, file);
     await expect(page).toHaveTitle('Stick — Savig');
+    expect(await calls(app).then((c) => c.message)).toBe(0); // nothing to ask: nothing is replaced
+    const tabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await tabs.first().click();
+    await expect(page).toHaveTitle(/ — Edited — Savig$/); // the drawing is still there, unsaved
   } finally {
     await closeDesktop(app);
   }

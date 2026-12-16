@@ -284,7 +284,8 @@ export interface EditorState {
   historyLabels: History<string>;
   // --- transient (never in history) ---
   binaries: Record<string, Uint8Array>;
-  clipboard: { object: SceneObject; asset?: Asset }[] | null;
+  /** `deps`: library items the asset needs (roadmap 18), added when pasting into another document. */
+  clipboard: { object: SceneObject; asset?: Asset; deps?: Asset[] }[] | null;
   keyframeClipboard: KeyframeClip | null;
   /** Multi-keyframe clipboard (spec 2026-11-19-key-selection): a copied key range, per object. */
   keysClipboard: KeysClip | null;

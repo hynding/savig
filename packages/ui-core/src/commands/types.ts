@@ -64,9 +64,8 @@ export interface CommandHost {
   /** Import a Lottie (.json / .lottie) into the open document as a symbol (roadmap 16). Hosts
    *  without file access leave it out. */
   importLottie?(): void;
-  /** Document tabs (roadmap 18): open a file in a new tab, and close the active tab after
-   *  offering to save it. Hosts without documents leave them out. */
-  openInNewTab?(): void;
+  /** Document tabs (roadmap 18): close the active tab after offering to save it. Hosts without
+   *  documents leave it out. */
   closeDocumentTab?(): void;
   /** Break Apart with text outlines measured by the host (roadmap 16): hosts that can outline
    *  text (the React app, through the DOM) do it here and then call the store; others leave it

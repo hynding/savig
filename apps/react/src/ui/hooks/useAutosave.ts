@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { loadSavig, platformHost, saveSavig } from '@savig/services';
+import { loadSavig, loadSavigSession, platformHost, saveSavig, saveSavigSession } from '@savig/services';
 import type { AutosaveStore } from '@savig/services';
 import { makeAutosaveController } from '@savig/ui-core';
 import { useEditor } from '../store/store';
@@ -28,7 +28,7 @@ export function useAutosave(store?: AutosaveStore, delayMs = 1000): void {
   const defaultStore = useRef<AutosaveStore | null>(null);
   const backend = store ?? (defaultStore.current ??= platformHost().createAutosaveStore());
   const ctrl = useMemo(
-    () => makeAutosaveController(useEditor, { persistence: backend, loadSavig, saveSavig, delayMs }),
+    () => makeAutosaveController(useEditor, { persistence: backend, loadSavig, saveSavig, saveSession: saveSavigSession, loadSession: loadSavigSession, delayMs }),
     [backend, delayMs],
   );
 

@@ -1,7 +1,7 @@
 // Document tabs (roadmap 18, spec 2026-12-16-document-tabs): several documents open at once, one
 // active. The active document's state is the store itself, so nothing else in the editor needs to
 // know about tabs; a background tab keeps a snapshot of its DOCUMENT_KEYS until switched to.
-import { selectDocumentDirty } from '../selectors';
+import { selectDocumentPristine } from '../selectors';
 import { DOCUMENT_KEYS, type DocumentSnapshot, type DocumentTab, type EditorState, type SliceCreator, type StoreGet } from '../store-internals';
 
 let nextTab = 2;
@@ -27,12 +27,6 @@ const MODES_OFF = {
   masterPreview: false,
 } satisfies Partial<EditorState>;
 
-/** An Untitled nobody has touched: opening a file can take its place instead of adding a tab. */
-function isPristine(s: EditorState): boolean {
-  const p = s.history.present;
-  return !s.documentFile && !s.cloudProjectId && s.history.past.length === 0 && s.history.future.length === 0
-    && p.objects.length === 0 && p.assets.length === 0 && !selectDocumentDirty(s);
-}
 
 /** The active tab's snapshot taken, so another document can take the store. */
 function stashActive(get: StoreGet): DocumentTab[] {
@@ -55,7 +49,7 @@ export const createDocumentTabsSlice: SliceCreator<TabKeys> = (set, get) => ({
   },
 
   openDocumentTab(project, binaries, file) {
-    if (isPristine(get())) {
+    if (selectDocumentPristine(get())) {
       get().setProject(project, binaries, file);
       return;
     }

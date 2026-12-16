@@ -145,4 +145,49 @@ describe('mcp/editor link', () => {
     expect(r.isError).toBeFalsy();
     expect(editor.project.objects.map((o) => o.id).sort()).toEqual(['agent', 'user']);
   });
+
+  it('follows document tabs: stops when the user switches, lists and switches tabs', async () => {
+    /** Two tabs; the front one is what the bridge reads and edits. */
+    class TabbedEditor extends FakeEditor {
+      tabs = new Map<string, Project>([['doc-1', this.project], ['doc-2', addRect(createProject(), { x: 0, y: 0, width: 1, height: 1, id: 'other' }).project]]);
+      front = 'doc-1';
+      bringForward(id: string) {
+        this.tabs.set(this.front, this.project);
+        this.front = id;
+        this.project = this.tabs.get(id)!;
+        this.revision++;
+      }
+      async getDocument() {
+        return { ...(await super.getDocument()), name: `${this.front}.savig`, documentId: this.front };
+      }
+      async apply(req: { baseRevision: number; project: unknown; label: string; documentId?: string }) {
+        if (req.documentId !== undefined && req.documentId !== this.front) return { ok: false as const, revision: this.revision, reason: 'the user switched to another document tab' };
+        return super.apply(req);
+      }
+      async listDocuments() {
+        return [...this.tabs.keys()].map((id) => ({ id, name: `${id}.savig`, dirty: false, active: id === this.front }));
+      }
+      async switchDocument(id: string) {
+        this.bringForward(id);
+        return this.getDocument();
+      }
+    }
+    const editor = new TabbedEditor(createProject());
+    const file = await serve(editor);
+    const s: Session = { project: createProject() };
+    await dispatchTool(s, 'connect_editor', { bridgeFile: file });
+    await dispatchTool(s, 'add_rect', { id: 'a', x: 0, y: 0, width: 5, height: 5 });
+    expect(editor.project.objects.map((o) => o.id)).toEqual(['a']);
+
+    editor.bringForward('doc-2'); // the user clicks another tab
+    await expect(dispatchTool(s, 'add_rect', { id: 'b', x: 0, y: 0, width: 5, height: 5 })).rejects.toThrow(/another document to the front.*doc-2/);
+    expect(editor.project.objects.map((o) => o.id)).toEqual(['other']);
+
+    expect(textOf(await dispatchTool(s, 'list_editor_documents', {}))).toMatch(/ {2}doc-1 "doc-1.savig" <- this session\n\* doc-2 "doc-2.savig"/);
+    expect(textOf(await dispatchTool(s, 'switch_editor_document', { id: 'doc-1' }))).toContain('now shows "doc-1.savig"');
+    await dispatchTool(s, 'add_rect', { id: 'b', x: 0, y: 0, width: 5, height: 5 });
+    expect(editor.project.objects.map((o) => o.id)).toEqual(['a', 'b']);
+    expect(editor.tabs.get('doc-2')!.objects.map((o) => o.id)).toEqual(['other']);
+    expect((await dispatchTool({ project: createProject() }, 'list_editor_documents', {})).isError).toBe(true);
+  });
 });

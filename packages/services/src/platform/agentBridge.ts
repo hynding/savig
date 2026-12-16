@@ -47,6 +47,17 @@ export interface AgentBridgeDocument {
   sceneId: string | null;
   /** Unsaved changes in the editor. */
   dirty: boolean;
+  /** The document tab this is (roadmap 18 document tabs). Absent from older apps. */
+  documentId?: string;
+}
+
+/** One open document tab in the editor (roadmap 18). */
+export interface AgentBridgeDocumentTab {
+  id: string;
+  name: string;
+  dirty: boolean;
+  /** The tab in front: the one the bridge reads and edits. */
+  active: boolean;
 }
 
 export interface AgentBridgeApply {
@@ -55,6 +66,8 @@ export interface AgentBridgeApply {
   project: unknown;
   /** Names the History step ("Agent: <label>"). */
   label: string;
+  /** The document tab the edit was made on; another tab in front is a conflict. */
+  documentId?: string;
 }
 
 export type AgentBridgeApplyResult = { ok: true; revision: number } | { ok: false; revision: number; reason: string };
@@ -74,6 +87,10 @@ export interface AgentBridgeHost {
   undo(steps: number): Promise<AgentBridgeHistory>;
   redo(steps: number): Promise<AgentBridgeHistory>;
   history(): Promise<AgentBridgeHistory>;
+  /** Open document tabs, in order (roadmap 18). */
+  listDocuments?(): Promise<AgentBridgeDocumentTab[]>;
+  /** Bring a tab to the front; the bridge then reads and edits it. */
+  switchDocument?(id: string): Promise<AgentBridgeDocument>;
 }
 
 export interface AgentBridgeRequest {
@@ -140,11 +157,12 @@ export function createAgentBridgeHandler(token: string, host: AgentBridgeHost): 
         case 'GET /v1/document':
           return { status: 200, body: await host.getDocument() };
         case 'POST /v1/document': {
-          const { baseRevision, project, label } = body;
+          const { baseRevision, project, label, documentId } = body;
           if (typeof baseRevision !== 'number' || !project || typeof project !== 'object' || typeof label !== 'string') {
             return { status: 400, body: { error: 'need baseRevision, project and label' } };
           }
-          const r = await host.apply({ baseRevision, project, label });
+          if (documentId !== undefined && typeof documentId !== 'string') return { status: 400, body: { error: 'documentId must be a string' } };
+          const r = await host.apply({ baseRevision, project, label, ...(documentId !== undefined ? { documentId } : {}) });
           return { status: r.ok ? 200 : 409, body: r };
         }
         case 'POST /v1/undo':
@@ -153,6 +171,15 @@ export function createAgentBridgeHandler(token: string, host: AgentBridgeHost): 
           return { status: 200, body: await host.redo(steps(body)) };
         case 'GET /v1/history':
           return { status: 200, body: await host.history() };
+        case 'GET /v1/documents':
+          if (!host.listDocuments) return { status: 404, body: { error: 'this editor has no document tabs' } };
+          return { status: 200, body: await host.listDocuments() };
+        case 'POST /v1/documents/switch': {
+          if (!host.switchDocument) return { status: 404, body: { error: 'this editor has no document tabs' } };
+          const { id } = body;
+          if (typeof id !== 'string' || id.length === 0 || id.length > 100) return { status: 400, body: { error: 'need the document id' } };
+          return { status: 200, body: await host.switchDocument(id) };
+        }
         default:
           return { status: 404, body: { error: `no route ${route}` } };
       }

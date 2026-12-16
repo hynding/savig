@@ -1,6 +1,6 @@
 import { platformHost } from '@savig/services';
 import { documentTitleVM } from '@savig/ui-core';
-import { selectDocumentDirty } from '@savig/editor-state';
+import { selectDocumentDirty, selectDocumentPristine } from '@savig/editor-state';
 import { useEditor } from './store/store';
 import { saveProject } from './fileOps';
 
@@ -30,11 +30,12 @@ export async function confirmReplaceProject(message: string): Promise<boolean> {
 }
 
 /** The one "New project" behavior every entry point shares (toolbar button, palette command):
- *  confirm when there is content to lose, then reset. */
+ *  a new document opens in its own tab (roadmap 18), so nothing is lost and nothing is asked. An
+ *  untouched Untitled is simply reset. */
 export async function requestNewProject(): Promise<void> {
-  if (await confirmReplaceProject('Starting a new project replaces your current one. Continue?')) {
-    useEditor.getState().newProject();
-  }
+  const s = useEditor.getState();
+  if (selectDocumentPristine(s)) s.newProject();
+  else s.newDocumentTab();
 }
 
 /** Close a document tab (roadmap 18): bring it forward and offer to save it when it has unsaved

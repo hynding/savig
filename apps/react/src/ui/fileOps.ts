@@ -71,12 +71,14 @@ export async function saveProject(opts: { saveAs?: boolean } = {}): Promise<bool
  *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately.
  *  Where the platform has real documents (desktop), unsaved changes are offered a save first. */
 export async function openProject(opts: { newTab?: boolean } = {}): Promise<void> {
+  // Document tabs (roadmap 18): a file opens in its own tab unless told to replace this one.
+  const newTab = opts.newTab ?? true;
   try {
     // A new tab replaces nothing, so there is nothing to offer to save.
-    if (!opts.newTab && !(await confirmDiscardChanges())) return;
+    if (!newTab && !(await confirmDiscardChanges())) return;
     const picked = await platformHost().openFile({ accept: ['.savig', '.svg', '.json', '.lottie'] });
     if (!picked) return;
-    loadPickedFile(picked, opts.newTab);
+    loadPickedFile(picked, newTab);
   } catch (err) {
     useEditor.getState().pushToast('error', (err as Error).message);
   }
@@ -84,10 +86,12 @@ export async function openProject(opts: { newTab?: boolean } = {}): Promise<void
 
 /** Open a file handed to the app another way: dropped on the Stage, double-clicked in the OS,
  *  or picked from Open Recent. `ask` offers to save unsaved changes first. */
-export async function openFileAsDocument(picked: PickedFile, opts: { ask: boolean }): Promise<boolean> {
+export async function openFileAsDocument(picked: PickedFile, opts: { ask?: boolean; replace?: boolean } = {}): Promise<boolean> {
   try {
-    if (opts.ask && !(await confirmReplaceProject('Opening this file replaces your current project. Continue?'))) return false;
-    loadPickedFile(picked);
+    // Document tabs (roadmap 18): the file opens in its own tab, so nothing needs asking; `replace`
+    // keeps the old behavior (ask, then replace this document).
+    if (opts.replace && opts.ask && !(await confirmReplaceProject('Opening this file replaces your current project. Continue?'))) return false;
+    loadPickedFile(picked, !opts.replace);
     return true;
   } catch (err) {
     useEditor.getState().pushToast('error', (err as Error).message);
@@ -98,7 +102,7 @@ export async function openFileAsDocument(picked: PickedFile, opts: { ask: boolea
 /** A .savig dropped on the Stage. The drop gives no path, so the next Save asks where. */
 export async function openDroppedProject(file: File): Promise<boolean> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return openFileAsDocument({ name: file.name, bytes }, { ask: true });
+  return openFileAsDocument({ name: file.name, bytes });
 }
 
 function loadPickedFile(picked: PickedFile, newTab = false): void {

@@ -189,3 +189,11 @@ export function selectDocumentDirty(s: EditorState): boolean {
 export function selectAnyDocumentDirty(s: EditorState): boolean {
   return selectDocumentDirty(s) || s.documentTabs.some((t) => t.snapshot !== undefined && t.snapshot.history.present !== t.snapshot.savedProject);
 }
+
+/** An Untitled nobody has touched (roadmap 18 document tabs): opening a file or starting a new
+ *  document can take its place instead of adding a tab. */
+export function selectDocumentPristine(s: EditorState): boolean {
+  const p = s.history.present;
+  return !s.documentFile && !s.cloudProjectId && s.history.past.length === 0 && s.history.future.length === 0
+    && p.objects.length === 0 && p.assets.length === 0 && !selectDocumentDirty(s);
+}

@@ -15,6 +15,7 @@ import {
   parseAgentBridgeInfo,
   type AgentBridgeApplyResult,
   type AgentBridgeDocument,
+  type AgentBridgeDocumentTab,
   type AgentBridgeHistory,
 } from '@savig/services';
 import { edited, historyLabel, runTool, type Session, type ToolResult } from './tools';
@@ -26,6 +27,8 @@ export interface EditorLink {
   /** The editor revision this session's project was read at. */
   revision: number;
   name: string;
+  /** The document tab this session edits (roadmap 18). Absent with an app that has no tabs. */
+  documentId?: string;
 }
 
 /** The bridge info file: SAVIG_AGENT_BRIDGE_FILE, else ~/.savig/agent-bridge.json. */
@@ -62,6 +65,14 @@ async function call<T>(link: Pick<EditorLink, 'url' | 'token'>, method: 'GET' | 
 /** Read the editor's document into the session. */
 async function pull(session: Session, link: EditorLink): Promise<AgentBridgeDocument> {
   const { body: doc } = await call<AgentBridgeDocument>(link, 'GET', '/v1/document');
+  // Document tabs (roadmap 18): never carry on in a document the agent wasn't working on.
+  if (link.documentId && doc.documentId && doc.documentId !== link.documentId) {
+    throw new Error(
+      `The user brought another document to the front in the editor ("${doc.name}", id "${doc.documentId}"). Nothing changed. ` +
+        'list_editor_documents shows the open tabs; switch_editor_document picks the one to work on.',
+    );
+  }
+  if (doc.documentId) link.documentId = doc.documentId;
   link.revision = doc.revision;
   link.name = doc.name;
   const changed = session.project !== doc.project;
@@ -136,13 +147,41 @@ export async function runLinkedTool(session: Session, name: string, args: Record
     const { body: h } = await call<AgentBridgeHistory>(link, 'GET', '/v1/history');
     return { content: [text(historyText(h))] };
   }
+  if (name === 'list_editor_documents') {
+    const { body: tabs } = await call<AgentBridgeDocumentTab[]>(link, 'GET', '/v1/documents');
+    const mine = link.documentId;
+    return {
+      content: [
+        text(
+          `Open documents in the editor (front one marked *):\n${tabs
+            .map((t) => `${t.active ? '*' : ' '} ${t.id} ${JSON.stringify(t.name)}${t.dirty ? ' (unsaved changes)' : ''}${t.id === mine ? ' <- this session' : ''}`)
+            .join('\n')}`,
+        ),
+      ],
+    };
+  }
+  if (name === 'switch_editor_document') {
+    const id = args.id;
+    if (typeof id !== 'string' || !id) return fail('switch_editor_document: give the document id (list_editor_documents shows them).');
+    await call<AgentBridgeDocument>(link, 'POST', '/v1/documents/switch', { id });
+    delete link.documentId;
+    const doc = await pull(session, link);
+    session.history = [];
+    session.future = [];
+    return edited(session, `The editor now shows "${doc.name}"; tools edit that document.`);
+  }
   for (let attempt = 1; ; attempt++) {
     await pull(session, link);
     const before = session.project;
     const result = runTool(session, name, args);
     if (result.isError || session.project === before) return result;
     const label = historyLabel(name, args);
-    const { body: r } = await call<AgentBridgeApplyResult>(link, 'POST', '/v1/document', { baseRevision: link.revision, project: session.project, label });
+    const { body: r } = await call<AgentBridgeApplyResult>(link, 'POST', '/v1/document', {
+      baseRevision: link.revision,
+      project: session.project,
+      label,
+      ...(link.documentId ? { documentId: link.documentId } : {}),
+    });
     if (r.ok) {
       link.revision = r.revision;
       session.history = [];

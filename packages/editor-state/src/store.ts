@@ -3,6 +3,7 @@ import { autoBakeDrivers, autoBakeSprings, autoBakeTextBreaks, autoRebakeTweens 
 import { currentHistoryLabel, currentHistoryStep, recordHistoryStep, labelActions, DEFAULT_HISTORY_LABEL } from './historyLabels';
 import {
   createProject,
+  libraryClosure,
   createHistory,
   pushHistory,
   createSceneObject,
@@ -256,7 +257,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   savedCommands: [],
   // The object clipboard also survives newProject (enables cross-project paste). A LIST
   // (slice 39): null or a non-empty array of {object, asset} snapshots.
-  clipboard: null as { object: SceneObject; asset?: Asset }[] | null,
+  clipboard: null as { object: SceneObject; asset?: Asset; deps?: Asset[] }[] | null,
   // The keyframe clipboard also survives newProject (mutually exclusive with `clipboard`).
   keyframeClipboard: null as KeyframeClip | null,
   keysClipboard: null as KeysClip | null,
@@ -432,7 +433,14 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     const entries = [...ids]
       .map((id) => byId.get(id)!)
       .sort((x, y) => x.zOrder - y.zOrder)
-      .map((obj) => ({ object: obj, asset: project.assets.find((a) => a.id === obj.assetId) }));
+      .map((obj) => {
+        const asset = project.assets.find((a) => a.id === obj.assetId);
+        // What the asset needs from the library (a symbol's nested symbols and pictures, a picture
+        // fill): pasting into another document (tab) brings them along (roadmap 18).
+        const depIds = new Set(asset ? libraryClosure(project, [asset.id]).filter((id) => id !== asset.id) : []);
+        const deps = project.assets.filter((a) => depIds.has(a.id));
+        return { object: obj, asset, ...(deps.length ? { deps } : {}) };
+      });
     if (entries.length === 0) return; // nothing selected -> leave the clipboard untouched
     set({ clipboard: entries, keyframeClipboard: null, keysClipboard: null });
   },
@@ -491,8 +499,10 @@ export const store = createStore<EditorState>((set, get) => labelActions({
       // Ensure the referenced asset exists: clonedAsset for a vector asset; otherwise re-add the
       // clipboard's shared/svg/symbol asset if the project no longer has it (cross-project paste).
       let withAssets = project;
-      if (clonedAsset) withAssets = { ...project, assets: [...project.assets, clonedAsset] };
-      else if (entry.asset && !project.assets.some((a) => a.id === placed.assetId)) withAssets = { ...project, assets: [...project.assets, entry.asset] };
+      const missing = (entry.deps ?? []).filter((d) => !project.assets.some((a) => a.id === d.id));
+      if (missing.length) withAssets = { ...withAssets, assets: [...withAssets.assets, ...missing] };
+      if (clonedAsset) withAssets = { ...withAssets, assets: [...withAssets.assets, clonedAsset] };
+      else if (entry.asset && !withAssets.assets.some((a) => a.id === placed.assetId)) withAssets = { ...withAssets, assets: [...withAssets.assets, entry.asset] };
       // A paste ROOT lands in the current keyframe when a frame-by-frame layer is targeted (slice
       // 3); otherwise it sheds any frameKeyId it was copied with. A drawing copied from the target
       // layer itself is already in its local space (unless re-centred at the cursor).
