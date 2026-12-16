@@ -6,6 +6,7 @@ export * from './import/sanitizeSvg';
 export * from './import/importSvg';
 export * from './import/importAudio';
 export * from './import/importImage';
+export * from './import/videoFrames';
 export * from './import/dataTable';
 export * from './import/lottie/importLottie';
 export * from './import/lottie/dotLottie';

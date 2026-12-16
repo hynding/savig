@@ -51,6 +51,7 @@ import type {
   VectorShapeType,
   VectorStyle,
   ModifierTarget,
+  AudioAsset,
   ImageAsset,
   TextAnimator,
   PropertyModifier,
@@ -747,6 +748,9 @@ export interface EditorState {
    *  play order) become a new frame layer, one key per picture from the playhead, `hold` frames
    *  each, the first picture centred on the artboard. One undo step; selects the layer. */
   importImageSequence(images: ImageAsset[], opts?: { hold?: number; name?: string }): void;
+  /** Video reference import (roadmap 18): like importImageSequence, plus `guide` (drawn in the
+   *  editor only, never exported) and the soundtrack as an audio clip from the same frame. */
+  importVideo(images: ImageAsset[], opts: { name: string; hold?: number; guide?: boolean; audio?: { asset: AudioAsset; bytes: Uint8Array } }): void;
   /** Wrap the selected top-level objects in a new frame layer as its first key (at the playhead). */
   convertToFrameLayer(): void;
   /** Convert the selected tweened objects to frame-by-frame layers (roadmap 18): one static drawing
