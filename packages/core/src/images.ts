@@ -22,7 +22,7 @@ export interface ImageOpts {
 
 /** The asset for `src`: bytes go through the editor's importer (sniffed type, natural size); a data
  *  URL must be a safe base64 bitmap URL whose header we can read. */
-function assetFor(src: string | Uint8Array, id: string, name: string): ImageAsset {
+export function imageAssetFrom(src: string | Uint8Array, id: string, name: string): ImageAsset {
   if (typeof src !== 'string') return { ...importImage(name, src), id, name };
   const mime = imageDataUrlMime(src);
   if (!mime) throw new Error('savig/core: image src must be a base64 data:image/(png|jpeg|gif|webp) URL');
@@ -37,7 +37,7 @@ export function addImage(project: Project, opts: ImageOpts): { project: Project;
   const id = opts.id ?? newId();
   if (project.objects.some((o) => o.id === id)) throw new Error(`savig/core: object id "${id}" already exists`);
   const name = opts.name ?? 'Image';
-  const asset = assetFor(opts.src, `${id}-asset`, name);
+  const asset = imageAssetFrom(opts.src, `${id}-asset`, name);
   const sx = opts.width !== undefined ? opts.width / asset.width : undefined;
   const sy = opts.height !== undefined ? opts.height / asset.height : undefined;
   for (const v of [sx, sy]) if (v !== undefined && !(Number.isFinite(v) && v > 0)) throw new Error('savig/core: image width/height must be positive numbers');
@@ -99,7 +99,7 @@ export function addImageSequence(project: Project, input: ImageSequenceInput): {
   const id = input.id ?? newId();
   if (project.objects.some((o) => o.id === id)) throw new Error(`savig/core: object id "${id}" already exists`);
   const name = input.name ?? 'Image Sequence';
-  const assets = input.frames.map((src, i) => assetFor(src, `${id}-f${i}-asset`, `${name} ${i + 1}`));
+  const assets = input.frames.map((src, i) => imageAssetFrom(src, `${id}-f${i}-asset`, `${name} ${i + 1}`));
   const first = assets[0];
   const z = project.objects.reduce((m, o) => (o.parentId ? m : Math.max(m, o.zOrder + 1)), 0);
   const { layer, objects } = buildImageSequence(assets, {

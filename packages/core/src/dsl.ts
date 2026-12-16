@@ -37,7 +37,7 @@ import { setTextAnimation, type TextAnimationInput } from './textAnimator';
 import { groupObjects, placeInstance } from './groups';
 import { setDocumentNotes, setObjectNotes } from './notes';
 import { setPublishSettings } from './publish';
-import { createSymbolAsset } from '@savig/engine';
+import { createSymbolAsset, setBitmapSmoothing } from '@savig/engine';
 import { sceneContentAABB, withMeasuredBreaks } from '@savig/interaction';
 
 export interface ShortKeyframe {
@@ -215,6 +215,8 @@ export interface ShortImage extends ShortObjectCommon {
   y: number;
   width?: number;
   height?: number;
+  /** false draws enlarged pixels sharp (pixel art, roadmap 17). Default true. */
+  smoothing?: boolean;
 }
 /** A single drawable leaf — what a frame-by-frame key can hold. */
 export type ShortShape = ShortRect | ShortEllipse | ShortPath | ShortText | ShortImage;
@@ -672,6 +674,11 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
         break;
       case 'image':
         ({ project, id } = addImage(project, { src: o.src, x: o.x, y: o.y, width: o.width, height: o.height, id: o.id, name: o.name }));
+        if (o.smoothing !== undefined) {
+          if (typeof o.smoothing !== 'boolean') throw new Error('compileShort: image smoothing must be true or false');
+          const assetId = project.objects.find((x) => x.id === id)!.assetId;
+          project = setBitmapSmoothing(project, assetId, o.smoothing);
+        }
         break;
       case 'group': {
         if (!Array.isArray(o.children) || o.children.length === 0) throw new Error('compileShort: a group needs a non-empty children array');
@@ -1183,6 +1190,7 @@ function decompileObjects(project: Project, all: SceneObject[] = project.objects
       objects.push({
         type: 'image',
         src: asset.dataUrl,
+        ...(asset.smoothing === false ? { smoothing: false } : {}),
         x: o.base.x + ax - ax * scaleX,
         y: o.base.y + ay - ay * scaleY,
         ...(scaleX !== 1 ? { width: asset.width * scaleX } : {}),

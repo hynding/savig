@@ -3,6 +3,7 @@
 import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of, describeDriverSource, CAMERA_FOCAL } from '@savig/engine';
 import { textFieldPlaceholders } from '@savig/engine';
 import { describePublish } from './publish';
+import { unusedLibraryItems } from '@savig/engine';
 import type { Asset, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
@@ -237,6 +238,12 @@ export function describeProject(project: Project): string {
   if (project.guides?.length) lines.push(`Guides: ${project.guides.map((g) => `${g.axis}=${g.pos}`).join(', ')}`);
   lines.push(...describeLibraryFolders(project));
   lines.push(...describePublish(project));
+  // Library management (roadmap 17): what Delete Unused would remove.
+  const unused = unusedLibraryItems(project);
+  if (unused.length) {
+    const names = unused.map((id) => JSON.stringify(project.assets.find((a) => a.id === id)!.name));
+    lines.push(`Unused library items (${unused.length}): ${names.slice(0, 12).join(', ')}${names.length > 12 ? ', …' : ''}`);
+  }
   lines.push(...describeSwatches(project));
   const tables = project.assets.filter((a) => a.kind === 'data');
   if (tables.length) lines.push(`Data tables: ${tables.map((t) => `${t.id} "${t.name}" ${t.rows.length} rows [${t.columns.join(', ')}]`).join('; ')}`);
