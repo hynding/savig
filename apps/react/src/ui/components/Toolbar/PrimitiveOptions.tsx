@@ -249,6 +249,35 @@ export function PrimitiveOptions() {
         <button aria-label="Polygon lasso" aria-pressed={vm.lassoMode === 'polygon'} title="Click corners; click the first one (or double-click) to close, Esc to cancel" onClick={() => intents.setLassoMode('polygon')}>
           Polygon
         </button>
+        <button aria-label="Magic wand" aria-pressed={vm.lassoMode === 'wand'} title="Click a picture to cut out the area of similar color as a new shape" onClick={() => intents.setLassoMode('wand')}>
+          Wand
+        </button>
+        {vm.lassoMode === 'wand' && (
+          <>
+            <label>
+              Tolerance
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={vm.wandTolerance}
+                onChange={(e) => intents.setWandTolerance(Number(e.target.value))}
+                title="How different a color may be from the clicked one (0 = exact)"
+              />
+            </label>
+            <label title="Only the area joined to the clicked pixel; off = every matching pixel">
+              <input type="checkbox" checked={vm.wandContiguous} onChange={(e) => intents.setWandContiguous(e.target.checked)} />
+              Contiguous
+            </label>
+            <label>
+              Fill
+              <select aria-label="Cutout fill" value={vm.wandFill} onChange={(e) => intents.setWandFill(e.target.value as 'picture' | 'color')}>
+                <option value="picture">Picture</option>
+                <option value="color">Average color</option>
+              </select>
+            </label>
+          </>
+        )}
       </div>
     );
   }

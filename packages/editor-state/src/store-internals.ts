@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -386,7 +386,11 @@ export interface EditorState {
   /** Eraser diameter in scene units. */
   eraserSize: number;
   /** Lasso (spec 2026-11-18-lasso): drag a freehand loop, or click a polygon. */
-  lassoMode: 'freehand' | 'polygon';
+  lassoMode: 'freehand' | 'polygon' | 'wand';
+  /** Magic Wand (roadmap 18): color tolerance 0..100, contiguous only, and what fills the cutout. */
+  wandTolerance: number;
+  wandContiguous: boolean;
+  wandFill: WandFill;
   /** Spray brush options (roadmap 12). */
   spray: SprayOptions;
   /** Free Transform warp mode (spec 2026-11-18-skew-distort): the Stage shows corner (distort) or
@@ -1134,7 +1138,13 @@ export interface EditorState {
    *  shape whose fill was clicked. One undo step; explains a no-op with a toast. */
   paintBucketAt(x: number, y: number): void;
   setEraserSize(size: number): void;
-  setLassoMode(mode: 'freehand' | 'polygon'): void;
+  setLassoMode(mode: 'freehand' | 'polygon' | 'wand'): void;
+  setWandTolerance(n: number): void;
+  setWandContiguous(b: boolean): void;
+  setWandFill(f: WandFill): void;
+  /** Magic Wand (roadmap 18): add the cutout `region` (in the picture's pixels) of image object
+   *  `objectId` as a new drawing above it and select it. One undo step. */
+  magicWand(objectId: string, region: TracedRegion | null): void;
   /** Camera tool (spec 2026-11-18-camera-tool): give the active view (root or scene) a camera at
    *  the default framing. No-op inside a symbol or when one exists. */
   addCamera(): void;
@@ -1323,7 +1333,10 @@ export const TRANSIENT_DEFAULTS = {
   pencilColor: '#000000',
   bucketColor: '#ff9933',
   eraserSize: 20,
-  lassoMode: 'freehand' as 'freehand' | 'polygon',
+  lassoMode: 'freehand' as 'freehand' | 'polygon' | 'wand',
+  wandTolerance: 15,
+  wandContiguous: true,
+  wandFill: 'picture' as WandFill,
   spray: DEFAULT_SPRAY_OPTIONS,
   warpMode: null as 'distort' | 'envelope' | null,
   penDrafting: false,

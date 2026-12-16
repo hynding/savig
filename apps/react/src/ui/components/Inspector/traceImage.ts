@@ -1,6 +1,6 @@
 // Trace Bitmap (spec 2026-11-18-trace-bitmap), browser side: decode an image asset's pixels with a
 // canvas (downscaled so the longest side is at most TRACE_MAX_SIDE) and run the engine tracer.
-import { traceBitmap, type ImageAsset, type TraceOptions, type TracedRegion } from '@savig/engine';
+import { traceBitmap, type ImageAsset, type RasterImage, type TraceOptions, type TracedRegion } from '@savig/engine';
 
 export const TRACE_MAX_SIDE = 1024;
 
@@ -13,7 +13,9 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function traceImageAsset(asset: ImageAsset, options: TraceOptions): Promise<TracedRegion[]> {
+/** Decode `asset` to RGBA, scaled down so its longest side is at most TRACE_MAX_SIDE; `pixelSize`
+ *  is the picture's units per decoded pixel. */
+export async function decodeImageAsset(asset: ImageAsset): Promise<{ raster: RasterImage; pixelSize: number }> {
   const img = await loadImage(asset.dataUrl);
   const k = Math.min(1, TRACE_MAX_SIDE / Math.max(asset.width, asset.height));
   const w = Math.max(1, Math.round(asset.width * k));
@@ -26,5 +28,10 @@ export async function traceImageAsset(asset: ImageAsset, options: TraceOptions):
   ctx.imageSmoothingEnabled = k < 1;
   ctx.drawImage(img, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
-  return traceBitmap({ width: w, height: h, data }, { ...options, pixelSize: asset.width / w });
+  return { raster: { width: w, height: h, data }, pixelSize: asset.width / w };
+}
+
+export async function traceImageAsset(asset: ImageAsset, options: TraceOptions): Promise<TracedRegion[]> {
+  const { raster, pixelSize } = await decodeImageAsset(asset);
+  return traceBitmap(raster, { ...options, pixelSize });
 }

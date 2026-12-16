@@ -109,6 +109,7 @@ import { createFilterPresetSlice } from './slices/filterPresetSlice';
 import { createPublishSlice } from './slices/publishSlice';
 import { createEaseSlice } from './slices/easeSlice';
 import { createBitmapFillSlice } from './slices/bitmapFillSlice';
+import { createMagicWandSlice } from './slices/magicWandSlice';
 import { createBrushLibrarySlice } from './slices/brushLibrarySlice';
 import { createLibrarySlice } from './slices/librarySlice';
 import { createBoneSlice } from './slices/boneSlice';
@@ -2880,6 +2881,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createPublishSlice(set, get),
   ...createEaseSlice(set, get),
   ...createBitmapFillSlice(set, get),
+  ...createMagicWandSlice(set, get),
   ...createBrushLibrarySlice(set, get),
   ...createLibrarySlice(set, get),
   ...createBoneSlice(set, get),

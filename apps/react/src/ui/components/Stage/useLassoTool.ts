@@ -1,6 +1,9 @@
 import { useRef, type RefObject } from 'react';
 import type { Point } from '@savig/interaction';
+import { selectActiveObjects } from '@savig/editor-state';
+import { wandPixelAt, wandRegion } from '@savig/engine';
 import { useEditor } from '../../store/store';
+import { decodeImageAsset } from '../Inspector/traceImage';
 
 type ToLocal = (clientX: number, clientY: number) => Point | null;
 
@@ -43,10 +46,46 @@ export function useLassoTool(previewRef: RefObject<SVGPathElement | null>) {
     if (l && l.pts.length >= 3) useEditor.getState().lassoSelect(l.pts, l.additive);
   };
 
+  /** Magic Wand (roadmap 18): the topmost visible picture under `p`, decoded, flood-filled from
+   *  the clicked pixel and handed to the store as a cutout. */
+  const wandAt = async (p: Point) => {
+    const s = useEditor.getState();
+    const objects = selectActiveObjects(s);
+    const assets = s.history.present.assets;
+    const hit = [...objects]
+      .map((o, i) => ({ o, i }))
+      .sort((a, b) => b.o.zOrder - a.o.zOrder || b.i - a.i)
+      .map(({ o }) => o)
+      .find((o) => !o.hidden && !o.guide && wandPixelAt(objects, assets, o.id, p, s.time));
+    if (!hit) {
+      s.pushToast('info', 'The Magic Wand works on an imported picture: click one.');
+      return;
+    }
+    const at = wandPixelAt(objects, assets, hit.id, p, s.time)!;
+    const asset = assets.find((a) => a.id === hit.assetId);
+    if (asset?.kind !== 'image') return;
+    try {
+      const { raster, pixelSize } = await decodeImageAsset(asset);
+      const now = useEditor.getState();
+      const region = wandRegion(raster, at.x / pixelSize, at.y / pixelSize, {
+        tolerance: now.wandTolerance,
+        contiguous: now.wandContiguous,
+        pixelSize,
+      });
+      now.magicWand(hit.id, region);
+    } catch (e) {
+      useEditor.getState().pushToast('error', e instanceof Error ? e.message : String(e));
+    }
+  };
+
   return {
     /** A press on the Stage (background or a drawing) with the lasso tool. */
     press: (p: Point, additive: boolean) => {
       const s = useEditor.getState();
+      if (s.lassoMode === 'wand') {
+        void wandAt(p);
+        return;
+      }
       if (s.lassoMode === 'freehand') {
         loop.current = { pts: [p], cursor: null, additive, polygon: false };
         paint();
