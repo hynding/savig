@@ -5,6 +5,7 @@
 import type { AgentBridgeHistory, AgentBridgeHost } from '@savig/services';
 import { agentHistoryLabel, migrateProject } from '@savig/services';
 import { selectActiveSceneId, selectDocumentDirty } from '@savig/editor-state';
+import { documentTabsVM } from '@savig/ui-core';
 import type { Project } from '@savig/engine';
 import { useEditor } from './store/store';
 
@@ -29,18 +30,27 @@ export function createEditorAgentHost(store: typeof useEditor = useEditor): Edit
     return { labels: [...s.historyLabels.past, s.historyLabels.present], redoable: s.historyLabels.future.length, revision };
   };
 
+  const documentNow = () => {
+    const s = store.getState();
+    return {
+      revision,
+      name: s.documentFile?.name ?? s.history.present.meta.name,
+      project: s.history.present,
+      sceneId: selectActiveSceneId(s),
+      dirty: selectDocumentDirty(s),
+      documentId: s.activeDocumentId,
+    };
+  };
+
   return {
     async getDocument() {
-      const s = store.getState();
-      return {
-        revision,
-        name: s.documentFile?.name ?? s.history.present.meta.name,
-        project: s.history.present,
-        sceneId: selectActiveSceneId(s),
-        dirty: selectDocumentDirty(s),
-      };
+      return documentNow();
     },
-    async apply({ baseRevision, project, label }) {
+    async apply({ baseRevision, project, label, documentId }) {
+      // Document tabs (roadmap 18): an edit made on another tab never lands on the one in front.
+      if (documentId !== undefined && documentId !== store.getState().activeDocumentId) {
+        return { ok: false, revision, reason: 'the user switched to another document tab' };
+      }
       if (baseRevision !== revision) return { ok: false, revision, reason: 'the document changed since the agent read it' };
       let next: Project;
       try {
@@ -62,6 +72,14 @@ export function createEditorAgentHost(store: typeof useEditor = useEditor): Edit
     },
     async history() {
       return history();
+    },
+    async listDocuments() {
+      return documentTabsVM(store.getState());
+    },
+    async switchDocument(id) {
+      if (!store.getState().documentTabs.some((t) => t.id === id)) throw new Error(`no open document "${id}"`);
+      store.getState().switchDocumentTab(id);
+      return documentNow();
     },
     dispose: unsub,
   };

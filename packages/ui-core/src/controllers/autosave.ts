@@ -21,6 +21,10 @@ export interface AutosaveDeps {
   persistence: AutosavePersistence;
   loadSavig: (bytes: Uint8Array) => { project: Project; binaries: Binaries };
   saveSavig: (input: { project: Project; binaries: Binaries }) => Uint8Array;
+  /** Several open documents (roadmap 18 document tabs) in one snapshot; absent = the active
+   *  document only. */
+  saveSession?: (docs: Array<{ project: Project; binaries: Binaries }>, active: number) => Uint8Array;
+  loadSession?: (bytes: Uint8Array) => { docs: Array<{ project: Project; binaries: Binaries }>; active: number };
   delayMs: number;
 }
 
@@ -40,6 +44,14 @@ export function makeAutosaveController(store: AutosaveEditorStore, deps: Autosav
   const savePresent = (): void => {
     timer = null;
     const s = store.getState();
+    if (deps.saveSession && s.documentTabs.length > 1) {
+      // Every tab, so a crash or reload brings them all back.
+      const docs = s.documentTabs.map((t) =>
+        t.snapshot ? { project: t.snapshot.history.present, binaries: t.snapshot.binaries } : { project: s.history.present, binaries: s.binaries },
+      );
+      void deps.persistence.save(deps.saveSession(docs, s.documentTabs.findIndex((t) => t.id === s.activeDocumentId)));
+      return;
+    }
     void deps.persistence.save(deps.saveSavig({ project: s.history.present, binaries: s.binaries }));
   };
 
@@ -55,9 +67,16 @@ export function makeAutosaveController(store: AutosaveEditorStore, deps: Autosav
       // into a document that is still exactly the one we started loading against.
       if (store.getState().history.present !== before) return;
       try {
-        const file = deps.loadSavig(bytes);
+        const session = deps.loadSession ? deps.loadSession(bytes) : { docs: [deps.loadSavig(bytes)], active: 0 };
         recovering = true;
-        store.getState().setProject(file.project, file.binaries);
+        const ids: string[] = [];
+        session.docs.forEach((doc, i) => {
+          if (i > 0) store.getState().newDocumentTab();
+          // The active document last, so the desktop's recovered() re-attaches ITS file.
+          store.getState().setProject(doc.project, doc.binaries);
+          ids.push(store.getState().activeDocumentId);
+        });
+        if (ids.length > 1) store.getState().switchDocumentTab(ids[session.active] ?? ids[0]);
         deps.persistence.recovered?.();
         recovering = false;
       } catch {
@@ -70,7 +89,7 @@ export function makeAutosaveController(store: AutosaveEditorStore, deps: Autosav
      *  any pending save. */
     watch(): () => void {
       const unsub = store.subscribe((state, prev) => {
-        if (state.history.present === prev.history.present) return;
+        if (state.history.present === prev.history.present && state.documentTabs === prev.documentTabs) return;
         if (recovering) return; // don't re-save the project we just recovered
         if (timer) clearTimeout(timer);
         timer = setTimeout(savePresent, deps.delayMs);

@@ -12,22 +12,18 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-it('New resets to an empty project after the user confirms', async () => {
+it('New opens an empty document in a new tab, keeping the edited one (roadmap 18)', async () => {
   useEditor.getState().addAsset({ id: 'a', kind: 'svg', name: 'x', normalizedContent: '<svg xmlns="http://www.w3.org/2000/svg"/>', viewBox: '0 0 1 1', width: 1, height: 1 });
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-  render(<FileToolbar />);
-  await userEvent.click(screen.getByRole('button', { name: /new/i }));
-  expect(confirm).toHaveBeenCalled();
-  expect(useEditor.getState().history.present.assets).toHaveLength(0);
-});
-
-it('New keeps the project when the user cancels the confirm', async () => {
-  useEditor.getState().addAsset({ id: 'a', kind: 'svg', name: 'x', normalizedContent: '<svg xmlns="http://www.w3.org/2000/svg"/>', viewBox: '0 0 1 1', width: 1, height: 1 });
+  const confirm = vi.spyOn(window, 'confirm');
   const before = useEditor.getState().history.present;
-  vi.spyOn(window, 'confirm').mockReturnValue(false);
   render(<FileToolbar />);
   await userEvent.click(screen.getByRole('button', { name: /new/i }));
-  expect(useEditor.getState().history.present).toBe(before);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(useEditor.getState().history.present.assets).toHaveLength(0);
+  const tabs = useEditor.getState().documentTabs;
+  expect(tabs).toHaveLength(2);
+  expect(tabs[0].snapshot?.history.present).toBe(before);
+  useEditor.getState().closeDocumentTab(tabs[0].id);
 });
 
 it('New does not ask on a pristine (empty) project', async () => {

@@ -51,4 +51,24 @@ describe('editor agent host', () => {
     const bad = await host.apply({ baseRevision: (await host.getDocument()).revision, project: { hello: 1 }, label: 'bad' });
     expect(bad).toMatchObject({ ok: false, reason: 'File does not contain a Savig project.' });
   });
+
+  it('lists and switches document tabs, and refuses an edit made on another tab', async () => {
+    const doc = await host.getDocument();
+    st().newDocumentTab();
+    const tabs = await host.listDocuments!();
+    expect(tabs.map((t) => t.active)).toEqual([false, true]);
+    expect(tabs[0]).toMatchObject({ id: doc.documentId, name: 'Film' });
+    const next = addRect(doc.project as Project, { x: 0, y: 0, width: 10, height: 10, id: 'box' }).project;
+    const now = await host.getDocument();
+    const r = await host.apply({ baseRevision: now.revision, project: next, label: 'add_rect box', documentId: doc.documentId });
+    expect(r).toMatchObject({ ok: false, reason: 'the user switched to another document tab' });
+    expect(st().history.present.objects).toEqual([]);
+
+    const back = await host.switchDocument!(doc.documentId!);
+    expect(back).toMatchObject({ name: 'Film', documentId: doc.documentId });
+    expect(st().activeDocumentId).toBe(doc.documentId);
+    await expect(host.switchDocument!('nope')).rejects.toThrow(/no open document/);
+    st().closeDocumentTab(tabs[1].id);
+  });
 });
+

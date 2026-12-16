@@ -31,7 +31,6 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     exportCssSvg: () => void fileOps.exportCssSvg(),
     exportLottie: () => void fileOps.exportLottie(),
     importLottie: () => void fileOps.importLottie(),
-    openInNewTab: () => void fileOps.openProject({ newTab: true }),
     closeDocumentTab: () => void requestCloseTab(),
     breakApart: () => void breakApartWithOutlines(),
     openPalette: overlay.openPalette,

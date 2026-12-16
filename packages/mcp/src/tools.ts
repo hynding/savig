@@ -613,6 +613,24 @@ const editorLinkTools: ToolDef[] = [
       return { isError: true, content: [text('disconnect_editor runs only through the MCP server.')] };
     },
   },
+  {
+    name: 'list_editor_documents',
+    description:
+      'After connect_editor: the documents open as tabs in the Savig desktop app (id, name, unsaved changes, which is in front). ' +
+      'Tools edit the tab this session connected to; if the user brings another tab forward, tools stop with a note until switch_editor_document picks one.',
+    inputSchema: obj({}),
+    run() {
+      return { isError: true, content: [text('list_editor_documents: connect_editor first.')] };
+    },
+  },
+  {
+    name: 'switch_editor_document',
+    description: 'After connect_editor: bring the document tab `id` (from list_editor_documents) to the front in the app; tools then edit it.',
+    inputSchema: obj({ id: str }, ['id']),
+    run() {
+      return { isError: true, content: [text('switch_editor_document: connect_editor first.')] };
+    },
+  },
 ];
 
 const notesTools: ToolDef[] = [

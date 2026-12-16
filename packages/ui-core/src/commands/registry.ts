@@ -252,14 +252,13 @@ export const COMMANDS: Command[] = [
   { id: 'help.gettingStarted', title: 'Getting started', category: 'View', keywords: ['help', 'onboarding', 'checklist', 'tutorial'], run: (c) => c.host.openGettingStarted() },
 
   // --- File ---
-  { id: 'file.new', title: 'New project', category: 'File', run: (c) => c.host.newProject() },
+  { id: 'file.new', title: 'New project', category: 'File', keywords: ['document', 'tab'], run: (c) => c.host.newProject() },
   { id: 'file.newTab', title: 'New tab', category: 'File', keywords: ['document', 'tab', 'new', 'untitled', 'window'], run: (c) => c.state.newDocumentTab() },
-  { id: 'file.openInNewTab', title: 'Open in new tab…', category: 'File', keywords: ['document', 'tab', 'open', 'file'], run: (c) => c.host.openInNewTab?.() },
   { id: 'file.closeTab', title: 'Close tab', category: 'File', keywords: ['document', 'tab', 'close'], run: (c) => c.host.closeDocumentTab?.() },
   { id: 'file.nextTab', title: 'Next tab', category: 'File', keywords: ['document', 'tab', 'switch'], when: (s) => s.documentTabs.length > 1, run: (c) => c.state.cycleDocumentTab(1) },
   { id: 'file.previousTab', title: 'Previous tab', category: 'File', keywords: ['document', 'tab', 'switch'], when: (s) => s.documentTabs.length > 1, run: (c) => c.state.cycleDocumentTab(-1) },
   { id: 'file.templates', title: 'New from template…', category: 'File', keywords: ['gallery', 'example'], run: (c) => c.host.openTemplates() },
-  { id: 'file.open', title: 'Open project…', category: 'File', run: (c) => c.host.openProject() },
+  { id: 'file.open', title: 'Open project…', category: 'File', keywords: ['document', 'tab', 'file'], run: (c) => c.host.openProject() },
   { id: 'file.save', title: 'Save project', category: 'File', chord: { mod: true, key: 's' }, preventDefault: true, run: (c) => c.host.saveProject() },
   { id: 'file.saveAs', title: 'Save project as…', category: 'File', keywords: ['copy', 'rename', 'duplicate'], chord: { mod: true, alt: true, key: 's' }, preventDefault: true, run: (c) => c.host.saveProjectAs() },
   { id: 'file.export', title: 'Export bundle (.zip)…', category: 'File', keywords: ['export', 'zip', 'bundle'], run: (c) => c.host.exportProject() },

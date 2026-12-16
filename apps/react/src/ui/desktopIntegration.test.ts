@@ -53,7 +53,11 @@ const savigFile = (name: string): DesktopOpenedFile => ({
 });
 
 let stop: (() => void) | null = null;
-beforeEach(() => useEditor.getState().newProject());
+beforeEach(() => {
+  const s = useEditor.getState();
+  while (useEditor.getState().documentTabs.length > 1) s.closeDocumentTab(useEditor.getState().documentTabs.at(-1)!.id);
+  useEditor.getState().newProject();
+});
 afterEach(() => {
   stop?.();
   stop = null;
@@ -83,7 +87,7 @@ describe('desktop integration', () => {
     expect(bridge.askToSaveChanges).not.toHaveBeenCalled();
   });
 
-  it('offers to save before a later open replaces unsaved work; Cancel keeps it', async () => {
+  it('a later open goes into its own tab without asking; the unsaved work stays in its tab', async () => {
     const { bridge, open } = makeBridge();
     setPlatformHost(createDesktopHost(bridge));
     stop = startDesktopIntegration(bridge, () => Promise.resolve());
@@ -91,13 +95,25 @@ describe('desktop integration', () => {
     const before = useEditor.getState().history.present;
     open(savigFile('Other'));
     await flush();
-    expect(bridge.askToSaveChanges).toHaveBeenCalledOnce();
-    expect(useEditor.getState().history.present).toBe(before);
+    expect(bridge.askToSaveChanges).not.toHaveBeenCalled();
+    expect(useEditor.getState().history.present.meta.name).toBe('Other');
+    expect(useEditor.getState().documentTabs[0].snapshot?.history.present).toBe(before);
+  });
 
-    vi.mocked(bridge.askToSaveChanges).mockResolvedValue('discard');
+  it('close asks about every tab with unsaved changes, bringing each forward', async () => {
+    const { bridge, requestClose, open } = makeBridge();
+    setPlatformHost(createDesktopHost(bridge));
+    stop = startDesktopIntegration(bridge, () => Promise.resolve());
+    useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
     open(savigFile('Other'));
     await flush();
-    expect(useEditor.getState().history.present.meta.name).toBe('Other');
+    useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
+    vi.mocked(bridge.askToSaveChanges).mockResolvedValue('discard');
+    requestClose();
+    await flush();
+    await flush();
+    expect(bridge.askToSaveChanges).toHaveBeenCalledTimes(2);
+    expect(bridge.closeConfirmed).toHaveBeenCalledOnce();
   });
 
   it('close: Save writes the file then confirms the close; Cancel does not', async () => {
@@ -158,7 +174,7 @@ describe('disk recovery', () => {
     expect(bridge.writeRecovery).toHaveBeenCalledWith({ bytes: new Uint8Array([7]), file: { name: 'Film.savig', path: '/d/Film.savig' }, dirty: true });
   });
 
-  it('a launch file waits for recovery and asks when the recovered draft is unsaved', async () => {
+  it('a launch file waits for recovery and opens beside the recovered draft', async () => {
     const { bridge } = makeBridge();
     let finishRecovery: () => void = () => {};
     const recovered = new Promise<void>((r) => { finishRecovery = r; });
@@ -171,7 +187,8 @@ describe('disk recovery', () => {
     finishRecovery();
     await flush();
     await flush();
-    expect(bridge.askToSaveChanges).toHaveBeenCalledOnce(); // answered Cancel: draft kept
-    expect(useEditor.getState().history.present.meta.name).not.toBe('Launched');
+    expect(bridge.askToSaveChanges).not.toHaveBeenCalled();
+    expect(useEditor.getState().history.present.meta.name).toBe('Launched');
+    expect(useEditor.getState().documentTabs).toHaveLength(2); // the recovered draft keeps its tab
   });
 });

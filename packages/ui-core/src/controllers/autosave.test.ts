@@ -66,3 +66,39 @@ describe('makeAutosaveController flush()', () => {
     unwatch();
   });
 });
+
+describe('autosave with document tabs (roadmap 18)', () => {
+  const session = {
+    saveSession: (docs: Array<{ project: Project }>, active: number) => enc(JSON.stringify({ names: docs.map((d) => d.project.meta.name), active })),
+    loadSession: (bytes: Uint8Array) => {
+      const { names, active } = JSON.parse(new TextDecoder().decode(bytes)) as { names: string[]; active: number };
+      return { docs: names.map((n) => ({ project: createProject({ name: n }), binaries: {} })), active };
+    },
+  };
+  afterEach(() => {
+    while (store.getState().documentTabs.length > 1) store.getState().closeDocumentTab(store.getState().documentTabs.at(-1)!.id);
+  });
+
+  it('saves every open tab and recovers them in order with the same one in front', async () => {
+    store.getState().setProject(createProject({ name: 'A' }));
+    store.getState().newDocumentTab();
+    store.getState().setProject(createProject({ name: 'B' }));
+    const saved: Uint8Array[] = [];
+    const c = makeAutosaveController(store, deps({ persistence: { load: async () => null, save: (b) => void saved.push(b) }, ...session }));
+    const stop = c.watch();
+    store.getState().switchDocumentTab(store.getState().documentTabs[0].id); // a tab switch saves too
+    await new Promise((r) => setTimeout(r, 20));
+    stop();
+    const last = JSON.parse(new TextDecoder().decode(saved.at(-1)!));
+    expect(last).toEqual({ names: ['A', 'B'], active: 0 });
+
+    store.getState().closeDocumentTab(store.getState().documentTabs[1].id);
+    store.getState().newProject();
+    const r = makeAutosaveController(store, deps({ persistence: { load: async () => enc(JSON.stringify({ names: ['X', 'Y', 'Z'], active: 1 })), save: () => {} }, ...session }));
+    await r.recover();
+    const s = store.getState();
+    expect(s.documentTabs).toHaveLength(3);
+    expect(s.history.present.meta.name).toBe('Y');
+    expect(s.documentTabs.map((t) => t.snapshot?.history.present.meta.name ?? s.history.present.meta.name)).toEqual(['X', 'Y', 'Z']);
+  });
+});

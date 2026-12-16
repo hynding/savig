@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { FORMAT_VERSION, SAVIG_VERSION, createProject, type Project } from '@savig/engine';
 import { SavigLoadError } from '../errors';
-import { loadSavig, saveSavig } from './savig';
+import { loadSavig, loadSavigSession, saveSavig, saveSavigSession } from './savig';
 
 function file(): { project: Project; binaries: Record<string, Uint8Array> } {
   const project = createProject({ name: 'Persisted' });
@@ -101,5 +101,24 @@ describe('savig persistence', () => {
     const loaded = loadSavig(zipSync({ 'project.json': strToU8(JSON.stringify(p)) }));
     expect(loaded.versionReport).toMatchObject({ fileFormat: '12.0.0', status: 'upgraded', steps: ['13.0.0', '13.1.0', '13.2.0', '13.3.0', '13.4.0', '13.5.0', '13.6.0', '13.7.0', '13.8.0', '13.9.0'] });
     expect(loaded.project.meta.version).toBe(13);
+  });
+});
+
+describe('autosave sessions (document tabs)', () => {
+  it('round-trips several documents with the active one readable as a plain .savig', () => {
+    const a = { project: createProject({ name: 'A' }), binaries: {} };
+    const b = { project: createProject({ name: 'B' }), binaries: { snd: new Uint8Array([1, 2]) } };
+    const c = { project: createProject({ name: 'C' }), binaries: {} };
+    const bytes = saveSavigSession([a, b, c], 1);
+    expect(loadSavig(bytes).project.meta.name).toBe('B');
+    const s = loadSavigSession(bytes);
+    expect(s.docs.map((d) => d.project.meta.name)).toEqual(['A', 'B', 'C']);
+    expect(s.active).toBe(1);
+    expect(s.docs[1].binaries.snd).toEqual(new Uint8Array([1, 2]));
+  });
+  it('is a plain .savig for one document', () => {
+    const a = { project: createProject({ name: 'A' }), binaries: {} };
+    expect(saveSavigSession([a], 0)).toEqual(saveSavig(a));
+    expect(loadSavigSession(saveSavig(a))).toMatchObject({ active: 0, docs: [{ project: { meta: { name: 'A' } } }] });
   });
 });

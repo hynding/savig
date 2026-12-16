@@ -77,3 +77,20 @@ describe('document tabs', () => {
     expect(st().playing).toBe(false);
   });
 });
+
+describe('copy and paste between tabs', () => {
+  it('brings a symbol’s nested symbols and pictures along', () => {
+    const p = createProject();
+    const img = { id: 'pic', kind: 'image' as const, name: 'pic', mimeType: 'image/png', dataUrl: 'data:image/png;base64,AAAA', width: 2, height: 2 };
+    const inner = { id: 'inner', kind: 'symbol' as const, name: 'Inner', objects: [createSceneObject('pic', { id: 'i1', zOrder: 0 })], duration: 1 };
+    const outer = { id: 'outer', kind: 'symbol' as const, name: 'Outer', objects: [createSceneObject('inner', { id: 'o1', zOrder: 0 })], duration: 1 };
+    st().commit({ ...p, assets: [img, inner, outer] as never, objects: [createSceneObject('outer', { id: 'inst', zOrder: 0 })] });
+    st().selectObject('inst');
+    st().copySelected();
+    st().newDocumentTab();
+    st().paste();
+    const ids = st().history.present.assets.map((a) => a.id).sort();
+    expect(ids).toEqual(['inner', 'outer', 'pic']);
+    expect(st().history.present.objects).toHaveLength(1);
+  });
+});

@@ -168,6 +168,10 @@ named "Agent: …", which you can undo like any other. The app listens only on 1
 random port and a token kept in `~/.savig/agent-bridge.json` (readable only by you), and stops
 listening when you turn the option off or quit.
 
+With several documents open as tabs, the agent keeps editing the tab it connected to. If you bring
+another tab to the front, its next call stops with a note instead of editing the wrong document;
+`list_editor_documents` shows the open tabs and `switch_editor_document` picks one.
+
 ### Command line
 
 `pnpm savig <command> <file>` works on a `.savig`, a ShortDoc `.json`, a project `.json` or a Lottie
