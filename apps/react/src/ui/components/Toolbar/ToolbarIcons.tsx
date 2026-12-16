@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react';
 
 export type IconName =
-  | 'select' | 'pen' | 'node' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'brush' | 'eyedropper' | 'motion' | 'scissors' | 'text' | 'bone' | 'bucket' | 'eraser' | 'width' | 'lasso' | 'camera' | 'rotate3d' | 'spray' | 'pencil'
+  | 'select' | 'pen' | 'node' | 'rect' | 'ellipse' | 'polygon' | 'star' | 'line' | 'brush' | 'eyedropper' | 'motion' | 'scissors' | 'text' | 'bone' | 'bucket' | 'inkBottle' | 'eraser' | 'width' | 'lasso' | 'camera' | 'rotate3d' | 'spray' | 'pencil'
   | 'new' | 'open' | 'save' | 'export' | 'cloud';
 
 const P: Record<IconName, ReactElement> = {
@@ -43,6 +43,13 @@ const P: Record<IconName, ReactElement> = {
     <>
       <path d="M9.5 4.5l2-2a1.4 1.4 0 0 1 2 2l-2 2" />
       <path d="M10.5 5.5l-6 6L3 14l2.5-1.5 6-6" />
+    </>
+  ),
+  inkBottle: (
+    <>
+      <path d="M6.5 2h3v2.5l1.5 1.5v7.5h-6V6l1.5-1.5V2z" />
+      <path d="M5 9h6" />
+      <path d="M12.5 11.5c.6 1 1 1.7 1 2.2a1 1 0 0 1-2 0c0-.5.4-1.2 1-2.2z" fill="currentColor" stroke="none" />
     </>
   ),
   bucket: (

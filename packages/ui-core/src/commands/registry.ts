@@ -59,6 +59,7 @@ export const COMMANDS: Command[] = [
   tool('tool.motion', 'Motion path tool', 'motion', 'm'),
   tool('tool.eyedropper', 'Eyedropper tool', 'eyedropper', 'i'),
   tool('tool.bucket', 'Paint bucket tool', 'bucket', 'k'),
+  tool('tool.inkBottle', 'Ink bottle tool', 'inkBottle', 'f'),
   tool('tool.eraser', 'Eraser tool', 'eraser', 'x'),
   tool('tool.width', 'Width tool', 'width', 'w'),
   tool('tool.lasso', 'Lasso tool', 'lasso', 'q'),
@@ -176,6 +177,7 @@ export const COMMANDS: Command[] = [
   { id: 'shape.straighten', title: 'Straighten', category: 'Shape', when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'straighten', 'straight', 'recognize shapes'], run: (c) => void c.state.modifyShape({ kind: 'straighten' }) },
   { id: 'shape.optimize', title: 'Optimize Curves…', category: 'Shape', chord: { mod: true, alt: true, shift: true, key: 'c' }, preventDefault: true, when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'optimize', 'simplify', 'fewer points', 'reduce nodes'], run: (c) => (c.host.openShapeDialog ? c.host.openShapeDialog('optimize') : void c.state.modifyShape({ kind: 'optimize' })) },
   { id: 'shape.expand', title: 'Expand Fill…', category: 'Shape', when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'expand', 'inset', 'grow', 'shrink', 'offset'], run: (c) => (c.host.openShapeDialog ? c.host.openShapeDialog('expand') : void c.state.modifyShape({ kind: 'expand', distance: 4 })) },
+  { id: 'shape.soften', title: 'Soften Fill Edges…', category: 'Shape', when: canModifyShape, unavailableHint: 'Select a closed shape drawn with paths', keywords: ['modify shape', 'soften', 'feather', 'blur edges', 'glow'], run: (c) => (c.host.openShapeDialog ? c.host.openShapeDialog('soften') : void c.state.softenFillEdges({ distance: 4, steps: 4 })) },
   { id: 'path.outlineStroke', title: 'Outline stroke', category: 'Path', when: canOutlineStroke, unavailableHint: 'Select a path with a stroke', run: (c) => c.state.outlineStroke() },
 
   // --- Path (art-tools #7 Shape Builder) --- toggle: enter when eligible, exit when already active

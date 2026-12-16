@@ -35,10 +35,10 @@ No model change: the output is ordinary path data, so every renderer already dra
 
 ## Soften Fill Edges and Ink Bottle (6/17)
 
-- **Soften Fill Edges…**: distance, number of steps and Expand / Inset. Adds a group of
-  `steps` copies behind the shape, each expanded (or inset) a further `distance/steps`, filled
+- **Soften Fill Edges…**: distance, number of steps and Expand / Inset. Adds
+  `steps` band objects just above the shape (each the ring between two nested expansions or insets, `distance/steps` apart), filled
   with the shape's colour at falling opacity, like Animate's banded soft edge.
-- **Ink Bottle** tool (S): click a shape to give it the current stroke colour and width (adds a
+- **Ink Bottle** tool (F; S is the Star tool): click a shape or text to give it the current stroke colour and width (adds a
   stroke where it had none, changes it where it had one).
 
 ## Agents (7/17)

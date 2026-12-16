@@ -240,6 +240,20 @@ export function PrimitiveOptions() {
       </div>
     );
   }
+  if (vm.kind === 'inkBottle') {
+    return (
+      <div className={styles.bar} role="group" aria-label="Ink bottle options">
+        <label>
+          Stroke
+          <input type="color" aria-label="Ink color" value={vm.inkColor} onChange={(e) => intents.setInkColor(e.target.value)} />
+        </label>
+        <label>
+          Width
+          <input type="number" aria-label="Ink width" min={0.1} max={200} step={0.5} value={vm.inkWidth} onChange={(e) => intents.setInkWidth(Number(e.target.value))} title="Stroke width the Ink Bottle gives a shape" />
+        </label>
+      </div>
+    );
+  }
   if (vm.kind === 'lasso') {
     return (
       <div className={styles.bar} role="group" aria-label="Lasso options">

@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -127,7 +127,7 @@ export interface SceneScope {
 
 export type ToolMode =
   | 'select' | 'pen' | 'node' | 'rect' | 'ellipse' | 'motion'
-  | 'polygon' | 'star' | 'line' | 'brush' | 'eyedropper' | 'scissors' | 'text' | 'bone' | 'bucket' | 'eraser' | 'width' | 'lasso' | 'camera' | 'rotate3d'
+  | 'polygon' | 'star' | 'line' | 'brush' | 'eyedropper' | 'scissors' | 'text' | 'bone' | 'bucket' | 'inkBottle' | 'eraser' | 'width' | 'lasso' | 'camera' | 'rotate3d'
   | 'spray' | 'pencil';
 
 /** Spray brush options (roadmap 12). `symbolId` null = spray plain dots of `dotSize` in `color`. */
@@ -406,6 +406,9 @@ export interface EditorState {
   pencilColor: string;
   /** Paint bucket colour (spec 2026-11-15-paint-bucket-eraser): what the bucket fills with. */
   bucketColor: string;
+  /** Ink Bottle (roadmap 19): the stroke colour (#rrggbb) and width it gives a shape. */
+  inkColor: string;
+  inkWidth: number;
   /** Eraser diameter in scene units. */
   eraserSize: number;
   /** Lasso (spec 2026-11-18-lasso): drag a freehand loop, or click a polygon. */
@@ -899,6 +902,9 @@ export interface EditorState {
   /** Modify › Shape (roadmap 19): Smooth, Straighten, Optimize Curves or Expand Fill / Inset
    *  every selected path, one undo step; returns how many shapes changed (0 toasts why). */
   modifyShape(op: ShapeModifyOp): number;
+  /** Soften Fill Edges (roadmap 19): banded soft edges for every selected closed path, one undo
+   *  step; returns how many shapes were softened (0 toasts why). */
+  softenFillEdges(opts: SoftenOptions): number;
   /** Library management (roadmap 17): copy a symbol (own shapes, same folder); returns its id. */
   duplicateSymbol(symId: string): string | undefined;
   /** A new empty symbol, opened for editing (Animate's New Symbol); returns its id. */
@@ -1192,6 +1198,11 @@ export interface EditorState {
   setPencilWidth(n: number): void;
   setPencilColor(color: string): void;
   setBucketColor(color: string): void;
+  setInkColor(color: string): void;
+  setInkWidth(width: number): void;
+  /** Ink Bottle (roadmap 19): give the object the ink colour and width as its stroke (adding
+   *  one where it had none). Auto-key writes the colour as a keyframe. One undo step. */
+  inkBottleAt(objectId: string): void;
   /** Paint bucket (spec 2026-11-15-paint-bucket-eraser) at a point in the active scene: fill
    *  the closed area there with `bucketColor` (a new shape below the line art), or recolour the
    *  shape whose fill was clicked. One undo step; explains a no-op with a toast. */
@@ -1350,7 +1361,7 @@ export const PATH_DEFAULT_STYLE: VectorStyle = { fill: 'none', stroke: '#000000'
 // Tools usable INSIDE a symbol in edit mode: select + the geometry-create tools + node + motion
 // (each tool's edit actions are now routed to the active scene — author-in-symbol phases). (phase 2/8)
 export const SYMBOL_EDIT_TOOLS: ReadonlySet<ToolMode> = new Set([
-  'select', 'rect', 'ellipse', 'polygon', 'star', 'line', 'pen', 'brush', 'node', 'motion', 'scissors', 'text', 'bone', 'bucket', 'eraser', 'width', 'lasso', 'rotate3d', 'pencil',
+  'select', 'rect', 'ellipse', 'polygon', 'star', 'line', 'pen', 'brush', 'node', 'motion', 'scissors', 'text', 'bone', 'bucket', 'inkBottle', 'eraser', 'width', 'lasso', 'rotate3d', 'pencil',
 ]);
 
 export const TRANSIENT_DEFAULTS = {
@@ -1398,6 +1409,8 @@ export const TRANSIENT_DEFAULTS = {
   pencilWidth: 2,
   pencilColor: '#000000',
   bucketColor: '#ff9933',
+  inkColor: '#000000',
+  inkWidth: 2,
   eraserSize: 20,
   lassoMode: 'freehand' as 'freehand' | 'polygon' | 'wand',
   wandTolerance: 15,

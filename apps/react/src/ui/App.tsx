@@ -45,12 +45,13 @@ import { GettingStarted } from './components/GettingStarted/GettingStarted';
 import { ExportVideoDialog, type ExportFormat } from './components/ExportVideoDialog/ExportVideoDialog';
 import { CloudDialog } from './components/CloudDialog/CloudDialog';
 import { ShapeDialog } from './components/ShapeDialog/ShapeDialog';
+import type { ShapeDialogKind } from '@savig/ui-core';
 import { makeCommandHost } from './commandHost';
 import { cloudConfig } from './cloud/env';
 import { useCloudSession } from './cloud/useCloudSession';
 import { setCommandCapabilities } from '@savig/ui-core';
 
-type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | null;
+type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | null;
 
 // Env-derived and static for the session's lifetime (module scope, not per-render) — registers
 // the capability the `file.saveToCloud` / `file.openFromCloud` / `account.signInOut` commands
@@ -188,7 +189,7 @@ export function App() {
       {overlay === 'templates' && <TemplateGallery onClose={() => setOverlay(null)} />}
       {overlay === 'exportVideo' && <ExportVideoDialog initialFormat={exportFormat} onClose={() => setOverlay(null)} />}
       {overlay === 'cloud' && <CloudDialog onClose={() => setOverlay(null)} />}
-      {(overlay === 'shape:optimize' || overlay === 'shape:expand') && <ShapeDialog kind={overlay === 'shape:optimize' ? 'optimize' : 'expand'} onClose={() => setOverlay(null)} />}
+      {overlay?.startsWith('shape:') && <ShapeDialog kind={overlay.slice(6) as ShapeDialogKind} onClose={() => setOverlay(null)} />}
     </div>
   );
 }

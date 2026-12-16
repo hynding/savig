@@ -14,7 +14,7 @@ import type { EditorState, SprayOptions, ToolMode } from '@savig/editor-state';
 import { BUILTIN_BRUSHES, matchingBrush } from '@savig/engine';
 import type { PencilMode } from '@savig/engine';
 
-export type PrimitiveOptionsKind = 'none' | 'polygon' | 'star' | 'brush' | 'bucket' | 'eraser' | 'lasso' | 'spray' | 'pencil';
+export type PrimitiveOptionsKind = 'none' | 'polygon' | 'star' | 'brush' | 'bucket' | 'inkBottle' | 'eraser' | 'lasso' | 'spray' | 'pencil';
 
 export interface PrimitiveOptionsVM {
   kind: PrimitiveOptionsKind;
@@ -40,6 +40,9 @@ export interface PrimitiveOptionsVM {
   pencilColor: string;
   /** Paint-bucket fill colour (#rrggbb). */
   bucketColor: string;
+  /** Ink Bottle stroke colour (#rrggbb) and width. */
+  inkColor: string;
+  inkWidth: number;
   /** Eraser diameter. */
   eraserSize: number;
   /** Lasso: freehand drag or polygon clicks. */
@@ -54,7 +57,7 @@ export interface PrimitiveOptionsVM {
 }
 
 function primitiveOptionsKind(tool: ToolMode): PrimitiveOptionsKind {
-  if (tool === 'polygon' || tool === 'star' || tool === 'brush' || tool === 'bucket' || tool === 'eraser' || tool === 'lasso' || tool === 'spray' || tool === 'pencil') return tool;
+  if (tool === 'polygon' || tool === 'star' || tool === 'brush' || tool === 'bucket' || tool === 'inkBottle' || tool === 'eraser' || tool === 'lasso' || tool === 'spray' || tool === 'pencil') return tool;
   return 'none';
 }
 
@@ -88,6 +91,8 @@ export function primitiveOptionsViewModel(s: EditorState): PrimitiveOptionsVM {
     pencilWidth: s.pencilWidth,
     pencilColor: s.pencilColor,
     bucketColor: s.bucketColor,
+    inkColor: s.inkColor,
+    inkWidth: s.inkWidth,
     eraserSize: s.eraserSize,
     lassoMode: s.lassoMode,
     wandTolerance: s.wandTolerance,
@@ -127,6 +132,8 @@ export function primitiveOptionsIntents(store: PrimitiveOptionsStore) {
     setPencilWidth: (n: number) => s().setPencilWidth(n),
     setPencilColor: (c: string) => s().setPencilColor(c),
     setBucketColor: (c: string) => s().setBucketColor(c),
+    setInkColor: (c: string) => s().setInkColor(c),
+    setInkWidth: (n: number) => s().setInkWidth(n),
     setEraserSize: (n: number) => s().setEraserSize(n),
     setLassoMode: (m: 'freehand' | 'polygon' | 'wand') => s().setLassoMode(m),
     setWandTolerance: (n: number) => s().setWandTolerance(n),
