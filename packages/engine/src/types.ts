@@ -866,6 +866,10 @@ export interface SymbolAsset {
    *  instance keeps its corners' size, stretches its edges along one axis and its middle both
    *  ways. Absent = ordinary scaling (parity). */
   scale9?: Scale9Grid;
+  /** Sounds on the symbol's own timeline (roadmap 19): times are the symbol's internal clock, so
+   *  each instance plays them as its own timeline reaches them, every loop. Absent = silent
+   *  (parity). */
+  audioClips?: AudioClip[];
 }
 
 /** A 9-slice grid: each guide's distance in from that edge of the symbol's content box (symbol
@@ -930,7 +934,20 @@ export interface AudioClip {
   /** Fade-in/out lengths in seconds (linear), clamped to clip length. Absent = no fade. */
   fadeIn?: number;
   fadeOut?: number;
+  /** Sound sync (roadmap 19, Animate's Sync menu). Absent = 'stream' (parity): the sound follows
+   *  the playhead, so playing from the middle of a clip plays from the middle of the sound.
+   *  'event' plays the whole sound from its start and never mid-way; 'start' is 'event' that
+   *  does not start while the same sound is already playing; 'stop' plays nothing and silences
+   *  the same sound wherever it is playing at this clip's start. */
+  sync?: SoundSync;
+  /** Plays of the clip back to back (whole number, >= 2). Absent = once (parity). */
+  repeat?: number;
+  /** Repeat back to back until the timeline ends; wins over `repeat`. Absent = no loop. */
+  loop?: true;
 }
+
+/** Sound sync modes (roadmap 19). */
+export type SoundSync = 'event' | 'start' | 'stop' | 'stream';
 
 export type DurationMode = 'auto' | 'manual';
 

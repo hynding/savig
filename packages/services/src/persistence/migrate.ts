@@ -87,6 +87,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.10.0: the colorTransform filter (Animate's Advanced colour effect, roadmap 18 .fla import).
   // An older 13.x build skips the unknown filter kind and draws the object uncoloured.
   { to: '13.10.0', note: 'Colour transform filter', up: stampOnly },
+  // 13.11.0: sound sync, repeats and loops (AudioClip.sync/repeat/loop) and sounds inside symbols
+  // (SymbolAsset.audioClips). An older 13.x build plays each clip once, as a stream, and symbols silent.
+  { to: '13.11.0', note: 'Sound sync, repeats and symbol sounds', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

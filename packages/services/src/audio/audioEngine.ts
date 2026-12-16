@@ -95,6 +95,8 @@ export function createAudioEngine(ctx: AudioContextLike): AudioEngine {
         const clipDuration = clip.outPoint - clip.inPoint;
         const clipEnd = clip.startTime + clipDuration;
         if (clipEnd <= fromTime) continue;
+        // An event sound plays whole from its start, never from the middle (roadmap 19).
+        if (clip.sync === 'event' && clip.startTime < fromTime) continue;
         const startedBefore = clip.startTime <= fromTime;
         const when = ctx.currentTime + (startedBefore ? 0 : clip.startTime - fromTime);
         const offset = clip.inPoint + (startedBefore ? fromTime - clip.startTime : 0);

@@ -41,6 +41,7 @@ export function libraryUseCounts(project: Project): Map<string, number> {
   for (const list of timelineObjects(project)) for (const o of list) objectRefs(o, byId).forEach(bump);
   for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o, byId).forEach(bump);
   for (const c of project.audioClips) bump(c.assetId);
+  for (const a of project.assets) if (a.kind === 'symbol') for (const c of a.audioClips ?? []) bump(c.assetId);
   return counts;
 }
 
@@ -55,7 +56,10 @@ export function unusedLibraryItems(project: Project): string[] {
         if (used.has(id)) continue;
         used.add(id);
         const a = byId.get(id);
-        if (a?.kind === 'symbol') visit(a.objects);
+        if (a?.kind === 'symbol') {
+          for (const c of a.audioClips ?? []) used.add(c.assetId);
+          visit(a.objects);
+        }
       }
     }
   };
@@ -194,7 +198,10 @@ export function libraryClosure(project: Project, ids: readonly string[]): string
     if (!a) return;
     need.add(id);
     bitmapFillRefs(a).forEach(add);
-    if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o).forEach(add);
+    if (a.kind === 'symbol') {
+      for (const o of a.objects) objectRefs(o).forEach(add);
+      for (const c of a.audioClips ?? []) add(c.assetId);
+    }
   };
   ids.forEach(add);
   return project.assets.filter((a) => need.has(a.id)).map((a) => a.id);

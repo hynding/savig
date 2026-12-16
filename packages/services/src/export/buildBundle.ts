@@ -1,5 +1,5 @@
 import type { HtmlPublishSettings, Project } from '@savig/engine';
-import { stripAuthoringNotes } from '@savig/engine';
+import { soundAssetIds, stripAuthoringNotes } from '@savig/engine';
 import { bytesToBase64 } from '../bytes';
 import { MissingAssetError } from '../errors';
 import { stableJson } from '../json';
@@ -33,7 +33,7 @@ export function buildExportBundle(
 
   // Collect base64 audio for every asset referenced by a clip (sorted for
   // byte-stability). Base64 inlining keeps the bundle openable via file://.
-  const audioIds = Array.from(new Set(project.audioClips.map((c) => c.assetId))).sort();
+  const audioIds = soundAssetIds(project).sort();
   const audio: Record<string, string> = {};
   for (const id of audioIds) {
     const bytes = binaries[id];

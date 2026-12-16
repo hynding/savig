@@ -711,6 +711,13 @@
         "scale9": {
           "$ref": "#/definitions/Scale9Grid",
           "description": "9-slice scaling (roadmap 13): guides inset from the symbol's content box. A scaled instance keeps its corners' size, stretches its edges along one axis and its middle both ways. Absent = ordinary scaling (parity)."
+        },
+        "audioClips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AudioClip"
+          },
+          "description": "Sounds on the symbol's own timeline (roadmap 19): times are the symbol's internal clock, so each instance plays them as its own timeline reaches them, every loop. Absent = silent (parity)."
         }
       },
       "required": [
@@ -2416,6 +2423,75 @@
       "additionalProperties": false,
       "description": "A 9-slice grid: each guide's distance in from that edge of the symbol's content box (symbol units). The box is stored with the grid (symbol content keeps its authored coordinates, so it rarely starts at 0,0); absent box fields fall back to [0,width] x [0,height]."
     },
+    "AudioClip": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "assetId": {
+          "type": "string"
+        },
+        "startTime": {
+          "type": "number",
+          "description": "Timeline time (seconds) at which the clip begins."
+        },
+        "inPoint": {
+          "type": "number",
+          "description": "Source in-point (seconds into the audio asset)."
+        },
+        "outPoint": {
+          "type": "number",
+          "description": "Source out-point (seconds into the audio asset)."
+        },
+        "volume": {
+          "type": "number",
+          "description": "0..1 linear gain."
+        },
+        "trackId": {
+          "type": "string"
+        },
+        "fadeIn": {
+          "type": "number",
+          "description": "Fade-in/out lengths in seconds (linear), clamped to clip length. Absent = no fade."
+        },
+        "fadeOut": {
+          "type": "number"
+        },
+        "sync": {
+          "$ref": "#/definitions/SoundSync",
+          "description": "Sound sync (roadmap 19, Animate's Sync menu). Absent = 'stream' (parity): the sound follows the playhead, so playing from the middle of a clip plays from the middle of the sound. 'event' plays the whole sound from its start and never mid-way; 'start' is 'event' that does not start while the same sound is already playing; 'stop' plays nothing and silences the same sound wherever it is playing at this clip's start."
+        },
+        "repeat": {
+          "type": "number",
+          "description": "Plays of the clip back to back (whole number, >= 2). Absent = once (parity)."
+        },
+        "loop": {
+          "type": "boolean",
+          "const": true,
+          "description": "Repeat back to back until the timeline ends; wins over `repeat`. Absent = no loop."
+        }
+      },
+      "required": [
+        "id",
+        "assetId",
+        "startTime",
+        "inPoint",
+        "outPoint",
+        "volume"
+      ],
+      "additionalProperties": false
+    },
+    "SoundSync": {
+      "type": "string",
+      "enum": [
+        "event",
+        "start",
+        "stop",
+        "stream"
+      ],
+      "description": "Sound sync modes (roadmap 19)."
+    },
     "TextAsset": {
       "type": "object",
       "properties": {
@@ -2703,52 +2779,6 @@
       ],
       "additionalProperties": false,
       "description": "A data table (CSV, TSV or JSON) in the Library (roadmap 16): named columns of cells. Numbers are stored as numbers; empty cells as null. Drivers read columns from it."
-    },
-    "AudioClip": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "assetId": {
-          "type": "string"
-        },
-        "startTime": {
-          "type": "number",
-          "description": "Timeline time (seconds) at which the clip begins."
-        },
-        "inPoint": {
-          "type": "number",
-          "description": "Source in-point (seconds into the audio asset)."
-        },
-        "outPoint": {
-          "type": "number",
-          "description": "Source out-point (seconds into the audio asset)."
-        },
-        "volume": {
-          "type": "number",
-          "description": "0..1 linear gain."
-        },
-        "trackId": {
-          "type": "string"
-        },
-        "fadeIn": {
-          "type": "number",
-          "description": "Fade-in/out lengths in seconds (linear), clamped to clip length. Absent = no fade."
-        },
-        "fadeOut": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "id",
-        "assetId",
-        "startTime",
-        "inPoint",
-        "outPoint",
-        "volume"
-      ],
-      "additionalProperties": false
     },
     "Camera": {
       "type": "object",

@@ -1,7 +1,7 @@
 // Shared sampling for the declarative exporters (SMIL `animatedSvg.ts`, CSS `cssSvg.ts`): sample
 // the runtime frame engine at project fps, per-object value series, the scene/camera/dip series
 // (replicating applyProjectFrame), the rendered-document parse and the embedded source metadata.
-import { computeCameraTransform, computeProjectDuration, computeSceneCameraTransform, fmt, projectScenes, sceneAtTime } from '@savig/engine';
+import { computeCameraTransform, soundAssetIds, computeProjectDuration, computeSceneCameraTransform, fmt, projectScenes, sceneAtTime } from '@savig/engine';
 import type { Project } from '@savig/engine';
 import { computeFrame } from '@savig/runtime/frame';
 import type { FrameItem } from '@savig/runtime/frame';
@@ -86,9 +86,9 @@ export function isConstant(values: (string | undefined)[]): boolean {
  *  survives any string content and decodes transparently on DOMParser read (open path). */
 export function embedProjectMetadata(doc: Document, project: Project, binaries?: AssetBinaries): void {
   const audio: Record<string, string> = {};
-  for (const clip of project.audioClips) {
-    const bytes = binaries?.[clip.assetId];
-    if (bytes) audio[clip.assetId] = bytesToBase64(bytes);
+  for (const id of soundAssetIds(project)) {
+    const bytes = binaries?.[id];
+    if (bytes) audio[id] = bytesToBase64(bytes);
   }
   const meta = doc.createElementNS(SVG_NS, 'metadata');
   meta.setAttribute('data-savig-source', 'project');

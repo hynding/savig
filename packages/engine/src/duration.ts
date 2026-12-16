@@ -1,6 +1,7 @@
 import type { Asset, Project, SceneObject, SymbolAsset } from './types';
 import { normalizeRepeat } from './repeat';
 import { computeProjectDurationMulti } from './scenes';
+import { clipTimelineEnd } from './soundClip';
 import { textAnimatorEnd } from './textAnimator';
 
 /** The latest keyframe time across an objects[] list (transform/shape/color/gradient/dash/motion).
@@ -153,7 +154,7 @@ export function computeProjectDuration(project: Project): number {
     }
   }
   for (const clip of project.audioClips) {
-    const end = clip.startTime + (clip.outPoint - clip.inPoint);
+    const end = clipTimelineEnd(clip);
     if (end > max) max = end;
   }
   // Camera keys (spec 2026-11-18-camera-tool) run the timeline too: a camera-only push-in plays.

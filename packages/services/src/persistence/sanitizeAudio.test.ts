@@ -239,3 +239,36 @@ describe('sanitizeAudioModel — non-array shapes never throw', () => {
     expect(out.assets).toBe(malformedAssets);
   });
 });
+
+describe('sanitizeAudioModel — sound sync, repeats and symbol sounds (roadmap 19)', () => {
+  it('keeps valid sync, repeat and loop and returns the same project', () => {
+    const p = project({ audioClips: [validClip({ sync: 'event', repeat: 3, loop: true })] });
+    expect(sanitizeAudioModel(p)).toBe(p);
+  });
+
+  it('drops unknown sync, bad repeats and non-true loops; caps huge repeats', () => {
+    const bad = [
+      validClip({ id: 'a', sync: 'later' as never }),
+      validClip({ id: 'b', repeat: 1 }),
+      validClip({ id: 'c', repeat: 2.5 }),
+      validClip({ id: 'd', repeat: 1e9 }),
+      validClip({ id: 'e', loop: false as never }),
+    ];
+    const out = sanitizeAudioModel(project({ audioClips: bad })).audioClips;
+    expect(out.map((c) => [c.sync, c.repeat, c.loop])).toEqual([
+      [undefined, undefined, undefined], [undefined, undefined, undefined], [undefined, undefined, undefined],
+      [undefined, 1000, undefined], [undefined, undefined, undefined],
+    ]);
+  });
+
+  it("filters a symbol's sounds to well-formed clips, and drops a non-array", () => {
+    const sym = (audioClips: unknown) => ({ id: 's', kind: 'symbol', name: 's', objects: [], width: 1, height: 1, duration: 0, audioClips }) as never;
+    const good = validClip({ id: 'g', volume: 3 });
+    const out = sanitizeAudioModel(project({ assets: [sym([good, { id: 'x' }, null, 'no'])] })).assets[0] as { audioClips?: AudioClip[] };
+    expect(out.audioClips).toEqual([{ ...good, volume: 1 }]);
+    const dropped = sanitizeAudioModel(project({ assets: [sym('nope')] })).assets[0];
+    expect('audioClips' in dropped).toBe(false);
+    const fine = project({ assets: [sym([validClip()])] });
+    expect(sanitizeAudioModel(fine)).toBe(fine);
+  });
+});
