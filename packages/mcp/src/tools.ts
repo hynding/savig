@@ -195,6 +195,12 @@ import {
   saveEase as saveEaseCore,
   deleteEase as deleteEaseCore,
   listEases,
+  smoothShape,
+  straightenShape,
+  optimizeShape,
+  expandFill,
+  softenFillEdges,
+  applyStroke,
   type ShortDoc,
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
@@ -3030,6 +3036,81 @@ export const tools: ToolDef[] = [
         project: outlineStrokePath(p, a.objectId as string),
       })).project;
       return edited(session, `Outlined stroke on "${a.objectId}".`);
+    },
+  },
+  {
+    name: 'smooth_shape',
+    description:
+      'Modify › Shape › Smooth or Straighten a vector path (and its compound rings). mode "smooth" (default) rounds corners and evens out wobbles, keeping a fill\'s area; ' +
+      'strength (default 1, 0.1-10) is how hard, and calling it again smooths more. mode "straighten" turns curves into straight runs; with recognizeShapes (default true) ' +
+      'a loop that is nearly an oval, triangle or rectangle snaps to that shape. Not for morphing, skinned, pin-warped or live-boolean paths.',
+    inputSchema: obj({ objectId: str, mode: { type: 'string', enum: ['smooth', 'straighten'] }, strength: num, recognizeShapes: bool }, ['objectId']),
+    run(session, a) {
+      const id = a.objectId as string;
+      const strength = (a.strength as number | undefined) ?? 1;
+      const straighten = a.mode === 'straighten';
+      session.project = scoped(session, (p) => ({
+        project: straighten ? straightenShape(p, id, strength, a.recognizeShapes !== false) : smoothShape(p, id, strength),
+      })).project;
+      return edited(session, `${straighten ? 'Straightened' : 'Smoothed'} "${id}".`);
+    },
+  },
+  {
+    name: 'optimize_shape',
+    description: 'Modify › Shape › Optimize Curves: re-fit a vector path with fewer nodes. amount 0-100 (default 50) trades accuracy for fewer curves; it never adds nodes.',
+    inputSchema: obj({ objectId: str, amount: num }, ['objectId']),
+    run(session, a) {
+      const id = a.objectId as string;
+      session.project = scoped(session, (p) => ({ project: optimizeShape(p, id, a.amount as number | undefined) })).project;
+      return edited(session, `Optimized "${id}".`);
+    },
+  },
+  {
+    name: 'expand_fill',
+    description:
+      'Modify › Shape › Expand Fill: grow (distance > 0) or inset (distance < 0) a closed vector path\'s fill by `distance` Stage pixels (the object\'s scale is allowed for). ' +
+      'The result may split into pieces or gain holes (compound rings). An inset that would remove the whole shape changes nothing.',
+    inputSchema: obj({ objectId: str, distance: num }, ['objectId', 'distance']),
+    run(session, a) {
+      const id = a.objectId as string;
+      session.project = scoped(session, (p) => ({ project: expandFill(p, id, a.distance as number) })).project;
+      return edited(session, `${(a.distance as number) < 0 ? 'Inset' : 'Expanded'} the fill of "${id}".`);
+    },
+  },
+  {
+    name: 'soften_edges',
+    description:
+      'Modify › Shape › Soften Fill Edges: add `steps` (1-32, default 4) band objects just above a closed vector path, each a ring of its fill at falling opacity, ' +
+      'reaching `distance` Stage pixels (default 4) out from the edge (direction "expand", default) or in from it ("inset", which also shrinks the solid core). ' +
+      'The bands copy the shape\'s transform and animation, so they move with it. Returns the new band ids.',
+    inputSchema: obj({ objectId: str, distance: num, steps: num, direction: { type: 'string', enum: ['expand', 'inset'] } }, ['objectId']),
+    run(session, a) {
+      const id = a.objectId as string;
+      const r = scoped(session, (p) =>
+        softenFillEdges(p, id, {
+          distance: (a.distance as number | undefined) ?? 4,
+          steps: (a.steps as number | undefined) ?? 4,
+          direction: a.direction === 'inset' ? 'inset' : 'expand',
+        }),
+      );
+      session.project = r.project;
+      if (r.bandIds.length === 0) return edited(session, `Nothing to soften on "${id}" (open path, or an inset deeper than the shape).`);
+      return edited(session, `Softened "${id}" with ${r.bandIds.length} band${r.bandIds.length === 1 ? '' : 's'}: ${r.bandIds.join(', ')}.`);
+    },
+  },
+  {
+    name: 'apply_stroke',
+    description:
+      'Ink Bottle: give a vector shape or text object a stroke colour and width (adds a stroke where it had none; clears a stroke gradient). ' +
+      'An asset another object shares is copied first, so only this object changes. keyAt (seconds) writes the colour as a stroke-colour keyframe instead; ' +
+      'an already animated stroke colour is always keyed (at keyAt, else 0).',
+    inputSchema: obj({ objectId: str, color: str, width: num, keyAt: num }, ['objectId', 'color', 'width']),
+    run(session, a) {
+      const id = a.objectId as string;
+      session.project = scoped(session, (p) => ({
+        project: applyStroke(p, id, { color: a.color as string, width: a.width as number, ...(typeof a.keyAt === 'number' ? { keyAt: a.keyAt } : {}) }),
+      })).project;
+      return edited(session, `Stroked "${id}" with ${a.color as string} at ${a.width as number}px.`);
     },
   },
   {
