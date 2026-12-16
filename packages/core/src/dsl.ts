@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_DEFAULT_SHADOW_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings } from '@savig/engine';
+import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings, CubicBezierEasing, SavedEase } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -37,6 +37,7 @@ import { setTextAnimation, type TextAnimationInput } from './textAnimator';
 import { groupObjects, placeInstance } from './groups';
 import { setDocumentNotes, setObjectNotes } from './notes';
 import { setPublishSettings } from './publish';
+import { resolveEasing, saveEase as saveEaseCore } from './timelineAgents';
 import { createSymbolAsset, setBitmapSmoothing } from '@savig/engine';
 import { sceneContentAABB, withMeasuredBreaks } from '@savig/interaction';
 
@@ -44,7 +45,9 @@ export interface ShortKeyframe {
   /** Time in seconds. */
   t: number;
   value: number;
-  easing?: Easing;
+  /** linear | easeIn | easeOut | easeInOut, a cubic-bezier, a doc `eases` name, or a built-in
+   *  preset name such as "backOut" or "Cubic In Out" (roadmap 18). */
+  easing?: Easing | string;
   /** Rotation tracks only: 'raw' turns the literal way (0 -> 270 goes clockwise, 270°), instead of
    *  the default shortest way (-90°). Joints of a rig want 'raw'. */
   rotationMode?: RotationMode;
@@ -264,7 +267,7 @@ function applyFilterFields(project: Project, id: string, filters: ShortFilter[] 
     let filterId: string;
     ({ project, filterId } = addFilter(project, id, { kind: f.kind, id: f.id, params, color: f.color, shadowColor: f.shadowColor, ramp: f.ramp, enabled: f.enabled }));
     for (const [param, kfs] of Object.entries(f.animate ?? {})) {
-      for (const kf of kfs ?? []) project = setFilterKeyframe(project, { objectId: id, filterId, param, time: kf.t, value: kf.value, easing: kf.easing });
+      for (const kf of kfs ?? []) project = setFilterKeyframe(project, { objectId: id, filterId, param, time: kf.t, value: kf.value, easing: kf.easing as Easing | undefined });
     }
   }
   return project;
@@ -590,6 +593,33 @@ export interface ShortDoc {
   markers?: ShortMarker[];
   /** HTML publish settings (roadmap 17): how the exported page scales, starts and loads. */
   publish?: { html?: HtmlPublishSettings };
+  /** Saved eases (roadmap 18): named curves stored in the document and usable by name in any
+   *  key's `easing`. `easing` is a cubic-bezier or a built-in preset name. */
+  eases?: Array<{ name: string; easing: CubicBezierEasing | string }>;
+}
+
+/** Saved eases first, then every keyframe `easing` given by a preset or saved name becomes its
+ *  curve. Drivers keep their own four-name easing (they read data rows, not keys). */
+function resolveDocEases(doc: ShortDoc): { doc: ShortDoc; eases: SavedEase[] } {
+  const eases: SavedEase[] = [];
+  let tmp = createProject();
+  for (const e of doc.eases ?? []) {
+    tmp = saveEaseCore(tmp, e.name, e.easing, { id: newId() });
+  }
+  eases.push(...(tmp.eases ?? []));
+  const basic = new Set(['linear', 'easeIn', 'easeOut', 'easeInOut']);
+  const walk = (v: unknown, key: string): unknown => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (!v || typeof v !== 'object') return v;
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      if (k === 'drivers' || k === 'eases' || k === 'data' || k === 'textAnimator' || k === 'animator') out[k] = x;
+      else if (k === 'easing' && typeof x === 'string' && !basic.has(x)) out[k] = resolveEasing(tmp, x);
+      else out[k] = walk(x, k);
+    }
+    return out;
+  };
+  return { doc: walk(doc, '') as ShortDoc, eases };
 }
 
 // --- compile helpers ---
@@ -645,7 +675,7 @@ function compileBoneInto(project: Project, b: ShortBone, parentId?: string): Pro
     project = applyNotesFields(project, id, bone);
     if (bone.base) project = setBaseTransform(project, id, bone.base);
     for (const [prop, kfs] of Object.entries(bone.animate ?? {}) as [AnimatableProperty, ShortKeyframe[] | undefined][]) {
-      for (const kf of kfs ?? []) project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing, rotationMode: kf.rotationMode });
+      for (const kf of kfs ?? []) project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing as Easing | undefined, rotationMode: kf.rotationMode });
     }
   }
   return project;
@@ -705,7 +735,7 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
     if (o.animate) {
       for (const [prop, kfs] of Object.entries(o.animate) as [AnimatableProperty, ShortKeyframe[] | undefined][]) {
         for (const kf of kfs ?? []) {
-          project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing, rotationMode: kf.rotationMode });
+          project = setKeyframe(project, { objectId: id, property: prop, time: kf.t, value: kf.value, easing: kf.easing as Easing | undefined, rotationMode: kf.rotationMode });
         }
       }
     }
@@ -715,7 +745,7 @@ function compileObjectsInto(project: Project, objects: ShortObject[]): Project {
       if (Object.keys(base).length > 0) project = setTrim(project, id, base);
       for (const [prop, kfs] of Object.entries(trimAnimate ?? {}) as [TrimProperty, ShortKeyframe[] | undefined][]) {
         for (const kf of kfs ?? []) {
-          project = setTrimKeyframe(project, { objectId: id, prop, time: kf.t, value: kf.value, easing: kf.easing });
+          project = setTrimKeyframe(project, { objectId: id, prop, time: kf.t, value: kf.value, easing: kf.easing as Easing | undefined });
         }
       }
     }
@@ -765,7 +795,7 @@ function compileCameraInto(project: Project, camera: ShortCamera): Project {
   if (camera.animate) {
     for (const [axis, kfs] of Object.entries(camera.animate) as [CameraAxis, ShortKeyframe[] | undefined][]) {
       for (const kf of kfs ?? []) {
-        project = setCameraKeyframe(project, { axis, time: kf.t, value: kf.value, easing: kf.easing });
+        project = setCameraKeyframe(project, { axis, time: kf.t, value: kf.value, easing: kf.easing as Easing | undefined });
       }
     }
   }
@@ -843,8 +873,15 @@ function compileSymbolsInto(project: Project, symbols: ShortSymbol[]): Project {
 
 /** Compile a declarative short into a `Project`. Fails loud on malformed input (a programmatic
  *  caller — and an agent — want a clear error, not a half-built project). */
-export function compileShort(doc: ShortDoc): Project {
-  if (!doc) throw new Error('compileShort: missing doc');
+export function compileShort(input: ShortDoc): Project {
+  if (!input) throw new Error('compileShort: missing doc');
+  if (input.eases !== undefined && !Array.isArray(input.eases)) throw new Error('compileShort: doc.eases must be an array');
+  const { doc, eases } = resolveDocEases(input);
+  const project = compileShortResolved(doc);
+  return eases.length ? { ...project, eases } : project;
+}
+
+function compileShortResolved(doc: ShortDoc): Project {
   if (doc.scenes && doc.objects && doc.objects.length) {
     throw new Error('compileShort: doc.objects and doc.scenes are mutually exclusive');
   }
@@ -1398,7 +1435,7 @@ export function decompileProject(source: Project): ShortDoc {
       ...notesFieldsOf(s),
       ...(s.markers?.length ? { markers: decompileMarkers(s.markers) } : {}),
     }));
-    return { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project), ...(project.publish?.html ? { publish: { html: { ...project.publish.html } } } : {}) };
+    return { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), scenes, ...(audio ? { audio } : {}), ...(interactions ? { interactions } : {}), ...notesFieldsOf(project), ...(project.publish?.html ? { publish: { html: { ...project.publish.html } } } : {}), ...(project.eases?.length ? { eases: project.eases.map((e) => ({ name: e.name, easing: { ...e.easing } })) } : {}) };
   }
   const doc: ShortDoc = { meta, ...(data ? { data } : {}), ...(symbols ? { symbols } : {}), objects: decompileObjects(project) };
   if (project.camera) doc.camera = decompileCamera(project.camera);
@@ -1407,6 +1444,7 @@ export function decompileProject(source: Project): ShortDoc {
   Object.assign(doc, notesFieldsOf(project));
   if (project.markers?.length) doc.markers = decompileMarkers(project.markers);
   if (project.publish?.html) doc.publish = { html: { ...project.publish.html } };
+  if (project.eases?.length) doc.eases = project.eases.map((e) => ({ name: e.name, easing: { ...e.easing } }));
   return doc;
 }
 

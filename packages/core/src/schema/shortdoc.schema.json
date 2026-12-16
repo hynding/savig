@@ -100,6 +100,33 @@
           },
           "additionalProperties": false,
           "description": "HTML publish settings (roadmap 17): how the exported page scales, starts and loads."
+        },
+        "eases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "easing": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/CubicBezierEasing"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "easing"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Saved eases (roadmap 18): named curves stored in the document and usable by name in any key's `easing`. `easing` is a cubic-bezier or a built-in preset name."
         }
       },
       "additionalProperties": false
@@ -928,7 +955,15 @@
           "type": "number"
         },
         "easing": {
-          "$ref": "#/definitions/Easing"
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Easing"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "linear | easeIn | easeOut | easeInOut, a cubic-bezier, a doc `eases` name, or a built-in preset name such as \"backOut\" or \"Cubic In Out\" (roadmap 18)."
         },
         "rotationMode": {
           "$ref": "#/definitions/RotationMode",

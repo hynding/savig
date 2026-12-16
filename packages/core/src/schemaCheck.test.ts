@@ -58,9 +58,11 @@ describe('checkShortDoc / checkProjectJson', () => {
 
   it('explains wrong types and enum values', () => {
     expect(lines({ meta: { fps: '24' }, objects: [] })).toBe('meta.fps: must be number (got "24")');
-    const easing = lines({ objects: [{ type: 'rect', x: 0, y: 0, width: 5, height: 5, animate: { x: [{ t: 0, value: 1, easing: 'bounce' }] } }] });
-    expect(easing).toMatch(/^objects\[0\]\.animate\.x\[0\]\.easing: must be one of: linear, easeIn, easeOut, easeInOut/);
-    expect(easing).toContain('(got "bounce")');
+    // A key's easing may be any name (saved eases and presets, roadmap 18), so a wrong TYPE is
+    // what the schema catches; compileShort names an unknown ease.
+    const easing = lines({ objects: [{ type: 'rect', x: 0, y: 0, width: 5, height: 5, animate: { x: [{ t: 0, value: 1, easing: 5 }] } }] });
+    expect(easing).toMatch(/^objects\[0\]\.animate\.x\[0\]\.easing: /);
+    expect(easing).toContain('(got 5)');
     expect(lines({ objects: [{ type: 'rect', x: 0, y: 0, width: 5, height: 5, blend: 'mutliply' }] })).toMatch(/blend: must be one of: .*multiply.*normal \(got "mutliply"\)/);
   });
 

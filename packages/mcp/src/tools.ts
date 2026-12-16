@@ -175,6 +175,11 @@ import {
   setBoneRotation,
   bindSkin,
   unbindSkin,
+  convertToFrames as convertToFramesCore,
+  resolveEasing,
+  saveEase as saveEaseCore,
+  deleteEase as deleteEaseCore,
+  listEases,
   type ShortDoc,
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
@@ -1818,6 +1823,53 @@ export const tools: ToolDef[] = [
     },
   },
   {
+    name: 'convert_to_frames',
+    description:
+      'Convert a tween to frame-by-frame (Animate\'s Convert to Frame-by-Frame Animation): replace an animated object with a frames layer of static drawings, ' +
+      'one every `every` frames (1 = every frame, default; 2 = on twos), each frozen exactly as the tween drew it on that frame (transform, shape, colours, filters, a symbol\'s inner frame). ' +
+      'The layer takes the object\'s place and name; the first key starts at 0 and the last pose holds to the end. Not for groups, bones, masks, skinned drawings or still objects. Returns the layer id.',
+    inputSchema: obj({ objectId: str, every: num }, ['objectId']),
+    run(session, a) {
+      let info = { layerId: '', keyCount: 0 };
+      session.project = scoped(session, (p) => {
+        const r = convertToFramesCore(p, a.objectId as string, { every: a.every as number | undefined });
+        info = { layerId: r.layerId, keyCount: r.keyCount };
+        return { project: r.project };
+      }).project;
+      return edited(session, `Converted "${a.objectId as string}" to frames layer ${info.layerId} (${info.keyCount} keys).`);
+    },
+  },
+  {
+    name: 'save_ease',
+    description:
+      'Save a named ease in the document (the editor\'s ease picker lists it): `easing` is { type: "cubicBezier", p1, p2, p3, p4 } (x in 0..1, y in -0.5..1.5) or a preset name to copy. ' +
+      'Any tool\'s `easing` then accepts the name. Same name replaces. Presets: Sine/Quad/Cubic/Quart/Quint/Expo/Circ/Back + In/Out/In Out ("backOut", "Cubic In Out").',
+    inputSchema: obj({ name: str, easing: {} }, ['name', 'easing']),
+    run(session, a) {
+      session.project = saveEaseCore(session.project, a.name as string, a.easing as never);
+      return edited(session, `Saved ease "${(a.name as string).trim()}".`);
+    },
+  },
+  {
+    name: 'delete_ease',
+    description: 'Remove a saved ease by id or name. Keys that used it keep their curve.',
+    inputSchema: obj({ ease: str }, ['ease']),
+    run(session, a) {
+      session.project = deleteEaseCore(session.project, a.ease as string);
+      return edited(session, `Deleted saved ease "${a.ease as string}".`);
+    },
+  },
+  {
+    name: 'list_eases',
+    description: 'List the document\'s saved eases (with their curves) and the built-in ease preset names usable as any `easing`.',
+    inputSchema: obj({}),
+    run(session) {
+      const r = listEases(session.project);
+      const saved = r.saved.length ? r.saved.map((e) => `${e.id} "${e.name}" cubic-bezier(${e.easing.p1}, ${e.easing.p2}, ${e.easing.p3}, ${e.easing.p4})`).join('\n') : 'No saved eases.';
+      return { content: [text(`${saved}\nPresets: linear, easeIn, easeOut, easeInOut, ${r.presets.join(', ')}`)] };
+    },
+  },
+  {
     name: 'create_library_folder',
     description:
       'Add a folder to the asset library (the editor\'s Library panel), optionally inside `parentId`. ' +
@@ -2173,7 +2225,7 @@ export const tools: ToolDef[] = [
           skewX: a.skewX as number | undefined,
           skewY: a.skewY as number | undefined,
           time: a.time as number | undefined,
-          easing: a.easing as Easing | undefined,
+          easing: resolveEasing(session.project, a.easing),
         }),
       })).project;
       const what = [a.skewX !== undefined ? `skewX ${a.skewX}°` : '', a.skewY !== undefined ? `skewY ${a.skewY}°` : ''].filter(Boolean).join(', ');
@@ -2193,7 +2245,7 @@ export const tools: ToolDef[] = [
           rotationX: a.rotationX as number | undefined,
           rotationY: a.rotationY as number | undefined,
           time: a.time as number | undefined,
-          easing: a.easing as Easing | undefined,
+          easing: resolveEasing(session.project, a.easing),
         }),
       })).project;
       const what = [a.rotationX !== undefined ? `rotationX ${a.rotationX}°` : '', a.rotationY !== undefined ? `rotationY ${a.rotationY}°` : ''].filter(Boolean).join(', ');
@@ -2368,7 +2420,7 @@ export const tools: ToolDef[] = [
           from: a.from as 'left' | 'right' | 'top' | 'bottom' | undefined,
           start: a.start as number | undefined,
           duration: a.duration as number | undefined,
-          easing: a.easing as Easing | undefined,
+          easing: resolveEasing(session.project, a.easing),
           bounds: a.bounds as { x: number; y: number; width: number; height: number } | undefined,
           id: a.id as string | undefined,
           invert: a.invert as boolean | undefined,
@@ -2528,11 +2580,11 @@ export const tools: ToolDef[] = [
   },
   {
     name: 'set_keyframe',
-    description: 'Upsert a keyframe on an object track (property: x/y/scaleX/scaleY/rotation/skewX/skewY/rotationX/rotationY/opacity/width/height/…). Primitive-property keyframes (sides/starPoints/innerRatio/primitiveRotation) on an object with a shape morph track are shadowed (morph wins) and only inflate duration.',
+    description: 'Upsert a keyframe on an object track (property: x/y/scaleX/scaleY/rotation/skewX/skewY/rotationX/rotationY/opacity/width/height/…; on a group, opacity fades everything in it). `easing`: linear/easeIn/easeOut/easeInOut, a saved ease or a preset name like "backOut". Primitive-property keyframes (sides/starPoints/innerRatio/primitiveRotation) on an object with a shape morph track are shadowed (morph wins) and only inflate duration.',
     inputSchema: obj({ objectId: str, property: str, time: num, value: num, easing: str }, ['objectId', 'property', 'time', 'value']),
     run(session, a) {
       session.project = scoped(session, (p) => ({
-        project: setKeyframe(p, { objectId: a.objectId as string, property: a.property as AnimatableProperty, time: a.time as number, value: a.value as number, easing: a.easing as Easing | undefined }),
+        project: setKeyframe(p, { objectId: a.objectId as string, property: a.property as AnimatableProperty, time: a.time as number, value: a.value as number, easing: resolveEasing(session.project, a.easing) }),
       })).project;
       return edited(session, `Keyframe set on "${a.objectId}" (${a.property} @ ${a.time}s = ${a.value}).`);
     },
@@ -2547,7 +2599,7 @@ export const tools: ToolDef[] = [
           p,
           a.objectId as string,
           { x: a.x as number | undefined, y: a.y as number | undefined },
-          { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: a.easing as Easing | undefined },
+          { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: resolveEasing(session.project, a.easing) },
         ),
       })).project;
       return edited(session, `move_to applied to "${a.objectId}".`);
@@ -2640,7 +2692,7 @@ export const tools: ToolDef[] = [
       session.project = scoped(session, (p) => ({
         project:
           a.time !== undefined
-            ? setTrimKeyframe(p, { objectId: a.objectId as string, prop: a.prop as TrimProperty, time: a.time as number, value: a.value as number, easing: a.easing as Easing | undefined })
+            ? setTrimKeyframe(p, { objectId: a.objectId as string, prop: a.prop as TrimProperty, time: a.time as number, value: a.value as number, easing: resolveEasing(session.project, a.easing) })
             : setTrim(p, a.objectId as string, { [a.prop as TrimProperty]: a.value as number }),
       })).project;
       return edited(session, `Trim ${a.prop} set on "${a.objectId}".`);
@@ -2710,7 +2762,7 @@ export const tools: ToolDef[] = [
     inputSchema: obj({ objectId: str, start: num, duration: num, easing: str }, ['objectId']),
     run(session, a) {
       session.project = scoped(session, (p) => ({
-        project: drawOn(p, a.objectId as string, { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: a.easing as Easing | undefined }),
+        project: drawOn(p, a.objectId as string, { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: resolveEasing(session.project, a.easing) }),
       })).project;
       return edited(session, `draw_on applied to "${a.objectId}".`);
     },
@@ -2797,7 +2849,7 @@ export const tools: ToolDef[] = [
     description: 'Animate the camera over [start, start+duration]: pan to (x,y) and/or zoom to a magnification (Ken-Burns).',
     inputSchema: obj({ x: num, y: num, zoom: num, start: num, duration: num, easing: str }),
     run(session, a) {
-      const t = { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: a.easing as Easing | undefined };
+      const t = { start: a.start as number | undefined, duration: a.duration as number | undefined, easing: resolveEasing(session.project, a.easing) };
       session.project = scoped(session, (p) => {
         let proj = p;
         if (a.x !== undefined || a.y !== undefined) proj = panTo(proj, { x: a.x as number | undefined, y: a.y as number | undefined }, t);

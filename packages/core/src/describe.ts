@@ -79,6 +79,10 @@ function describeObject(project: Project, o: SceneObject): string {
     if (g) parts.push(`9-SLICE insets l/t/r/b=${[g.left, g.top, g.right, g.bottom].map((v) => +v.toFixed(2)).join('/')} in ${+g.width.toFixed(2)}x${+g.height.toFixed(2)}`);
   }
   if (o.blendMode) parts.push(`blend=${o.blendMode}`);
+  // Layer opacity (roadmap 18): a translucent or fading group fades everything in it.
+  if (o.isGroup && (o.base.opacity !== 1 || o.tracks.opacity?.length)) {
+    parts.push(`layer opacity=${o.tracks.opacity?.length ? `keyed@[${o.tracks.opacity.map((k) => `${round(k.time)}:${round(k.value)}`).join(',')}]` : round(o.base.opacity)}`);
+  }
   // Camera depth (roadmap 16): "depth=1000 (pans 50%)" / "ATTACHED to camera".
   if (o.attachToCamera) parts.push('ATTACHED to camera');
   else if (typeof o.depth === 'number') parts.push(`depth=${o.depth} (pans ${Math.round((CAMERA_FOCAL / (CAMERA_FOCAL + o.depth)) * 100)}%)`);
@@ -245,6 +249,10 @@ export function describeProject(project: Project): string {
     lines.push(`Unused library items (${unused.length}): ${names.slice(0, 12).join(', ')}${names.length > 12 ? ', …' : ''}`);
   }
   lines.push(...describeSwatches(project));
+  // Saved eases (roadmap 18): usable by name wherever an easing is accepted.
+  if (project.eases?.length) {
+    lines.push(`Saved eases: ${project.eases.map((e) => `"${e.name}" cubic-bezier(${[e.easing.p1, e.easing.p2, e.easing.p3, e.easing.p4].map(round).join(', ')})`).join('; ')}`);
+  }
   const tables = project.assets.filter((a) => a.kind === 'data');
   if (tables.length) lines.push(`Data tables: ${tables.map((t) => `${t.id} "${t.name}" ${t.rows.length} rows [${t.columns.join(', ')}]`).join('; ')}`);
   const camMods = modifierParts(project.camera?.modifiers);
