@@ -22,7 +22,7 @@
  *  generic `objectsMaxKeyframeTime` track scan — an orphaned track costs timeline length even
  *  though nothing visibly animates. */
 import { bakeProjectSprings, createProject, isBone, normalizeMarkers, withNotes, removeShapeTween as removeTweenOp, FILTER_DEFAULT_COLOR, FILTER_DEFAULT_SHADOW_COLOR, FILTER_PARAMS, filterTrackKey, newId, TRIM_TRACK_KEYS } from '@savig/engine';
-import type { TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings, CubicBezierEasing, SavedEase } from '@savig/engine';
+import type { SoundSync, TimeMarker, RotationMode, SymbolAsset, AnchorMode, AnimatableProperty, BlendMode, FilterKind, GradientStop, AudioClip, AudioFilter, Behavior, BehaviorAction, Camera, CameraAxis, CameraPose, DurationMode, Easing, FrameKey, ModifierTarget, PathData, Project, PropertyModifier, PropertyDriver, DataAsset, EasingName, RepeatSpec, Scene, SceneObject, ShapeHint, Transform2D, Transition, TrimProperty, Value, VectorStyle, TextAlign, TextAsset, TextField, TextStyleRange, HtmlPublishSettings, CubicBezierEasing, SavedEase } from '@savig/engine';
 import { addAudioClip, addAudioTrack, addBehavior, addEllipse, addPath, addRect, addText, setAnchor, setBaseTransform, setKeyframe, setRepeat, setTrim, setTrimKeyframe, setVariable } from './build';
 import { setCamera, setCameraKeyframe } from './camera';
 import { addFrameLayer, putInFrameKey, shapeTween } from './frames';
@@ -31,6 +31,7 @@ import { addBone, attachToBone, bindSkin } from './bones';
 import { addImage, setGuide } from './images';
 import { setBlendMode } from './blend';
 import { setDepth } from './cameraDepth';
+import { withSound } from './sound';
 import { setCameraModifier, setModifier } from './modifiers';
 import { addDataTable, bindAudioDriver, bindDataDriver } from './drivers';
 import { setTextAnimation, type TextAnimationInput } from './textAnimator';
@@ -489,6 +490,10 @@ export interface ShortSymbol {
   name?: string;
   /** A button symbol (Up/Over/Down/Hit states; see set_button_states). */
   button?: boolean;
+  /** Sounds on the symbol's own timeline (roadmap 19): every instance plays them on its clock. */
+  sounds?: ShortAudioClip[];
+  /** Button sounds (roadmap 19): an audio asset id per state, played as an instance enters it. */
+  buttonSounds?: Partial<Record<'up' | 'over' | 'down', string>>;
   objects: ShortObject[];
 }
 
@@ -532,6 +537,13 @@ export interface ShortAudioClip {
   volume?: number;
   fadeIn?: number;
   fadeOut?: number;
+  /** Sound sync (roadmap 19): 'event' plays whole, 'start' not over itself, 'stop' silences the
+   *  same sound; absent = 'stream' (follows the playhead). */
+  sync?: SoundSync;
+  /** Plays back to back (>= 2). */
+  repeat?: number;
+  /** Repeat until the timeline ends. */
+  loop?: true;
 }
 
 /** Multitrack audio (project-level — a single master-timeline mixer, not scene-scoped). A track's
@@ -821,11 +833,11 @@ function compileAudioInto(project: Project, audio: ShortAudio): Project {
     let trackId: string;
     ({ project, id: trackId } = addAudioTrack(project, { id: t.id, name: t.name, gain: t.gain, pan: t.pan, filter: t.filter }));
     for (const c of t.clips ?? []) {
-      ({ project } = addAudioClip(project, { assetId: c.asset, trackId, at: c.at, inPoint: c.in, outPoint: c.out, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, id: c.id }));
+      ({ project } = addAudioClip(project, { assetId: c.asset, trackId, at: c.at, inPoint: c.in, outPoint: c.out, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, id: c.id, sync: c.sync, repeat: c.repeat, loop: c.loop }));
     }
   }
   for (const c of audio.clips ?? []) {
-    ({ project } = addAudioClip(project, { assetId: c.asset, at: c.at, inPoint: c.in, outPoint: c.out, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, id: c.id }));
+    ({ project } = addAudioClip(project, { assetId: c.asset, at: c.at, inPoint: c.in, outPoint: c.out, volume: c.volume, fadeIn: c.fadeIn, fadeOut: c.fadeOut, id: c.id, sync: c.sync, repeat: c.repeat, loop: c.loop }));
   }
   return { ...project, audioClips: [...project.audioClips].sort(clipOrder) };
 }
@@ -851,6 +863,40 @@ function compileInteractionsInto(project: Project, interactions: ShortInteractio
 }
 
 /** Add each `doc.symbols` entry to the library, in order (a symbol may use earlier ones). */
+/** A DSL clip as a model clip (symbol sounds; timeline clips go through `addAudioClip`). */
+function shortToClip(c: ShortAudioClip): AudioClip {
+  return withSound(
+    {
+      id: c.id ?? newId(),
+      assetId: c.asset,
+      startTime: c.at,
+      inPoint: c.in,
+      outPoint: c.out,
+      volume: c.volume ?? 1,
+      ...(c.fadeIn !== undefined ? { fadeIn: c.fadeIn } : {}),
+      ...(c.fadeOut !== undefined ? { fadeOut: c.fadeOut } : {}),
+    },
+    { sync: c.sync, repeat: c.repeat, loop: c.loop },
+  );
+}
+
+/** A model clip in DSL form. */
+function clipToShortClip(c: AudioClip): ShortAudioClip {
+  return {
+    id: c.id,
+    asset: c.assetId,
+    at: c.startTime,
+    in: c.inPoint,
+    out: c.outPoint,
+    ...(c.volume !== 1 ? { volume: c.volume } : {}),
+    ...(c.fadeIn !== undefined ? { fadeIn: c.fadeIn } : {}),
+    ...(c.fadeOut !== undefined ? { fadeOut: c.fadeOut } : {}),
+    ...(c.sync !== undefined ? { sync: c.sync } : {}),
+    ...(c.repeat !== undefined ? { repeat: c.repeat } : {}),
+    ...(c.loop ? { loop: true as const } : {}),
+  };
+}
+
 function compileSymbolsInto(project: Project, symbols: ShortSymbol[]): Project {
   for (const sym of symbols) {
     if (!sym || typeof sym.id !== 'string' || !sym.id) throw new Error('compileShort: each symbol needs an id');
@@ -866,7 +912,11 @@ function compileSymbolsInto(project: Project, symbols: ShortSymbol[]): Project {
       width: box ? box.maxX - box.minX : 0,
       height: box ? box.maxY - box.minY : 0,
     });
-    project = { ...project, assets: [...view.assets, sym.button ? { ...asset, button: true } : asset] };
+    const extras: Partial<SymbolAsset> = {};
+    if (sym.button) extras.button = true;
+    if (sym.sounds?.length) extras.audioClips = sym.sounds.map(shortToClip);
+    if (sym.buttonSounds && Object.keys(sym.buttonSounds).length) extras.buttonSounds = { ...sym.buttonSounds };
+    project = { ...project, assets: [...view.assets, { ...asset, ...extras }] };
   }
   return project;
 }
@@ -1116,6 +1166,8 @@ function decompileSymbols(project: Project): ShortSymbol[] | undefined {
     id: s.id,
     name: s.name,
     ...(s.button ? { button: true } : {}),
+    ...(s.audioClips?.length ? { sounds: s.audioClips.map(clipToShortClip) } : {}),
+    ...(s.buttonSounds && Object.keys(s.buttonSounds).length ? { buttonSounds: { ...s.buttonSounds } } : {}),
     objects: decompileObjects({ ...project, objects: s.objects, camera: undefined, scenes: undefined }),
   }));
 }
@@ -1338,16 +1390,7 @@ function decompileAudio(project: Project): ShortAudio | undefined {
   if (project.audioClips.length === 0 && tracks.length === 0) return undefined;
   const trackIds = new Set(tracks.map((t) => t.id));
 
-  const clipToShort = (c: AudioClip): ShortAudioClip => ({
-    id: c.id,
-    asset: c.assetId,
-    at: c.startTime,
-    in: c.inPoint,
-    out: c.outPoint,
-    ...(c.volume !== 1 ? { volume: c.volume } : {}),
-    ...(c.fadeIn !== undefined ? { fadeIn: c.fadeIn } : {}),
-    ...(c.fadeOut !== undefined ? { fadeOut: c.fadeOut } : {}),
-  });
+  const clipToShort = clipToShortClip;
 
   const shortTracks = tracks.map((t) => {
     const clips = project.audioClips.filter((c) => c.trackId === t.id).sort(clipOrder).map(clipToShort);

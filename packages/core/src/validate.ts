@@ -386,7 +386,18 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
   const tracks = project.audioTracks ?? [];
   const trackIds = new Set(tracks.map((t) => t.id));
 
-  for (const c of project.audioClips) {
+  // Sounds inside symbols (roadmap 19) are checked like timeline clips.
+  const symbolClips = project.assets.flatMap((a) => (a.kind === 'symbol' ? a.audioClips ?? [] : []));
+  for (const c of [...project.audioClips, ...symbolClips]) {
+    if (c.sync !== undefined && !['event', 'start', 'stop', 'stream'].includes(c.sync)) {
+      issues.push({ severity: 'error', code: 'audio-sync', message: `audio clip "${c.id}" sync "${c.sync}" is not event, start, stop or stream`, objectId: c.id });
+    }
+    if (c.repeat !== undefined && !(Number.isInteger(c.repeat) && c.repeat >= 2 && c.repeat <= 1000)) {
+      issues.push({ severity: 'error', code: 'audio-repeat', message: `audio clip "${c.id}" repeat ${c.repeat} is not a whole number from 2 to 1000`, objectId: c.id });
+    }
+    if (c.sync === 'stop' && !project.audioClips.concat(symbolClips).some((o) => o.id !== c.id && o.assetId === c.assetId && o.sync !== 'stop')) {
+      issues.push({ severity: 'warn', code: 'audio-stop-unmatched', message: `audio clip "${c.id}" stops "${c.assetId}", which no other clip plays`, objectId: c.id });
+    }
     const asset = assets.get(c.assetId);
     if (!asset || asset.kind !== 'audio') {
       issues.push({ severity: 'error', code: 'dangling-audio-asset', message: `audio clip "${c.id}" references a missing or non-audio asset "${c.assetId}"`, objectId: c.id });
@@ -407,6 +418,15 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
     }
     if (c.volume < 0 || c.volume > 1) {
       issues.push({ severity: 'error', code: 'audio-volume-range', message: `audio clip "${c.id}" volume ${c.volume} is not in [0, 1]`, objectId: c.id });
+    }
+  }
+
+  for (const a of project.assets) {
+    if (a.kind !== 'symbol') continue;
+    for (const [state, id] of Object.entries(a.buttonSounds ?? {})) {
+      if (assets.get(id ?? '')?.kind !== 'audio') {
+        issues.push({ severity: 'error', code: 'dangling-button-sound', message: `symbol "${a.id}" ${state} sound references a missing or non-audio asset "${id}"`, objectId: a.id });
+      }
     }
   }
 

@@ -23,6 +23,7 @@ import {
   ALL_ANIMATABLE_PROPERTIES,
 } from '@savig/engine';
 import { normalizeTrim, normalizeRepeat, TRIM_TRACK_KEYS, REPEAT_DEFAULTS } from '@savig/engine';
+import { withSound, type SoundOpts } from './sound';
 import type {
   AnchorMode,
   AnimatableProperty,
@@ -515,7 +516,7 @@ export function addAudioTrack(
  *  implicit default lane. PURE — no window/range clamping (`validateProject` reports instead). */
 export function addAudioClip(
   project: Project,
-  opts: { assetId: string; trackId?: string; at: number; inPoint: number; outPoint: number; volume?: number; fadeIn?: number; fadeOut?: number; id?: string },
+  opts: { assetId: string; trackId?: string; at: number; inPoint: number; outPoint: number; volume?: number; fadeIn?: number; fadeOut?: number; id?: string } & SoundOpts,
 ): { project: Project; id: string } {
   const id = opts.id ?? newId();
   const clip: AudioClip = {
@@ -529,7 +530,7 @@ export function addAudioClip(
     ...(opts.fadeIn !== undefined ? { fadeIn: opts.fadeIn } : {}),
     ...(opts.fadeOut !== undefined ? { fadeOut: opts.fadeOut } : {}),
   };
-  return { project: { ...project, audioClips: [...project.audioClips, clip] }, id };
+  return { project: { ...project, audioClips: [...project.audioClips, withSound(clip, opts)] }, id };
 }
 
 /** Set (or clear, at 0) a clip's fade-in/out lengths. Mirrors the store's `setAudioClipFades`
