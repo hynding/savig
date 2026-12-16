@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -396,6 +396,8 @@ export interface EditorState {
   /** Free Transform warp mode (spec 2026-11-18-skew-distort): the Stage shows corner (distort) or
    *  3×3 mesh (envelope) handles on the selected drawing; null = off. */
   warpMode: 'distort' | 'envelope' | 'pins' | null;
+  /** Painted weights (roadmap 18): the weight brush, or null when off. Transient. */
+  weightPaint: WeightPaintState | null;
   /** True while a pen draft is in progress (so the keyboard handler can target it). */
   penDrafting: boolean;
   /** Incremented to ask an in-progress pen draft to cancel (keyboard -> usePathTools). */
@@ -800,6 +802,11 @@ export interface EditorState {
   bindSkin(objectId: string, boneIds: string[]): void;
   /** Remove a drawing's skin; it keeps its rest outline. */
   unbindSkin(objectId: string): void;
+  /** Painted weights (roadmap 18): open (or with null close) the weight brush for the selected
+   *  skinned drawing, on one of its bones. */
+  setWeightPaint(paint: Partial<WeightPaintState> | null): void;
+  /** Replace a skinned drawing's per-node weights (one stroke = one undo step). */
+  setSkinWeights(objectId: string, weights: number[][]): void;
   /** Mask layers (spec 2026-11-13, slice 2). All active-scene aware and undoable. */
   /** Topmost selected object becomes the mask; every other selected object is masked by it. */
   createMask(): void;
@@ -1345,6 +1352,7 @@ export const TRANSIENT_DEFAULTS = {
   wandFill: 'picture' as WandFill,
   spray: DEFAULT_SPRAY_OPTIONS,
   warpMode: null as 'distort' | 'envelope' | 'pins' | null,
+  weightPaint: null as WeightPaintState | null,
   penDrafting: false,
   correspondenceEditing: false,
   shapeBuilder: null as { ids: string[] } | null,
@@ -1450,6 +1458,14 @@ export function writeSceneObjects(
     };
   }
   return { ...project, objects: map(project.objects) };
+}
+
+/** The weight brush (roadmap 18): which bone, brush radius in the drawing's px, strength 0..1, mode. */
+export interface WeightPaintState {
+  boneId: string;
+  radius: number;
+  strength: number;
+  mode: WeightPaintMode;
 }
 
 export function withSceneObjects(project: Project, scope: SceneScope, objects: SceneObject[]): Project {

@@ -23,6 +23,8 @@ export function makeKeymapController(store: ControllerStore, host: CommandHost) 
         state.exitShapeBuilder();
       } else if (state.warpMode) {
         state.setWarpMode(null);
+      } else if (state.weightPaint) {
+        state.setWeightPaint(null);
       } else if (state.editPath.length > 0 && !state.penDrafting) {
         state.exitSymbol();
       } else {
