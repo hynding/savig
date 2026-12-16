@@ -240,6 +240,8 @@ export const COMMANDS: Command[] = [
 
   // --- View ---
   { id: 'view.onionSkin', title: 'Toggle onion skin', category: 'View', chord: { key: 'o', ignoreShift: true }, run: (c) => c.state.toggleOnionSkin() },
+  { id: 'view.playRange', title: 'Toggle loop playback range', category: 'View', run: (c) => c.state.setPlayRange(!c.state.playRange), keywords: ['loop playback', 'play range', 'loop range', 'repeat section', 'in out points'] },
+  { id: 'view.frameThumbnails', title: 'Toggle frame thumbnails', category: 'View', run: (c) => c.state.toggleFrameThumbnails(), keywords: ['timeline preview', 'thumbnails', 'frame preview', 'cell pictures'] },
   { id: 'view.editMultipleFrames', title: 'Toggle edit multiple frames', category: 'View', run: (c) => c.state.setEditMultipleFrames(!c.state.multiFrame), keywords: ['multi-frame', 'multiple frames', 'frame by frame', 'move all frames', 'onion'] },
   { id: 'edit.selectFramesInRange', title: 'Select drawings in all frames', category: 'Edit', when: (s) => !!s.multiFrame, unavailableHint: 'Turn on Edit multiple frames', keywords: ['select all', 'frames', 'frame by frame', 'multi-frame'], run: (c) => c.state.selectFramesInRange() },
   { id: 'view.snap', title: 'Toggle snapping', category: 'View', run: (c) => c.state.toggleSnap() },

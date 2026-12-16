@@ -276,7 +276,7 @@ export const DOCUMENT_KEYS = [
   'editPath', 'selectedObjectId', 'selectedObjectIds', 'selectedSceneId', 'selectedAudioTrackId', 'selectedAudioClipId', 'selectedNodeIndex',
   'selectedNodeRing', 'selectedKeyframe', 'selectedShapeKeyframe', 'selectedColorKeyframe', 'selectedGradientKeyframe',
   'selectedDashKeyframe', 'selectedTrimKeyframe', 'selectedRemapKeyframe', 'selectedProgressKeyframe', 'selectedFilterKeyframe',
-  'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'time', 'zoom', 'pan',
+  'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'playRange', 'time', 'zoom', 'pan',
 ] as const;
 
 export interface EditorState {
@@ -340,6 +340,12 @@ export interface EditorState {
    *  exposed somewhere in frames first..last (1-based, inclusive) shows on the Stage at full
    *  strength and can be selected and transformed together. Null = off. */
   multiFrame: { first: number; last: number } | null;
+  /** Loop playback range (roadmap 19): while set, Play loops frames first..last (1-based,
+   *  inclusive) instead of the whole timeline. View state, never saved. Null = off. */
+  playRange: { first: number; last: number } | null;
+  /** Timeline frame thumbnails (roadmap 19): frame-by-frame keys show a picture of their drawing.
+   *  A persistent view preference. */
+  frameThumbnails: boolean;
   /** Rich text (roadmap 17): the text object open for typing on the Stage and its selection
    *  (code points, start <= end). Null = not typing. Transient. */
   textEdit: { objectId: string; start: number; end: number } | null;
@@ -913,6 +919,12 @@ export interface EditorState {
   /** Copy Motion (roadmap 19): lift the selected object's animation into the motion clipboard.
    *  False (with a toast) when nothing is selected. */
   copyMotion(): boolean;
+  /** Loop playback range (roadmap 19): turn it on (frames 1..end, or the selected key range) or
+   *  off. */
+  setPlayRange(on: boolean): void;
+  /** Move the loop range's ends (1-based frames; swapped when reversed). No-op while off. */
+  setPlayRangeFrames(first: number, last: number): void;
+  toggleFrameThumbnails(): void;
   /** Paste Motion / Paste Properties (roadmap 19): paste the clipboard's chosen parts onto every
    *  selected object from the playhead, one undo step; returns how many objects changed. */
   pasteMotion(opts?: { parts?: readonly MotionPart[]; staticValues?: boolean }): number;
@@ -1378,6 +1390,7 @@ export const SYMBOL_EDIT_TOOLS: ReadonlySet<ToolMode> = new Set([
 export const TRANSIENT_DEFAULTS = {
   binaries: {} as Record<string, Uint8Array>,
   multiFrame: null as { first: number; last: number } | null,
+  playRange: null as { first: number; last: number } | null,
   textEdit: null as { objectId: string; start: number; end: number } | null,
   selectedObjectId: null as string | null,
   selectedObjectIds: [] as string[],

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { symbolThumbnailSvg, svgDataUri } from './thumbnailSvg';
+import { frameKeyThumbnailSvg, symbolThumbnailSvg, svgDataUri } from './thumbnailSvg';
 import { createProject, createSymbolAsset, createSceneObject, createVectorAsset } from '@savig/engine';
 import type { PathData } from '@savig/engine';
 
@@ -39,3 +39,21 @@ describe('svgDataUri', () => {
     expect(decodeURIComponent(uri.slice(prefix.length))).toBe(svg);
   });
 });
+
+describe('frameKeyThumbnailSvg (roadmap 19)', () => {
+  it('frames only the drawing filed under the key', () => {
+    const meta = createProject().meta;
+    const a = createVectorAsset('path', { id: 'a-asset', path: square(100) });
+    const b = createVectorAsset('path', { id: 'b-asset', path: square(300) });
+    const layer = createSceneObject('', { id: 'L', isGroup: true });
+    const objects = [
+      layer,
+      createSceneObject('a-asset', { id: 'da', parentId: 'L', frameKeyId: 'k1' }),
+      createSceneObject('b-asset', { id: 'db', parentId: 'L', frameKeyId: 'k2' }),
+    ];
+    const svg = frameKeyThumbnailSvg('L', 'k1', objects, [a, b], meta)!;
+    expect(svg).toContain('viewBox="100 100 10 10"');
+    expect(frameKeyThumbnailSvg('L', 'k3', objects, [a, b], meta)).toBeNull();
+  });
+});
+

@@ -118,6 +118,7 @@ import { createBrushLibrarySlice } from './slices/brushLibrarySlice';
 import { createLibrarySlice } from './slices/librarySlice';
 import { createShapeModifySlice } from './slices/shapeModifySlice';
 import { createMotionClipSlice } from './slices/motionClipSlice';
+import { createPlayRangeSlice } from './slices/playRangeSlice';
 import { createBoneSlice } from './slices/boneSlice';
 import { createCameraSlice, retimeCameraKey, withActiveCamera } from './slices/cameraSlice';
 
@@ -231,6 +232,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   theme: 'dark',
   // A persistent view preference (like theme) — survives newProject/setProject.
   onionSkin: false,
+  frameThumbnails: false,
   // Snapping is a persistent editing preference — survives newProject too.
   snapEnabled: true,
   // Snap-to-grid: off by default; 20px lattice. Persistent prefs (survive newProject).
@@ -2904,6 +2906,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   ...createLibrarySlice(set, get),
   ...createShapeModifySlice(set, get),
   ...createMotionClipSlice(set, get),
+  ...createPlayRangeSlice(set, get),
   ...createBoneSlice(set, get),
   ...createCameraSlice(set, get),
 

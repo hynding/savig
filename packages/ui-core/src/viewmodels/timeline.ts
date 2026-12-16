@@ -204,6 +204,10 @@ export interface TimelineVM {
   onionSkin: boolean;
   /** Edit Multiple Frames range (1-based frames), or null when off (roadmap 16). */
   multiFrame: { first: number; last: number } | null;
+  /** Loop playback range (roadmap 19): 1-based frames, or null when off. */
+  playRange: { first: number; last: number } | null;
+  /** Frame-by-frame keys show thumbnails of their drawings (roadmap 19). */
+  frameThumbnails: boolean;
   snapEnabled: boolean;
   gridEnabled: boolean;
   gridSize: number;
@@ -470,6 +474,8 @@ export function timelineViewModel(s: EditorState): TimelineVM {
     autoKey: s.autoKey,
     onionSkin: s.onionSkin,
     multiFrame: s.multiFrame,
+    playRange: s.playRange,
+    frameThumbnails: s.frameThumbnails,
     snapEnabled: s.snapEnabled,
     gridEnabled: s.gridEnabled,
     gridSize: s.gridSize,
@@ -539,6 +545,9 @@ export function timelineIntents(store: TimelineStore) {
     toggleOnionSkin: () => s().toggleOnionSkin(),
     setEditMultipleFrames: (on: boolean) => s().setEditMultipleFrames(on),
     setMultiFrameRange: (first: number, last: number) => s().setMultiFrameRange(first, last),
+    setPlayRange: (on: boolean) => s().setPlayRange(on),
+    setPlayRangeFrames: (first: number, last: number) => s().setPlayRangeFrames(first, last),
+    toggleFrameThumbnails: () => s().toggleFrameThumbnails(),
     selectFramesInRange: () => s().selectFramesInRange(),
     retimeSelectedKeyframe: (newTime: number) => s().retimeSelectedKeyframe(newTime),
     toggleSnap: () => s().toggleSnap(),

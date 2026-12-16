@@ -173,4 +173,23 @@ describe('master preview playback (in-editor master timeline, M5 deferral)', () 
     expect(store.getState().time).toBe(0);
     expect(startedAt).toBe(0);
   });
+
+  it('loops inside the playback range and starts from its first frame', () => {
+    seedDuration1();
+    const fps = store.getState().history.present.meta.fps;
+    store.getState().setPlayRange(true);
+    store.getState().setPlayRangeFrames(Math.round(0.2 * fps) + 1, Math.round(0.6 * fps));
+    const sched = fakeScheduler();
+    const c = makePlaybackController(store);
+    store.getState().setPlaying(true);
+    c.play(deps({ raf: sched.raf, caf: sched.caf }));
+    expect(store.getState().time).toBeCloseTo(0.2, 5); // playhead was outside the range
+    sched.flush(0);
+    sched.flush(300); // 0.5
+    expect(store.getState().time).toBeCloseTo(0.5, 2);
+    sched.flush(500); // 0.7 -> wraps to 0.3 and keeps playing
+    expect(store.getState().time).toBeCloseTo(0.3, 2);
+    expect(store.getState().playing).toBe(true);
+  });
 });
+

@@ -13,6 +13,13 @@
 .frameNumber { position: absolute; bottom: 1px; padding-left: 2px; font-size: 8px; line-height: 1; color: var(--color-text-dim); opacity: 0.75; pointer-events: none; user-select: none; }
 .gridSize { width: 3.5rem; padding: var(--space-1); background: var(--color-panel-2); border: 1px solid var(--color-border); border-radius: var(--radius-1); color: inherit; }
 .multiFrame { display: inline-flex; align-items: center; gap: var(--space-1); }
+.playRange { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--color-accent) 18%, transparent); pointer-events: none; }
+.playRangeHandle { position: absolute; top: 0; bottom: 0; width: 10px; margin-left: -5px; cursor: ew-resize; z-index: 4; }
+.playRangeHandle::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--color-accent); }
+.playRangeHandle::after { content: ''; position: absolute; top: 0; width: 5px; height: 6px; background: var(--color-accent); }
+.playRangeStart::after { left: 6px; }
+.playRangeEnd::after { left: -1px; }
+.frameThumb { position: absolute; top: 2px; bottom: 2px; object-fit: contain; object-position: left center; pointer-events: none; opacity: 0.9; }
 .multiFrame input { width: 3.5rem; padding: var(--space-1); background: var(--color-panel-2); border: 1px solid var(--color-border); border-radius: var(--radius-1); color: inherit; }
 
 .row { display: flex; align-items: center; height: 24px; border-bottom: 1px solid var(--color-border); }
