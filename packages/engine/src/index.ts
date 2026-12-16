@@ -28,6 +28,7 @@ export * from './brush';
 export * from './pencil';
 export * from './shapeModify';
 export * from './inkBottle';
+export * from './strokeScale';
 export * from './geom/arcLength';
 export * from './geom/simplify';
 export * from './geom/boolean';

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of } from '@savig/engine';
+import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth } from '@savig/engine';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
 import type { BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
 import { guideSnapTargets, groupBBox, groupAABB, instanceAABB, entityAABB, isSymbolInstance, multiSelectionAABB, objectAABB, resolveObjectAnchor, nodeSnapVertices, type AABB } from '@savig/interaction';
@@ -1799,6 +1799,17 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                     : (sampledObj.strokeGradient ?? asset.style.strokeGradient);
                 // Dash: pathLength-normalized; offset = sampled (animated) ?? static.
                 // Spread into both shape branches; undefined props are omitted by React.
+                // Stroke scale mode (roadmap 19): the width computeFrame paints, so React's own
+                // attribute matches it (and returns to the plain width when the mode is cleared).
+                const strokeWidth = asset.style.strokeScale && !o.boolean && !hasWidthProfile(asset.style)
+                  ? (() => {
+                      const box = asset.shapeType === 'path' ? pathBounds(sampledObj.path ?? asset.path ?? { nodes: [], closed: false }) : undefined;
+                      const anchor = resolveAnchor(o, sampledObj, asset.shapeType, box);
+                      const t = (leaf.transformPrefix ? leaf.transformPrefix + ' ' : '') + buildTransform(sampledObj, anchor.anchorX, anchor.anchorY);
+                      const w = scaledStrokeWidth(asset.style, t);
+                      return w === undefined ? asset.style.strokeWidth : Number(fmt(w));
+                    })()
+                  : asset.style.strokeWidth;
                 const dashed = !!asset.style.strokeDasharray && asset.style.strokeDasharray.length > 0;
                 const trim = !dashed && sampledObj.trim ? trimToDashAttrs(sampledObj.trim) : null;
                 const dashProps = dashed
@@ -1857,7 +1868,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                           ? { stroke: 'none' }
                           : {
                               stroke: strokePaint,
-                              strokeWidth: asset.style.strokeWidth,
+                              strokeWidth,
                               strokeLinecap: asset.style.strokeLinecap,
                               strokeLinejoin: asset.style.strokeLinejoin,
                               ...dashProps,
@@ -1890,7 +1901,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                       {...geomAttrs}
                       fill={fillGrad || bitmap ? paintRef(`savig-grad-${renderId}-fill`) : asset.style.fill}
                       stroke={strokeGrad ? paintRef(`savig-grad-${renderId}-stroke`) : asset.style.stroke}
-                      strokeWidth={asset.style.strokeWidth}
+                      strokeWidth={strokeWidth}
                       strokeLinecap={asset.style.strokeLinecap}
                       strokeLinejoin={asset.style.strokeLinejoin}
                       {...dashProps}

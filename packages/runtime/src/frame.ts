@@ -34,6 +34,7 @@ import {
   sceneAtTime,
   trimToDashAttrs,
   widthStrokeD,
+  scaledStrokeWidth,
 } from '@savig/engine';
 import type { ButtonState, Camera, FilterPrimitive, Gradient, InstanceLeaf, Project, SceneObject, TextAsset, TextUnitAttrs, Value } from '@savig/engine';
 
@@ -73,6 +74,9 @@ export interface FrameItem {
   strokeGradient?: Gradient;
   /** Present only for vector objects with an animated stroke-dashoffset track. */
   strokeDashoffset?: string;
+  /** Stroke scale mode (roadmap 19): the stroke-width that keeps the stroke's thickness as the
+   *  mode asks under this frame's transform. Absent for normal strokes (parity). */
+  strokeWidth?: string;
   /** Present only for vector objects with a trim path: the per-frame dash pattern
    *  (the window WIDTH animates with start/end, so dasharray must update per frame). */
   strokeDasharray?: string;
@@ -247,6 +251,10 @@ export function computeFrameForScene(
       if (state.fillGradient !== undefined && !hasBitmapFill) item.fillGradient = state.fillGradient;
       if (state.strokeGradient !== undefined) item.strokeGradient = state.strokeGradient;
       if (state.strokeDashoffset !== undefined && !profiled) item.strokeDashoffset = fmt(state.strokeDashoffset);
+      if (asset?.kind === 'vector' && asset.style.strokeScale && !profiled && !obj.boolean) {
+        const w = scaledStrokeWidth(asset.style, item.transform);
+        if (w !== undefined) item.strokeWidth = fmt(w);
+      }
       const hasDashPattern =
         asset?.kind === 'vector' && !!asset.style.strokeDasharray && asset.style.strokeDasharray.length > 0;
       if (state.trim && !hasDashPattern && !profiled) {
@@ -379,6 +387,10 @@ export function applyFrameToNodes(nodes: Map<string, Element>, items: FrameItem[
     if (item.strokeDashoffset !== undefined) {
       const shape = node.firstElementChild;
       if (shape) shape.setAttribute('stroke-dashoffset', item.strokeDashoffset);
+    }
+    if (item.strokeWidth !== undefined) {
+      const shape = node.firstElementChild;
+      if (shape) shape.setAttribute('stroke-width', item.strokeWidth);
     }
     if (item.strokeDasharray !== undefined) {
       const shape = node.firstElementChild;

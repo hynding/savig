@@ -187,6 +187,9 @@ export function renderCssSvgDocument(project: Project, env?: DomEnv, binaries?: 
         const wFill = series((it) => it.widthFill);
         if (wFill[0] !== undefined && !isConstant(wFill)) sheet.animate(outline, 'fill', wFill as string[], 'linear');
       }
+      // Stroke scale modes (roadmap 19): per-frame width.
+      const strokeWidth = series((it) => it.strokeWidth);
+      if (strokeWidth[0] !== undefined && !isConstant(strokeWidth)) sheet.animate(shape, 'stroke-width', strokeWidth as string[], 'linear');
       const dashoffset = series((it) => it.strokeDashoffset);
       if (dashoffset[0] !== undefined && !isConstant(dashoffset)) sheet.animate(shape, 'stroke-dashoffset', dashoffset as string[], 'linear');
       const dasharray = series((it) => it.strokeDasharray);

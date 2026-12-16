@@ -78,6 +78,7 @@ import type { TracedRegion,
   VectorAsset,
   VectorStyle,
   Scale9Grid,
+  StrokeScaleMode,
 } from '@savig/engine';
 import { isSymbolInstance } from '@savig/interaction';
 import type { AlignEdge, DistributeAxis } from '@savig/interaction';
@@ -1385,6 +1386,8 @@ export function inspectorIntents(store: InspectorStore) {
     alignToCanvas: (edge: AlignEdge) => s().alignToCanvas(edge),
     reorderSelected: (op: Parameters<EditorState['reorderSelected']>[0]) => s().reorderSelected(op),
     setVectorStyle: (updates: Partial<VectorStyle>) => s().setVectorStyle(updates),
+    /** Stroke scale mode (roadmap 19); 'normal' clears it. */
+    setStrokeScale: (mode: 'normal' | StrokeScaleMode) => s().setVectorStyle({ strokeScale: mode === 'normal' ? undefined : mode }),
     setVectorColor: (property: ColorProperty, value: string) => s().setVectorColor(property, value),
     setVectorGradient: (property: ColorProperty, gradient: Gradient | undefined) =>
       s().setVectorGradient(property, gradient),
