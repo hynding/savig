@@ -8,7 +8,7 @@ import {
 import type { BitmapFill, ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset } from '@savig/engine';
 import { store } from '@savig/editor-state';
 import { useEditorVM } from '../../store/store';
-import { inspectorViewModel, inspectorIntents, swatchesViewModel, STAGE_PRESETS, FILTER_KIND_OPTIONS, BLEND_MODE_OPTIONS, defaultWiggle } from '@savig/ui-core';
+import { inspectorViewModel, inspectorIntents, soundViewModel, soundIntents, SOUND_SYNC_OPTIONS, swatchesViewModel, STAGE_PRESETS, FILTER_KIND_OPTIONS, BLEND_MODE_OPTIONS, defaultWiggle } from '@savig/ui-core';
 import type { InspectorBoneVM, InspectorCameraVM, InspectorFilterVM, InspectorMaskVM, InspectorModifiersVM, InspectorShapeTweenVM, InspectorTextAnimationVM } from '@savig/ui-core';
 import { EasingEditor } from '../EasingEditor/EasingEditor';
 import { BehaviorsSection, POINTER_EVENT_KINDS } from './BehaviorsSection';
@@ -837,6 +837,55 @@ export function Inspector() {
     if (!t) return null;
     return { id: t.id, name: t.name, filterKind: t.filter?.kind ?? ('none' as const), filterFreq: t.filter?.frequency ?? 1000 };
   });
+
+  // The selected audio clip (roadmap 19): sync, repeats, loop and volume.
+  const sound = useEditorVM(soundViewModel);
+  if (sound) {
+    const si = soundIntents(store.getState);
+    return (
+      <div className={styles.panel} data-testid="inspector-sound">
+        <div className={styles.row}>{sound.name}</div>
+        <div className={styles.group}>Sound{sound.scope !== 'Timeline' ? ` in ${sound.scope}` : ''}</div>
+        <div className={styles.row}>
+          <label htmlFor="insp-sound-sync">Sync</label>
+          <select
+            id="insp-sound-sync"
+            aria-label="Sound sync"
+            value={sound.sync}
+            title={SOUND_SYNC_OPTIONS.find((o) => o.value === sound.sync)?.hint}
+            onChange={(e) => si.setSync(sound.clipId, e.target.value as typeof sound.sync)}
+          >
+            {SOUND_SYNC_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value} title={o.hint}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+        {sound.sync !== 'stop' && (
+          <>
+            <div className={styles.row}>
+              <label>
+                <input type="checkbox" aria-label="Loop sound" checked={sound.loop} onChange={(e) => si.setLoop(sound.clipId, e.target.checked)} /> Loop to the end
+              </label>
+            </div>
+            {!sound.loop && (
+              <div className={styles.row}>
+                <label htmlFor="insp-sound-repeat">Repeat</label>
+                <NumberField label="Repeat count" value={sound.repeat} min={1} max={1000} step={1} onCommit={(n) => si.setRepeat(sound.clipId, n)} />
+              </div>
+            )}
+            <div className={styles.row}>
+              <label htmlFor="insp-sound-volume">Volume</label>
+              <NumberField label="Sound volume" value={Math.round(sound.volume * 100)} min={0} max={100} step={5} onCommit={(n) => si.setVolume(sound.clipId, n / 100)} />
+            </div>
+          </>
+        )}
+        <div className={styles.row}>
+          <button onClick={() => si.remove(sound.clipId)}>Remove sound</button>
+          <button onClick={() => si.deselect()}>Done</button>
+        </div>
+      </div>
+    );
+  }
 
   if (selectedTrack) {
     return (

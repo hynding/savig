@@ -15,10 +15,10 @@
 //    `@savig/engine`, `@savig/interaction`, `@savig/editor-state`) — the VM exposes raw `time`
 //    values (playhead, each keyframe, each audio clip) and the component maps them to pixels
 //    exactly as it did before this refactor.
-import { FILTER_PARAMS, filterTrackKey, frameKeySpans, isExposedAt, isLockedInTree, sceneMarkers, spanContains, TRIM_TRACK_KEYS } from '@savig/engine';
+import { clipPlays, FILTER_PARAMS, filterTrackKey, frameKeySpans, isExposedAt, isLockedInTree, sceneMarkers, spanContains, TRIM_TRACK_KEYS } from '@savig/engine';
 import type { AnimatableProperty, AudioClip, CameraAxis, AudioFilter, Easing, Keyframe, SceneObject, TrimProperty } from '@savig/engine';
 import { modifierLabel } from './inspector';
-import { CAMERA_AXES, selectActiveAssetId, selectActiveObjects, selectActiveSceneId, selectActiveSceneCamera, selectEditDuration, selectTargetFrameLayer } from '@savig/editor-state';
+import { activeAudioClips, CAMERA_AXES, selectActiveAssetId, selectActiveObjects, selectActiveSceneId, selectActiveSceneCamera, selectEditDuration, selectTargetFrameLayer } from '@savig/editor-state';
 import type {
   CameraKeyframeRef,
   ColorKeyframeRef,
@@ -139,6 +139,12 @@ export interface TimelineAudioClipVM {
   outPoint: number;
   fadeIn: number;
   fadeOut: number;
+  /** Sound sync (roadmap 19); 'stream' when the clip has none. */
+  sync: 'event' | 'start' | 'stop' | 'stream';
+  /** Plays back to back (1 = once); 0 when it loops to the timeline's end. */
+  plays: number;
+  /** True for the clip the Inspector's Sound section edits. */
+  selected: boolean;
 }
 
 /** One mixer lane. `id: null` = the implicit DEFAULT lane (a clip with no, or a dangling,
@@ -217,7 +223,8 @@ export function timelineViewModel(s: EditorState): TimelineVM {
   const time = s.time;
   const fps = s.history.present.meta.fps;
   const objects = selectActiveObjects(s);
-  const audioClips = s.history.present.audioClips;
+  // Inside a symbol the lanes hold the symbol's own sounds (roadmap 19).
+  const audioClips = activeAudioClips(s).clips;
   const lockById = buildLockIndex(objects);
   const selectedObjectId = s.selectedObjectId;
   const {
@@ -425,6 +432,9 @@ export function timelineViewModel(s: EditorState): TimelineVM {
     outPoint: clip.outPoint,
     fadeIn: clip.fadeIn ?? 0,
     fadeOut: clip.fadeOut ?? 0,
+    sync: clip.sync ?? 'stream',
+    plays: clip.loop ? 0 : clipPlays(clip),
+    selected: clip.id === s.selectedAudioClipId,
   });
   const audioClipVMs: TimelineAudioClipVM[] = audioClips.map(clipVM);
 
@@ -554,5 +564,6 @@ export function timelineIntents(store: TimelineStore) {
       s().setAudioClipFades(clipId, fades),
     removeAudioClip: (clipId: string) => s().removeAudioClip(clipId),
     selectAudioTrack: (trackId: string | null) => s().selectAudioTrack(trackId),
+    selectAudioClip: (clipId: string | null) => s().selectAudioClip(clipId),
   };
 }

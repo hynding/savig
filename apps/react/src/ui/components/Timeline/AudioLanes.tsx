@@ -61,6 +61,14 @@ function ClipWaveform({ clip }: { clip: TimelineAudioClipVM }) {
 // Must match `.audioLane`'s `height` in Timeline.module.css — used to convert a vertical drag
 // distance into a number of lanes stepped (reassign-lane gesture).
 const LANE_HEIGHT = 34;
+/** The clip's sync and repeat as a short badge ("Event ×3", "Loop", "Stop"); '' for a plain
+ *  stream clip that plays once (roadmap 19). */
+export function soundBadge(clip: TimelineAudioClipVM): string {
+  const sync = clip.sync === 'stream' ? '' : clip.sync[0]!.toUpperCase() + clip.sync.slice(1);
+  const plays = clip.sync === 'stop' ? '' : clip.plays === 0 ? 'Loop' : clip.plays > 1 ? `×${clip.plays}` : '';
+  return [sync, plays].filter(Boolean).join(' ');
+}
+
 // Must match `.clip`'s `height` in Timeline.module.css — used to size the fade-overlay SVG.
 const CLIP_HEIGHT = 20;
 // Pointer-down inside this many px of a clip's left/right edge starts a trim drag instead of a
@@ -132,6 +140,8 @@ export function AudioLanes({ vm, intents }: AudioLanesProps) {
       fadeOut: clip.fadeOut,
       laneIndex,
     };
+    // Pressing a clip selects it for the Inspector's Sound section (roadmap 19).
+    if (!clip.selected) intents.selectAudioClip(clip.id);
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     e.stopPropagation();
   };
@@ -315,8 +325,10 @@ export function AudioLanes({ vm, intents }: AudioLanesProps) {
               return (
                 <div
                   key={clip.id}
-                  className={styles.clip}
+                  className={`${styles.clip}${clip.selected ? ` ${styles.clipSelected}` : ''}`}
                   data-testid={`audio-clip-${clip.id}`}
+                  aria-selected={clip.selected}
+                  title={soundBadge(clip) || undefined}
                   style={{
                     left: `${timeToX(clip.startTime)}px`,
                     width: `${widthPx}px`,
@@ -324,6 +336,11 @@ export function AudioLanes({ vm, intents }: AudioLanesProps) {
                   onPointerDown={(e) => startDrag(e, clip, laneIndex)}
                 >
                   <ClipWaveform clip={clip} />
+                  {soundBadge(clip) && (
+                    <span className={styles.clipBadge} data-testid={`audio-clip-badge-${clip.id}`}>
+                      {soundBadge(clip)}
+                    </span>
+                  )}
                   {(clip.fadeIn > 0 || clip.fadeOut > 0) && (
                     <svg
                       className={styles.fadeOverlay}

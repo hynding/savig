@@ -482,3 +482,55 @@ describe('stage object selection clears selectedAudioTrackId', () => {
     expect(store.getState().selectedAudioTrackId).toBeNull();
   });
 });
+
+describe('sound settings and symbol sounds (roadmap 19)', () => {
+  const sym = { id: 's1', kind: 'symbol' as const, name: 'Bird', objects: [], width: 10, height: 10, duration: 2 };
+
+  it('setAudioClipSound sets and clears sync, repeat, loop and volume; undo restores', () => {
+    withAudioAsset(2);
+    store.getState().addAudioClip('a1');
+    const id = store.getState().history.present.audioClips[0].id;
+    store.getState().setAudioClipSound(id, { sync: 'event', repeat: 3.4, loop: true, volume: 2 });
+    expect(store.getState().history.present.audioClips[0]).toMatchObject({ sync: 'event', repeat: 3, loop: true, volume: 1 });
+    store.getState().setAudioClipSound(id, { sync: 'stream', repeat: 1, loop: false });
+    const c = store.getState().history.present.audioClips[0];
+    expect('sync' in c || 'repeat' in c || 'loop' in c).toBe(false);
+    store.getState().undo();
+    expect(store.getState().history.present.audioClips[0].sync).toBe('event');
+  });
+
+  it('inside a symbol, clip actions edit the symbol\'s own sounds', () => {
+    withAudioAsset(2);
+    const p = store.getState().history.present;
+    store.getState().setProject({ ...p, assets: [...p.assets, sym] });
+    store.setState({ editPath: ['s1'] });
+    store.getState().addAudioClip('a1');
+    let s = store.getState().history.present;
+    expect(s.audioClips).toEqual([]);
+    const clip = (s.assets.find((a) => a.id === 's1') as unknown as { audioClips: { id: string }[] }).audioClips[0];
+    store.getState().selectAudioClip(clip.id);
+    expect(store.getState().selectedAudioClipId).toBe(clip.id);
+    store.getState().setAudioClipSound(clip.id, { sync: 'start' });
+    s = store.getState().history.present;
+    expect((s.assets.find((a) => a.id === 's1') as { audioClips: { sync?: string }[] }).audioClips[0].sync).toBe('start');
+    store.getState().removeAudioClip(clip.id);
+    expect('audioClips' in store.getState().history.present.assets.find((a) => a.id === 's1')!).toBe(false);
+    expect(store.getState().selectedAudioClipId).toBeNull();
+  });
+
+  it('removeAudioTrack also frees symbol sounds on that lane', () => {
+    store.getState().addAudioTrack();
+    const t = store.getState().history.present.audioTracks![0].id;
+    const p = store.getState().history.present;
+    store.getState().setProject({ ...p, assets: [{ ...sym, audioClips: [{ id: 'k', assetId: 'a1', startTime: 0, inPoint: 0, outPoint: 1, volume: 1, trackId: t }] }] });
+    store.getState().removeAudioTrack(t);
+    const s1 = store.getState().history.present.assets[0] as { audioClips: { trackId?: string }[] };
+    expect(s1.audioClips[0].trackId).toBeUndefined();
+  });
+
+  it('selecting an object clears the selected clip', () => {
+    store.getState().selectAudioClip('x');
+    store.getState().selectObject(null);
+    expect(store.getState().selectedAudioClipId).toBeNull();
+  });
+});

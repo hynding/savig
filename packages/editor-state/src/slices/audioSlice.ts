@@ -2,8 +2,9 @@
 // transportPrefsSlice.ts's structure. Every action reads the whole state via `get()` and commits
 // a full next Project via `get().commit(...)` (undoable, like every other document mutation).
 import { newId } from '@savig/engine';
-import type { AudioClip, AudioFilter, Project } from '@savig/engine';
-import type { SliceCreator } from '../store-internals';
+import type { AudioClip, AudioFilter, Project, SymbolAsset } from '@savig/engine';
+import type { EditorState, SliceCreator } from '../store-internals';
+import { selectActiveSymbolAsset } from '../selectors';
 
 // Parameter-position destructuring (not a local variable) so the dropped key's eslint
 // no-unused-vars is covered by the shared `argsIgnorePattern: '^_'` rule — mirrors
@@ -18,7 +19,34 @@ function omitClipTrackId({ trackId: _dropped, ...rest }: AudioClip): AudioClip {
 type AudioKeys =
   | 'addAudioTrack' | 'renameAudioTrack' | 'setAudioTrackProps' | 'removeAudioTrack'
   | 'addAudioClip' | 'setAudioClipTiming' | 'setAudioClipTrack' | 'setAudioClipFades'
-  | 'removeAudioClip' | 'selectAudioTrack';
+  | 'removeAudioClip' | 'selectAudioTrack' | 'setAudioClipSound' | 'selectAudioClip';
+
+/** The clips the Timeline shows and edits: the project's, or, inside a symbol, the symbol's own
+ *  sounds (roadmap 19). `put` writes a new list back to the same place. */
+export function activeAudioClips(s: EditorState): { clips: AudioClip[]; put(project: Project, clips: AudioClip[]): Project } {
+  const sym = selectActiveSymbolAsset(s);
+  if (!sym) return { clips: s.history.present.audioClips, put: (project, clips) => ({ ...project, audioClips: clips }) };
+  return {
+    clips: sym.audioClips ?? [],
+    put: (project, clips) => ({
+      ...project,
+      assets: project.assets.map((a) => {
+        if (a.id !== sym.id || a.kind !== 'symbol') return a;
+        const next: SymbolAsset = { ...a, audioClips: clips };
+        if (clips.length === 0) delete next.audioClips;
+        return next;
+      }),
+    }),
+  };
+}
+
+/** Apply `fn` to the active clip list and commit. */
+function editClips(get: () => EditorState, fn: (clips: AudioClip[], project: Project) => AudioClip[]): void {
+  const s = get();
+  const project = s.history.present;
+  const scope = activeAudioClips(s);
+  get().commit(scope.put(project, fn(scope.clips, project)));
+}
 
 export const createAudioSlice: SliceCreator<AudioKeys> = (set, get) => ({
   addAudioTrack() {
@@ -64,6 +92,12 @@ export const createAudioSlice: SliceCreator<AudioKeys> = (set, get) => ({
       ...omitAudioTracks(project),
       ...(remaining.length ? { audioTracks: remaining } : {}), // absent stays absent
       audioClips: project.audioClips.map((c) => (c.trackId === trackId ? omitClipTrackId(c) : c)),
+      // Sounds inside symbols play on the same lanes.
+      assets: project.assets.map((a) =>
+        a.kind === 'symbol' && a.audioClips?.some((c) => c.trackId === trackId)
+          ? { ...a, audioClips: a.audioClips.map((c) => (c.trackId === trackId ? omitClipTrackId(c) : c)) }
+          : a,
+      ),
     });
     // Clear a dangling selection pointing at the just-removed track (transient, not part of
     // the commit above).
@@ -74,13 +108,11 @@ export const createAudioSlice: SliceCreator<AudioKeys> = (set, get) => ({
     const asset = project.assets.find((a) => a.id === assetId);
     const duration = asset?.kind === 'audio' ? (asset.duration ?? 0) : 0;
     const clip = { id: newId(), assetId, startTime: get().time, inPoint: 0, outPoint: duration, volume: 1 };
-    get().commit({ ...project, audioClips: [...project.audioClips, clip] });
+    editClips(get, (clips) => [...clips, clip]);
   },
   setAudioClipTiming(clipId, timing) {
-    const project = get().history.present;
-    get().commit({
-      ...project,
-      audioClips: project.audioClips.map((c) => {
+    editClips(get, (clips, project) =>
+      clips.map((c) => {
         if (c.id !== clipId) return c;
         const asset = project.assets.find((a) => a.id === c.assetId);
         // outPoint clamps to [0, maxOut] FIRST — the invariant outPoint <= asset.duration wins
@@ -100,24 +132,20 @@ export const createAudioSlice: SliceCreator<AudioKeys> = (set, get) => ({
         const inPoint = Math.min(Math.max(0, inCandidate), Math.max(0, outPoint - EPS));
         return { ...c, startTime, inPoint, outPoint };
       }),
-    });
+    );
   },
   setAudioClipTrack(clipId, trackId) {
-    const project = get().history.present;
-    get().commit({
-      ...project,
-      audioClips: project.audioClips.map((c) => {
+    editClips(get, (clips) =>
+      clips.map((c) => {
         if (c.id !== clipId) return c;
         if (trackId === null) return omitClipTrackId(c);
         return { ...c, trackId };
       }),
-    });
+    );
   },
   setAudioClipFades(clipId, fades) {
-    const project = get().history.present;
-    get().commit({
-      ...project,
-      audioClips: project.audioClips.map((c) => {
+    editClips(get, (clips) =>
+      clips.map((c) => {
         if (c.id !== clipId) return c;
         const len = c.outPoint - c.inPoint;
         const next = { ...c };
@@ -130,11 +158,37 @@ export const createAudioSlice: SliceCreator<AudioKeys> = (set, get) => ({
         }
         return next;
       }),
-    });
+    );
   },
   removeAudioClip(clipId) {
-    const project = get().history.present;
-    get().commit({ ...project, audioClips: project.audioClips.filter((c) => c.id !== clipId) });
+    editClips(get, (clips) => clips.filter((c) => c.id !== clipId));
+    if (get().selectedAudioClipId === clipId) set({ selectedAudioClipId: null });
+  },
+  setAudioClipSound(clipId, sound) {
+    editClips(get, (clips) =>
+      clips.map((c) => {
+        if (c.id !== clipId) return c;
+        const next: AudioClip = { ...c };
+        if (sound.sync !== undefined) {
+          if (sound.sync === null || sound.sync === 'stream') delete next.sync;
+          else next.sync = sound.sync;
+        }
+        if (sound.repeat !== undefined) {
+          const r = Math.min(1000, Math.round(sound.repeat ?? 1));
+          if (!(r >= 2)) delete next.repeat;
+          else next.repeat = r;
+        }
+        if (sound.loop !== undefined) {
+          if (sound.loop) next.loop = true;
+          else delete next.loop;
+        }
+        if (sound.volume !== undefined && Number.isFinite(sound.volume)) next.volume = Math.max(0, Math.min(1, sound.volume));
+        return next;
+      }),
+    );
+  },
+  selectAudioClip(clipId) {
+    set({ selectedAudioClipId: clipId, ...(clipId ? { selectedAudioTrackId: null } : {}) });
   },
   selectAudioTrack(trackId) {
     set({ selectedAudioTrackId: trackId });

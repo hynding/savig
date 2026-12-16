@@ -2312,16 +2312,16 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   selectObject(id) {
     // Selecting anything else closes a text that was open for typing.
     if (get().textEdit && get().textEdit!.objectId !== id) set({ textEdit: null });
-    set({ selectedObjectId: id, selectedObjectIds: id ? [id] : [], ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null });
+    set({ selectedObjectId: id, selectedObjectIds: id ? [id] : [], ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null, selectedAudioClipId: null });
   },
   toggleObjectSelection(id) {
     const ids = get().selectedObjectIds;
     const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
-    set({ selectedObjectIds: next, selectedObjectId: next.at(-1) ?? null, ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null });
+    set({ selectedObjectIds: next, selectedObjectId: next.at(-1) ?? null, ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null, selectedAudioClipId: null });
   },
   selectObjects(ids) {
     if (get().textEdit && !(ids.length === 1 && ids[0] === get().textEdit!.objectId)) set({ textEdit: null });
-    set({ selectedObjectIds: [...ids], selectedObjectId: ids.at(-1) ?? null, ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null });
+    set({ selectedObjectIds: [...ids], selectedObjectId: ids.at(-1) ?? null, ...NO_KEYFRAME_SELECTION, selectedNodeIndex: null, selectedAudioTrackId: null, selectedAudioClipId: null });
   },
 
   // Grouping, nested symbols, asset library & boolean ops (./slices/groupSymbolSlice).

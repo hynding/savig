@@ -19,6 +19,7 @@ import type {
   PathPoint,
   Asset,
   AudioFilter,
+  SoundSync,
   Behavior,
   BoolOp,
   PrimitiveSpec,
@@ -270,7 +271,7 @@ export interface DocumentTab {
 /** State that belongs to one open document and travels with its tab. */
 export const DOCUMENT_KEYS = [
   'history', 'historyLabels', 'savedProject', 'documentFile', 'cloudProjectId', 'cloudUpdatedAt', 'binaries',
-  'editPath', 'selectedObjectId', 'selectedObjectIds', 'selectedSceneId', 'selectedAudioTrackId', 'selectedNodeIndex',
+  'editPath', 'selectedObjectId', 'selectedObjectIds', 'selectedSceneId', 'selectedAudioTrackId', 'selectedAudioClipId', 'selectedNodeIndex',
   'selectedNodeRing', 'selectedKeyframe', 'selectedShapeKeyframe', 'selectedColorKeyframe', 'selectedGradientKeyframe',
   'selectedDashKeyframe', 'selectedTrimKeyframe', 'selectedRemapKeyframe', 'selectedProgressKeyframe', 'selectedFilterKeyframe',
   'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'time', 'zoom', 'pan',
@@ -311,6 +312,9 @@ export interface EditorState {
    *  selection (task 5). null = none selected; the implicit default lane (id: null in the VM)
    *  is never selectable. Transient (never in history) — mirrors selectedObjectId. */
   selectedAudioTrackId: string | null;
+  /** The selected audio clip (a Timeline clip click; roadmap 19): the Inspector's Sound section
+   *  edits it. In the active scope (the project's clips, or the edited symbol's). Transient. */
+  selectedAudioClipId: string | null;
   selectedNodeIndex: number | null;
   /** Which ring of the selected path the node tool addresses: 0 = primary `path`,
    *  k = `compoundRings[k-1]`. Only meaningful when selectedNodeIndex is non-null. */
@@ -1014,6 +1018,11 @@ export interface EditorState {
   setAudioClipTrack(clipId: string, trackId: string | null): void;
   setAudioClipFades(clipId: string, fades: { fadeIn?: number; fadeOut?: number }): void;
   removeAudioClip(clipId: string): void;
+  /** Sound sync, repeat count, loop and volume of a clip in the active scope (roadmap 19).
+   *  `sync: null` or 'stream' clears it; `repeat` below 2 clears it. */
+  setAudioClipSound(clipId: string, sound: { sync?: SoundSync | null; repeat?: number | null; loop?: boolean; volume?: number }): void;
+  /** Select an audio clip (Timeline clip click); null clears. Transient. */
+  selectAudioClip(clipId: string | null): void;
   /** Select an audio mixer lane (Timeline lane-header click). Transient — plain `set`, not
    *  undoable (mirrors `selectObject`). Independent of stage object selection. */
   selectAudioTrack(trackId: string | null): void;
@@ -1350,6 +1359,7 @@ export const TRANSIENT_DEFAULTS = {
   keySelection: null as KeySelection | null,
   selectedSceneId: null as string | null,
   selectedAudioTrackId: null as string | null,
+  selectedAudioClipId: null as string | null,
   selectedNodeIndex: null as number | null,
   selectedNodeRing: 0,
   selectedKeyframe: null as KeyframeRef | null,
