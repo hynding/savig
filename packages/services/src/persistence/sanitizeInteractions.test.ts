@@ -329,3 +329,19 @@ describe('sanitizeInteractionsModel — count caps', () => {
     expect(out.interactions!.variables![0].name).toBe('v0');
   });
 });
+
+describe('sanitizeInteractionsModel — sound actions (roadmap 19)', () => {
+  it('keeps playSound / stopSound / stopAllSounds and their own args only', () => {
+    const p = project({ objects: [objectWithBehaviors([behavior({ actions: [
+      action({ kind: 'playSound', args: { assetId: 'a', volume: '1', targetId: 'x' } }),
+      action({ kind: 'stopSound', args: { assetId: 'a' } }),
+      action({ kind: 'stopAllSounds' }),
+    ] })])] });
+    const acts = sanitizeInteractionsModel(p).objects[0].behaviors![0].actions;
+    expect(acts.map((a) => [a.kind, a.args])).toEqual([
+      ['playSound', { assetId: 'a', volume: '1' }],
+      ['stopSound', { assetId: 'a' }],
+      ['stopAllSounds', undefined],
+    ]);
+  });
+});

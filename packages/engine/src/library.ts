@@ -4,6 +4,7 @@
 // shared by the editor store and @savig/core.
 import { bitmapFillRefs } from './bitmapFill';
 import { createSymbolAsset, newId } from './project';
+import { scriptSoundIds } from './soundSync';
 import type { Asset, ImageAsset, Project, SceneObject, SymbolAsset } from './types';
 
 /** Asset kinds the Library lists. Vector and text assets are 1:1 with their object. */
@@ -41,7 +42,12 @@ export function libraryUseCounts(project: Project): Map<string, number> {
   for (const list of timelineObjects(project)) for (const o of list) objectRefs(o, byId).forEach(bump);
   for (const a of project.assets) if (a.kind === 'symbol') for (const o of a.objects) objectRefs(o, byId).forEach(bump);
   for (const c of project.audioClips) bump(c.assetId);
-  for (const a of project.assets) if (a.kind === 'symbol') for (const c of a.audioClips ?? []) bump(c.assetId);
+  for (const a of project.assets) {
+    if (a.kind !== 'symbol') continue;
+    for (const c of a.audioClips ?? []) bump(c.assetId);
+    for (const id of Object.values(a.buttonSounds ?? {})) if (id) bump(id);
+  }
+  for (const id of scriptSoundIds(project)) bump(id);
   return counts;
 }
 
@@ -58,6 +64,7 @@ export function unusedLibraryItems(project: Project): string[] {
         const a = byId.get(id);
         if (a?.kind === 'symbol') {
           for (const c of a.audioClips ?? []) used.add(c.assetId);
+          for (const id of Object.values(a.buttonSounds ?? {})) if (id) used.add(id);
           visit(a.objects);
         }
       }
@@ -65,6 +72,7 @@ export function unusedLibraryItems(project: Project): string[] {
   };
   timelineObjects(project).forEach(visit);
   for (const c of project.audioClips) used.add(c.assetId);
+  for (const id of scriptSoundIds(project)) used.add(id);
   return project.assets.filter((a) => isLibraryAsset(a) && !used.has(a.id)).map((a) => a.id);
 }
 
@@ -201,6 +209,7 @@ export function libraryClosure(project: Project, ids: readonly string[]): string
     if (a.kind === 'symbol') {
       for (const o of a.objects) objectRefs(o).forEach(add);
       for (const c of a.audioClips ?? []) add(c.assetId);
+      for (const id of Object.values(a.buttonSounds ?? {})) if (id) add(id);
     }
   };
   ids.forEach(add);

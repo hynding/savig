@@ -22,6 +22,10 @@ export interface SessionHost {
   /** Seeded in tests; backs the `random()` built-in. */
   random(): number;
   warn(message: string): void;
+  /** Sounds from scripts and buttons (roadmap 19). Optional: a host without them is silent. */
+  playSound?(assetId: string, volume: number): void;
+  /** Stop one sound, or every sound scripts and buttons started (no id). */
+  stopSound?(assetId?: string): void;
 }
 
 export interface InteractiveSession {
@@ -75,6 +79,12 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
   const buttonIds = buttonInstanceIds(project);
   let pressed = new Set<string>();
   let buttonStateMap = new Map<string, ButtonState>();
+  // Button sounds per button instance (authored id), from its symbol.
+  const buttonSoundsById = new Map<string, Partial<Record<ButtonState, string>>>();
+  for (const id of buttonIds) {
+    const asset = project.assets.find((a) => a.id === objectIndex.get(id)?.obj.assetId);
+    if (asset?.kind === 'symbol' && asset.buttonSounds && Object.keys(asset.buttonSounds).length) buttonSoundsById.set(id, asset.buttonSounds);
+  }
   let lastSceneId: string | null = null;
   let processing = false;
   let pendingTime: number | null = null;
@@ -253,6 +263,27 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
         setOverride(targetId, patch);
         return;
       }
+      case 'playSound': {
+        const assetId = action.args?.assetId;
+        if (!assetId) return;
+        const raw = action.args?.volume;
+        let volume = 1;
+        if (raw !== undefined) {
+          const v = evalArg(raw);
+          if (typeof v !== 'number') return;
+          volume = Math.min(1, Math.max(0, v));
+        }
+        host.playSound?.(assetId, volume);
+        return;
+      }
+      case 'stopSound': {
+        const assetId = action.args?.assetId;
+        if (assetId) host.stopSound?.(assetId);
+        return;
+      }
+      case 'stopAllSounds':
+        host.stopSound?.();
+        return;
       case 'setText': {
         if (!targetId) return;
         if (!isTextObject(targetId)) return; // runtime no-op on a non-text target (defense in depth)
@@ -326,6 +357,15 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     }
     const same = next.size === buttonStateMap.size && [...next].every(([k, v]) => buttonStateMap.get(k) === v);
     if (!same) {
+      // Button sounds (roadmap 19): an instance entering a state plays that state's sound.
+      if (host.playSound && buttonSoundsById.size) {
+        for (const [id, sounds] of buttonSoundsById) {
+          const was = buttonStateMap.get(id) ?? 'up';
+          const now = next.get(id) ?? 'up';
+          const sound = was !== now ? sounds[now] : undefined;
+          if (sound) host.playSound(sound, 1);
+        }
+      }
       buttonStateMap = next;
       changed = true;
     }

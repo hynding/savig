@@ -33,6 +33,7 @@
 import { useEffect } from 'react';
 import type { InteractiveSession, PointerEventKind, Project } from '@savig/engine';
 import { createSession, resolveAuthoredChain, textFieldObjects } from '@savig/engine';
+import { createSoundPlayer, type AudioContextLike } from '@savig/services';
 import { applyFrameToNodes, clearTextFields, computeFrame } from '@savig/runtime/frame';
 import { useEditor } from '../store/store';
 import { isEditable } from '../hooks/useKeyboard';
@@ -41,6 +42,14 @@ import { applyFrame } from '../playback/applyFrame';
 import { previewBridge, mulberry32 } from './previewBridge';
 
 const POINTER_KINDS: readonly PointerEventKind[] = ['click', 'pointerdown', 'pointerup'];
+
+function defaultAudioContext(): AudioContextLike {
+  const Ctx =
+    (window as unknown as { AudioContext?: new () => AudioContextLike }).AudioContext ??
+    (window as unknown as { webkitAudioContext?: new () => AudioContextLike }).webkitAudioContext;
+  if (!Ctx) throw new Error('Web Audio API unavailable');
+  return new Ctx();
+}
 
 function chainFromTarget(target: EventTarget | null, project: Project): string[] {
   const el = target instanceof Element ? target.closest('[data-savig-object]') : null;
@@ -59,6 +68,8 @@ export function usePreviewSession(
     if (!previewMode) return;
     const st = () => useEditor.getState();
 
+    // Sounds from scripts and buttons (roadmap 19).
+    const sounds = createSoundPlayer(defaultAudioContext, (id) => st().binaries[id]);
     const host = {
       play: () => st().setPlaying(true),
       pause: () => st().setPlaying(false),
@@ -66,6 +77,8 @@ export function usePreviewSession(
       now: () => st().time,
       random: mulberry32(Date.now() >>> 0),
       warn: (m: string) => console.warn('[savig preview]', m),
+      playSound: (assetId: string, volume: number) => sounds.play(assetId, volume),
+      stopSound: (assetId?: string) => sounds.stop(assetId),
     };
     const session: InteractiveSession = createSession(selectEditProject(st()), host);
     previewBridge.setSession(session);
@@ -165,6 +178,7 @@ export function usePreviewSession(
       unsubTime();
       previewBridge.setSession(null);
       session.reset();
+      sounds.stop();
       clearTextFields(getNodes(), textFieldObjects(selectEditProject(st())));
       // Attribute restore (display/opacity/transform); text nodes restore via the React
       // re-render that exiting preview (selection/tool state reset) already triggers.

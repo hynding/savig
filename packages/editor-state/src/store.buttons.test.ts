@@ -19,6 +19,18 @@ beforeEach(() => {
 });
 
 describe('button verbs', () => {
+  it('setButtonSound sets and clears a state sound; only audio assets (roadmap 19)', () => {
+    st().addAsset({ id: 'snd', kind: 'audio', name: 'click.wav', mimeType: 'audio/wav' });
+    st().setButtonSound('S', 'down', 'snd');
+    expect(sym().buttonSounds).toEqual({ down: 'snd' });
+    st().setButtonSound('S', 'over', 'va'); // not audio: ignored
+    expect(sym().buttonSounds).toEqual({ down: 'snd' });
+    st().setButtonSound('S', 'down', null);
+    expect('buttonSounds' in sym()).toBe(false);
+    st().undo();
+    expect(sym().buttonSounds).toEqual({ down: 'snd' });
+  });
+
   it('setSymbolButton toggles the flag in one undo step and clears it when off', () => {
     st().setSymbolButton('S', true);
     expect(sym().button).toBe(true);

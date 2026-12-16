@@ -438,6 +438,7 @@ const EXPR_ARG_KEYS: Partial<Record<BehaviorAction['kind'], string[]>> = {
   setOpacity: ['value'],
   setPosition: ['dx', 'dy'],
   setText: ['value'],
+  playSound: ['volume'],
 };
 /** Read-only built-ins (spec §4) — plain identifiers, not flagged as undeclared. */
 const BUILTIN_NAMES = new Set(['time', 'sceneIndex', 'sceneTime']);
@@ -558,6 +559,15 @@ function validateBehavior(
       const sceneId = action.args?.sceneId;
       if (sceneId !== undefined && !knownSceneIds.has(sceneId)) {
         issues.push({ severity: 'error', code: 'dangling-behavior-scene', message: `${actionLabel}: references missing scene "${sceneId}"`, ...(objectId ? { objectId } : {}) });
+      }
+    }
+    if (action.kind === 'playSound' || action.kind === 'stopSound') {
+      const assetId = action.args?.assetId;
+      const asset = assetId === undefined ? undefined : project.assets.find((a) => a.id === assetId);
+      if (assetId === undefined) {
+        issues.push({ severity: 'error', code: 'behavior-sound-missing', message: `${actionLabel}: requires args.assetId (an audio asset)`, ...(objectId ? { objectId } : {}) });
+      } else if (asset?.kind !== 'audio') {
+        issues.push({ severity: 'error', code: 'dangling-behavior-sound', message: `${actionLabel}: references missing audio asset "${assetId}"`, ...(objectId ? { objectId } : {}) });
       }
     }
     if (OBJECT_ACTION_KINDS.has(action.kind)) {

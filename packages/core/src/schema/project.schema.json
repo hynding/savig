@@ -718,6 +718,25 @@
             "$ref": "#/definitions/AudioClip"
           },
           "description": "Sounds on the symbol's own timeline (roadmap 19): times are the symbol's internal clock, so each instance plays them as its own timeline reaches them, every loop. Absent = silent (parity)."
+        },
+        "buttonSounds": {
+          "type": "object",
+          "properties": {
+            "up": {
+              "type": "string"
+            },
+            "over": {
+              "type": "string"
+            },
+            "down": {
+              "type": "string"
+            },
+            "hit": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Button sounds (roadmap 19): an audio asset each instance plays as it enters a state, like a sound on Animate's Over or Down frame. Interactive players only. Absent = silent (parity)."
         }
       },
       "required": [
@@ -2354,7 +2373,10 @@
             "hide",
             "setOpacity",
             "setPosition",
-            "setText"
+            "setText",
+            "playSound",
+            "stopSound",
+            "stopAllSounds"
           ]
         },
         "args": {
@@ -2362,7 +2384,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id). Expression args (SavigScript source strings, evaluated at fire time): seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value. targetId absent ⇒ the behavior's own object; project-level handlers MUST name one for object actions."
+          "description": "Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id). Expression args (SavigScript source strings, evaluated at fire time): seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value. Sounds (roadmap 19): playSound.assetId (an audio asset id) + optional playSound.volume (expression, 0..1); stopSound.assetId; stopAllSounds takes none. targetId absent ⇒ the behavior's own object; project-level handlers MUST name one for object actions."
         },
         "if": {
           "type": "string",

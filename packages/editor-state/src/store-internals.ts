@@ -950,6 +950,9 @@ export interface EditorState {
   /** Button symbols (spec 2026-11-19-button-symbols): make a symbol a button (its instances switch
    *  Up/Over/Down on hover and press in interactive players) or an ordinary clip again. */
   setSymbolButton(symId: string, button: boolean): void;
+  /** Button sounds (roadmap 19): the audio asset a button symbol's instances play as they enter
+   *  `state`; null clears it. Undoable. */
+  setButtonSound(symId: string, state: ButtonState, assetId: string | null): void;
   /** Set which button states the selected object (inside a button symbol) shows in. The default
    *  set (Up, Over, Down) clears the field. Undoable. */
   setButtonStates(states: ButtonState[]): void;

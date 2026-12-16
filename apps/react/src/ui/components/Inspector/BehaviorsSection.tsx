@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { parse } from '@savig/engine';
 import type { Behavior, BehaviorAction, GlobalEventKind, PointerEventKind } from '@savig/engine';
 import styles from './Inspector.module.css';
+import { useEditorVM } from '../../store/store';
 
 export interface BehaviorOptionRef {
   id: string;
@@ -71,9 +72,12 @@ const ACTION_KINDS: BehaviorAction['kind'][] = [
   'setOpacity',
   'setPosition',
   'setText',
+  'playSound',
+  'stopSound',
+  'stopAllSounds',
 ];
 
-type ArgKind = 'expr' | 'text' | 'scene' | 'target';
+type ArgKind = 'expr' | 'text' | 'scene' | 'target' | 'sound';
 const ACTION_ARGS: Record<BehaviorAction['kind'], { name: string; kind: ArgKind }[]> = {
   play: [],
   pause: [],
@@ -99,6 +103,12 @@ const ACTION_ARGS: Record<BehaviorAction['kind'], { name: string; kind: ArgKind 
     { name: 'targetId', kind: 'target' },
     { name: 'value', kind: 'expr' },
   ],
+  playSound: [
+    { name: 'assetId', kind: 'sound' },
+    { name: 'volume', kind: 'expr' },
+  ],
+  stopSound: [{ name: 'assetId', kind: 'sound' }],
+  stopAllSounds: [],
 };
 
 const KEY_EVENTS = new Set(['keydown', 'keyup']);
@@ -208,6 +218,8 @@ function ActionRow({
   // the guard) — feeds both the visible text (via CommitField) and the aggregated row error
   // below. Resynced from the committed `action` only while a field isn't focused.
   const argSpecs = ACTION_ARGS[action.kind];
+  // The library's sounds, for playSound / stopSound (roadmap 19).
+  const sounds = useEditorVM((s) => s.history.present.assets.filter((a) => a.kind === 'audio').map((a) => ({ id: a.id, name: a.name })));
   const [exprDrafts, setExprDrafts] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = { __if__: action.if ?? '' };
     for (const spec of argSpecs) if (spec.kind === 'expr') initial[spec.name] = action.args?.[spec.name] ?? '';
@@ -276,6 +288,24 @@ function ActionRow({
               {scenes.map((sc) => (
                 <option key={sc.id} value={sc.id}>
                   {sc.name}
+                </option>
+              ))}
+            </select>
+          );
+        }
+        if (spec.kind === 'sound') {
+          return (
+            <select
+              key={spec.name}
+              aria-label={`action ${index} sound`}
+              data-testid={testId}
+              value={action.args?.[spec.name] ?? ''}
+              onChange={(e) => setArg(spec.name, e.target.value || undefined)}
+            >
+              <option value="">— select sound —</option>
+              {sounds.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
                 </option>
               ))}
             </select>

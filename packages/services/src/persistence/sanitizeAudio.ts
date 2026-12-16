@@ -1,4 +1,4 @@
-import type { Asset, AudioAsset, AudioClip, AudioTrack, Project } from '@savig/engine';
+import type { Asset, AudioAsset, AudioClip, AudioTrack, Project, SymbolAsset } from '@savig/engine';
 
 /** Global constraints (multitrack audio spec): clamp/strip malformed mixer state so a hand-edited
  *  or foreign-tool-produced .savig / embedded-SVG payload can never push out-of-range (or
@@ -222,6 +222,18 @@ function sanitizeSymbolClips(raw: unknown): AudioClip[] | undefined {
   return same ? (raw as AudioClip[]) : cleaned;
 }
 
+/** Button sounds (roadmap 19): only up / over / down keys holding a string asset id. */
+function sanitizeButtonSounds(raw: unknown): SymbolAsset['buttonSounds'] | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  const kept = entries.filter(([k, v]) => (k === 'up' || k === 'over' || k === 'down') && typeof v === 'string' && v.length > 0);
+  if (kept.length === entries.length) return raw as SymbolAsset['buttonSounds'];
+  if (kept.length === 0) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of kept) out[k] = v as string;
+  return out as SymbolAsset['buttonSounds'];
+}
+
 function sanitizeAssets(assets: Asset[]): Asset[] {
   let changed = false;
   const result = assets.map((asset) => {
@@ -234,12 +246,23 @@ function sanitizeAssets(assets: Asset[]): Asset[] {
 
 function sanitizeAsset(asset: Asset): Asset {
   if (asset.kind === 'symbol') {
-    if (asset.audioClips === undefined) return asset;
-    const clips = sanitizeSymbolClips(asset.audioClips);
-    if (clips === asset.audioClips) return asset;
-    const out = { ...asset };
-    if (clips && clips.length) out.audioClips = clips;
-    else delete out.audioClips;
+    let out = asset;
+    if (asset.audioClips !== undefined) {
+      const clips = sanitizeSymbolClips(asset.audioClips);
+      if (clips !== asset.audioClips) {
+        out = { ...out };
+        if (clips && clips.length) out.audioClips = clips;
+        else delete out.audioClips;
+      }
+    }
+    if (asset.buttonSounds !== undefined) {
+      const sounds = sanitizeButtonSounds(asset.buttonSounds);
+      if (sounds !== asset.buttonSounds) {
+        out = { ...out };
+        if (sounds) out.buttonSounds = sounds;
+        else delete out.buttonSounds;
+      }
+    }
     return out;
   }
   if (asset.kind !== 'audio') return asset;

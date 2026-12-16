@@ -5,7 +5,7 @@ import type { ButtonState, SceneObject } from '@savig/engine';
 import { selectActiveObjects, selectActiveSymbolAsset } from '../selectors';
 import type { SliceCreator } from '../store-internals';
 
-type ButtonKeys = 'setSymbolButton' | 'setButtonStates' | 'setButtonPreviewState';
+type ButtonKeys = 'setSymbolButton' | 'setButtonStates' | 'setButtonPreviewState' | 'setButtonSound';
 
 /** Canonical order, no duplicates; `undefined` when the set is the default (Up, Over, Down). */
 export function normalizeButtonStates(states: readonly ButtonState[]): ButtonState[] | undefined {
@@ -27,6 +27,21 @@ export const createButtonSlice: SliceCreator<ButtonKeys> = (set, get) => ({
     const next = { ...sym };
     if (button) next.button = true;
     else delete next.button;
+    get().commit({ ...project, assets: project.assets.map((a) => (a.id === symId ? next : a)) });
+  },
+
+  setButtonSound(symId, state, assetId) {
+    const project = get().history.present;
+    const sym = project.assets.find((a) => a.id === symId);
+    if (!sym || sym.kind !== 'symbol') return;
+    if (assetId !== null && project.assets.find((a) => a.id === assetId)?.kind !== 'audio') return;
+    if ((sym.buttonSounds?.[state] ?? null) === assetId) return;
+    const sounds = { ...(sym.buttonSounds ?? {}) };
+    if (assetId === null) delete sounds[state];
+    else sounds[state] = assetId;
+    const next = { ...sym };
+    if (Object.keys(sounds).length) next.buttonSounds = sounds;
+    else delete next.buttonSounds;
     get().commit({ ...project, assets: project.assets.map((a) => (a.id === symId ? next : a)) });
   },
 
