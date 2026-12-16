@@ -206,8 +206,8 @@ export interface BoneSpring {
 }
 
 /** Filter kinds (spec 2026-11-13-filters; bevel and the gradient filters: roadmap 17, spec
- *  2026-12-15-bevel-gradient-filters). */
-export type FilterKind = 'blur' | 'dropShadow' | 'glow' | 'adjustColor' | 'bevel' | 'gradientGlow' | 'gradientBevel';
+ *  2026-12-15-bevel-gradient-filters; colorTransform: roadmap 18, spec 2026-12-16-fla-import). */
+export type FilterKind = 'blur' | 'dropShadow' | 'glow' | 'adjustColor' | 'bevel' | 'gradientGlow' | 'gradientBevel' | 'colorTransform';
 
 /** One entry of an object's filter stack. `params` holds static numeric values (missing ones take
  *  FILTER_DEFAULTS); `color` applies to dropShadow/glow; `enabled: false` skips the filter. */

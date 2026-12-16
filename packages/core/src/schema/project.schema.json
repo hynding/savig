@@ -1862,9 +1862,10 @@
         "adjustColor",
         "bevel",
         "gradientGlow",
-        "gradientBevel"
+        "gradientBevel",
+        "colorTransform"
       ],
-      "description": "Filter kinds (spec 2026-11-13-filters; bevel and the gradient filters: roadmap 17, spec 2026-12-15-bevel-gradient-filters)."
+      "description": "Filter kinds (spec 2026-11-13-filters; bevel and the gradient filters: roadmap 17, spec 2026-12-15-bevel-gradient-filters; colorTransform: roadmap 18, spec 2026-12-16-fla-import)."
     },
     "BoneSpec": {
       "type": "object",

@@ -9,7 +9,7 @@ import { groupAncestors, maskContentRoot, maskDefId, resolveMaskTarget } from '.
 import { parseHex } from './color';
 import type { BlendMode, FilterKind, GradientStop, ObjectFilter, SceneObject } from './types';
 
-export const FILTER_KINDS: readonly FilterKind[] = ['blur', 'dropShadow', 'glow', 'adjustColor', 'bevel', 'gradientGlow', 'gradientBevel'];
+export const FILTER_KINDS: readonly FilterKind[] = ['blur', 'dropShadow', 'glow', 'adjustColor', 'bevel', 'gradientGlow', 'gradientBevel', 'colorTransform'];
 
 /** Bevel / gradient filter `type` param values (Flash's Inner / Outer / Full). */
 export const FILTER_TYPES = ['inner', 'outer', 'full'] as const;
@@ -48,6 +48,18 @@ export const FILTER_PARAMS: Record<FilterKind, Record<string, { def: number; min
   bevel: bevelLike(0, 4),
   gradientGlow: bevelLike(1, 0),
   gradientBevel: bevelLike(0, 4),
+  // Animate's Advanced colour effect: each channel becomes value × multiplier + offset (offsets in
+  // 0..255 units), on unpremultiplied colour. Tint and brightness are special cases of it.
+  colorTransform: {
+    redMultiplier: { def: 1, min: -10, max: 10 },
+    greenMultiplier: { def: 1, min: -10, max: 10 },
+    blueMultiplier: { def: 1, min: -10, max: 10 },
+    alphaMultiplier: { def: 1, min: -10, max: 10 },
+    redOffset: { def: 0, min: -255, max: 255 },
+    greenOffset: { def: 0, min: -255, max: 255 },
+    blueOffset: { def: 0, min: -255, max: 255 },
+    alphaOffset: { def: 0, min: -255, max: 255 },
+  },
 };
 
 /** Kinds painted with a color ramp. */
@@ -194,6 +206,17 @@ export function filterPrimitives(filters: ResolvedFilter[]): FilterPrimitive[] {
       case 'gradientBevel':
         prims.push(...bevelPrimitives(f, input, r));
         break;
+      case 'colorTransform': {
+        const o = (v: number) => fmt(v / 255);
+        const values = [
+          fmt(p.redMultiplier), '0', '0', '0', o(p.redOffset),
+          '0', fmt(p.greenMultiplier), '0', '0', o(p.greenOffset),
+          '0', '0', fmt(p.blueMultiplier), '0', o(p.blueOffset),
+          '0', '0', '0', fmt(p.alphaMultiplier), o(p.alphaOffset),
+        ].join(' ');
+        prims.push({ tag: 'feColorMatrix', attrs: { in: input, type: 'matrix', values, result: r('') } });
+        break;
+      }
       case 'adjustColor': {
         const slope = 1 + p.contrast;
         const intercept = 0.5 * (1 - slope) + p.brightness;

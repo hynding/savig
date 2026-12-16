@@ -74,6 +74,21 @@ describe('filterPrimitives', () => {
     const fn = filterPrimitives(sampleFilters(o, 0))[2].children![0].attrs;
     expect(fn).toEqual({ type: 'linear', slope: '1.5', intercept: '-0.15' });
   });
+
+  it('colorTransform is one colour matrix: value x multiplier + offset/255 per channel (roadmap 18)', () => {
+    const o = rect('a', { filters: [{ id: 'c', kind: 'colorTransform', params: { redMultiplier: 0.5, greenOffset: 51, alphaMultiplier: 0.8, blueOffset: 999 } }] });
+    const prims = filterPrimitives(sampleFilters(o, 0));
+    expect(prims).toHaveLength(1);
+    expect(prims[0].tag).toBe('feColorMatrix');
+    expect(prims[0].attrs).toMatchObject({ in: 'SourceGraphic', type: 'matrix', result: 'f0' });
+    // Offsets clamp to ±255 (blue 999 -> 1).
+    expect(prims[0].attrs.values).toBe('0.5 0 0 0 0 0 1 0 0 0.2 0 0 1 0 1 0 0 0 0.8 0');
+    const animated = rect('b', {
+      filters: [{ id: 'c', kind: 'colorTransform', params: {} }],
+      filterTracks: { 'c.redOffset': [{ time: 0, value: 0, easing: 'linear' }, { time: 1, value: 255, easing: 'linear' }] },
+    });
+    expect(filterPrimitives(sampleFilters(animated, 0.5))[0].attrs.values.split(' ')[4]).toBe('0.5');
+  });
 });
 
 describe('bevel and gradient filters (roadmap 17)', () => {

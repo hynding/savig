@@ -52,3 +52,11 @@ export class UnsupportedVersionError extends Error {
     this.name = 'UnsupportedVersionError';
   }
 }
+
+/** An Animate document (.fla / XFL) that cannot be imported (roadmap 18). */
+export class FlaImportError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FlaImportError';
+  }
+}
