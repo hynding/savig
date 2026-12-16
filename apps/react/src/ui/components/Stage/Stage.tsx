@@ -1592,8 +1592,8 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
           // Bitmap import (spec 2026-11-15-bitmap-import): image files dropped from the desktop
           // join the library and land centred on the drop point.
           const files = Array.from(e.dataTransfer.files ?? []);
-          // A dropped .savig opens as the document (offering to save unsaved changes first).
-          const project = files.find((f) => /\.savig$/i.test(f.name));
+          // A dropped .savig (or Animate .fla) opens as a document in its own tab.
+          const project = files.find((f) => /\.(savig|fla)$/i.test(f.name));
           if (project) {
             e.preventDefault();
             void openDroppedProject(project);

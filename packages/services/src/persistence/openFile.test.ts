@@ -106,3 +106,14 @@ describe('loadProjectOrSvg', () => {
     expect(opened.kind === 'project' && opened.file.versionReport?.status).toBe('current');
   });
 });
+
+describe('loadProjectOrSvg: Animate documents (roadmap 18)', () => {
+  it('opens a CS5+ .fla as an imported project and refuses an old binary .fla clearly', async () => {
+    const { zipSync, strToU8 } = await import('fflate');
+    const fla = zipSync({ 'DOMDocument.xml': strToU8('<DOMDocument width="10" height="20"><timelines><DOMTimeline name="S"/></timelines></DOMDocument>') });
+    const opened = loadProjectOrSvg(fla);
+    expect(opened.kind).toBe('animate');
+    if (opened.kind === 'animate') expect(opened.result.project.meta).toMatchObject({ width: 10, height: 20 });
+    expect(() => loadProjectOrSvg(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1]))).toThrow(/CS4 or earlier/);
+  });
+});
