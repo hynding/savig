@@ -2,7 +2,7 @@
  *  find by name, rename, show/hide/lock, move/scale/rotate the static base, restyle, duplicate,
  *  and restack. The builders in `build.ts` mostly ADD things; these let an agent change what is
  *  already in a document it opened. All pure; unknown ids throw so the agent hears about typos. */
-import { duplicateObject, hasTag, newId, reorderObjects, type ReorderOp } from '@savig/engine';
+import { duplicateObject, hasTag, newId, reorderObjects, STROKE_SCALE_MODES, type ReorderOp } from '@savig/engine';
 import type { Asset, Project, SceneObject, TextAsset, VectorAsset, VectorStyle } from '@savig/engine';
 
 export interface ObjectRow {
@@ -132,6 +132,8 @@ export interface StylePatch {
   strokeWidth?: number;
   strokeLinecap?: VectorStyle['strokeLinecap'];
   strokeLinejoin?: VectorStyle['strokeLinejoin'];
+  /** Shapes only (roadmap 19): how the stroke's thickness follows the object's scale; 'normal' clears it. */
+  strokeScale?: 'normal' | NonNullable<VectorStyle['strokeScale']>;
   /** Text only. */
   fontSize?: number;
   fontFamily?: string;
@@ -172,9 +174,14 @@ export function setStyle(project: Project, id: string, patch: StylePatch): { pro
     if (patch.strokeWidth !== undefined) style.strokeWidth = patch.strokeWidth;
     if (patch.strokeLinecap !== undefined) style.strokeLinecap = patch.strokeLinecap;
     if (patch.strokeLinejoin !== undefined) style.strokeLinejoin = patch.strokeLinejoin;
+    if (patch.strokeScale !== undefined) {
+      if (patch.strokeScale === 'normal') delete style.strokeScale;
+      else if (STROKE_SCALE_MODES.includes(patch.strokeScale)) style.strokeScale = patch.strokeScale;
+      else throw new Error('strokeScale must be normal, none, horizontal, vertical or hairline.');
+    }
     nextAsset = { ...asset, style } satisfies VectorAsset;
   } else {
-    if (patch.strokeLinecap !== undefined || patch.strokeLinejoin !== undefined) throw new Error('strokeLinecap/strokeLinejoin only apply to shapes.');
+    if (patch.strokeLinecap !== undefined || patch.strokeLinejoin !== undefined || patch.strokeScale !== undefined) throw new Error('strokeLinecap/strokeLinejoin/strokeScale only apply to shapes.');
     const t: TextAsset = { ...asset };
     if (patch.fill !== undefined) t.fill = patch.fill;
     if (patch.stroke !== undefined) t.stroke = patch.stroke;
