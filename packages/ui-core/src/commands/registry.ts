@@ -283,6 +283,7 @@ export const COMMANDS: Command[] = [
   { id: 'file.exportCssSvg', title: 'Export CSS-animated SVG', category: 'File', keywords: ['export', 'svg', 'css', 'keyframes', 'animated', 'animation', 'no smil'], run: (c) => c.host.exportCssSvg() },
   { id: 'file.importCaptions', title: 'Import Captions…', category: 'File', keywords: ['import', 'captions', 'subtitles', 'srt', 'vtt', 'webvtt', 'accessibility'], run: (c) => c.host.importCaptions?.() },
   { id: 'file.removeCaptions', title: 'Remove Captions', category: 'File', when: (s) => (s.history.present.captions?.length ?? 0) > 0, unavailableHint: 'The document has no captions', keywords: ['captions', 'subtitles', 'delete'], run: (c) => c.state.removeCaptionTrack() },
+  { id: 'file.importPhotoshop', title: 'Import Photoshop…', category: 'File', keywords: ['import', 'photoshop', 'psd', 'psb', 'layers', 'adobe'], run: (c) => c.host.importPhotoshop?.() },
   { id: 'file.importLottie', title: 'Import Lottie…', category: 'File', keywords: ['import', 'lottie', 'bodymovin', 'dotlottie', 'json', 'animation', 'after effects'], run: (c) => c.host.importLottie?.() },
   { id: 'file.exportLottie', title: 'Export Lottie JSON', category: 'File', keywords: ['export', 'lottie', 'bodymovin', 'json', 'ios', 'android', 'animation'], run: (c) => c.host.exportLottie() },
   { id: 'file.exportVideo', title: 'Export Video…', category: 'File', keywords: ['export', 'video', 'mp4', 'webm', 'movie', 'ffmpeg'], run: (c) => c.host.openExportVideo() },

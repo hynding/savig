@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { loadSavig } from '@savig/services';
 import { runCli, USAGE } from './cli';
+import { writePsd } from '../../services/src/import/psd/psdFixture';
 
 function cli(...argv: string[]) {
   let out = '';
@@ -246,5 +247,30 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     const old = join(dir, 'Old.fla');
     writeFileSync(old, new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
     expect(cli('import', old)).toMatchObject({ code: 1, err: expect.stringContaining('CS4 or earlier') });
+  });
+
+  it('import converts a Photoshop .psd, and every command reads one', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-psd-'));
+    const psd = join(dir, 'Poster.psd');
+    writeFileSync(psd, writePsd({
+      width: 30,
+      height: 20,
+      layers: [
+        { name: 'Back', rect: { left: 0, top: 0, right: 30, bottom: 20 }, rgba: new Uint8Array(30 * 20 * 4).fill(180) },
+        { name: 'Levels', rect: { left: 0, top: 0, right: 30, bottom: 20 }, rgba: new Uint8Array(30 * 20 * 4).fill(180), keys: ['levl'] },
+      ],
+    }));
+    const r = cli('import', psd);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('warning: Adjustment layers are left out.');
+    const out = loadSavig(new Uint8Array(readFileSync(join(dir, 'Poster.savig')))).project;
+    expect(out.meta).toMatchObject({ name: 'Poster', width: 30, height: 20 });
+    expect(out.objects.map((o) => o.name)).toEqual(['Back']);
+    expect(cli('describe', psd).out).toContain('Poster');
+    expect(cli('render', psd, '-o', join(dir, 'f.png')).code).toBe(0);
+    expect(isPng(join(dir, 'f.png'))).toBe(true);
+    const bad = join(dir, 'Bad.psd');
+    writeFileSync(bad, new Uint8Array([0x38, 0x42, 0x50, 0x53, 0, 9, ...new Array(30).fill(0)]));
+    expect(cli('import', bad)).toMatchObject({ code: 1, err: expect.stringContaining('Unknown Photoshop file version 9') });
   });
 });

@@ -20,6 +20,7 @@ import type { Project } from '@savig/engine';
 import type { DocumentFile } from '@savig/editor-state';
 import { useEditor } from './store/store';
 import { importLottieIntoDocument } from './components/AssetPanel/importLottieFile';
+import { importPsdIntoDocument } from './components/AssetPanel/importPsdFile';
 import { confirmDiscardChanges, confirmReplaceProject } from './confirmReplace';
 
 /** Every non-project file the editor writes goes through here. */
@@ -76,7 +77,7 @@ export async function openProject(opts: { newTab?: boolean } = {}): Promise<void
   try {
     // A new tab replaces nothing, so there is nothing to offer to save.
     if (!newTab && !(await confirmDiscardChanges())) return;
-    const picked = await platformHost().openFile({ accept: ['.savig', '.fla', '.svg', '.json', '.lottie'] });
+    const picked = await platformHost().openFile({ accept: ['.savig', '.fla', '.psd', '.psb', '.svg', '.json', '.lottie'] });
     if (!picked) return;
     loadPickedFile(picked, newTab);
   } catch (err) {
@@ -140,6 +141,16 @@ function loadPickedFile(picked: PickedFile, newTab = false): void {
     warnings.forEach((w) => s.pushToast('info', w));
     return;
   }
+  if (opened.kind === 'photoshop') {
+    // A Photoshop document opens as a new, unsaved document named after its file.
+    const { project, warnings } = opened.result;
+    project.meta.name = picked.name.replace(/^.*[\\/]/, '').replace(/\.(psd|psb)$/i, '') || project.meta.name;
+    place(project, {});
+    const s = useEditor.getState();
+    s.pushToast('info', `Imported the Photoshop document "${project.meta.name}".`);
+    warnings.forEach((w) => s.pushToast('info', w));
+    return;
+  }
   if (opened.kind === 'lottie') {
     // A Lottie opens as a new, unsaved document; what it couldn't carry over is listed once.
     const { project, warnings } = opened.result;
@@ -160,6 +171,17 @@ function loadPickedFile(picked: PickedFile, newTab = false): void {
   place(project, {});
   const s = useEditor.getState();
   warnings.forEach((w) => s.pushToast('info', w));
+}
+
+/** File › Import Photoshop…: pick a .psd / .psb and add it to the open document as a symbol. */
+export async function importPhotoshop(): Promise<void> {
+  try {
+    const picked = await platformHost().openFile({ accept: ['.psd', '.psb'] });
+    if (!picked) return;
+    importPsdIntoDocument(picked.name, picked.bytes);
+  } catch (err) {
+    useEditor.getState().pushToast('error', (err as Error).message);
+  }
 }
 
 /** File › Import Lottie…: pick a .json / .lottie and add it to the open document as a symbol. */
