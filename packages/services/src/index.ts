@@ -35,6 +35,7 @@ export * from './persistence/autosave';
 export * from './persistence/myLibrary';
 export * from './persistence/presetLibrary';
 export * from './persistence/filterPresetLibrary';
+export * from './persistence/brushLibrary';
 export * from './persistence/userCommands';
 export * from './persistence/fileAccess';
 export * from './platform/host';

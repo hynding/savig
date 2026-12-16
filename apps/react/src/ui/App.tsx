@@ -13,6 +13,7 @@ import { useAutosave } from './hooks/useAutosave';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { usePresetLibrary } from './hooks/usePresetLibrary';
 import { useFilterPresetLibrary } from './hooks/useFilterPresetLibrary';
+import { useBrushLibrary } from './hooks/useBrushLibrary';
 import { useUserCommands } from './hooks/useUserCommands';
 import { setTextMeasurer, setTextCharMeasurer } from '@savig/interaction';
 import { setTextRunMeasurer } from '@savig/engine';
@@ -108,6 +109,7 @@ export function App() {
   useDocumentTitle();
   usePresetLibrary();
   useFilterPresetLibrary();
+  useBrushLibrary();
   useUserCommands();
   useCloudSession(); // mounts the live Supabase auth session -> store.cloudUser; no-op when unconfigured
   // Real glyph metrics for editor-chrome text bboxes (selection/marquee/snap/align): the
