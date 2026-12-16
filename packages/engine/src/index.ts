@@ -8,6 +8,7 @@ export * from './groupTransform';
 export * from './frameLayer';
 export * from './frameTween';
 export * from './frameByFrame';
+export * from './eases';
 export * from './bones';
 export * from './springs';
 export * from './skin';

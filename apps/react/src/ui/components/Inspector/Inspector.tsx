@@ -648,6 +648,7 @@ function CameraPanel({ camera, intents }: { camera: InspectorCameraVM; intents: 
 export function Inspector() {
   const vm = useEditorVM(inspectorViewModel);
   const swatchLinks = useEditorVM(swatchesViewModel).links;
+  const savedEases = useEditorVM((s) => s.history.present.eases);
   const intents = useMemo(() => inspectorIntents(store), []);
   // Mask layers (spec 2026-11-13): role + Release/Unmask for a mask or a masked object.
   // Guides (spec 2026-11-15-bitmap-import): editor-only reference content.
@@ -2010,7 +2011,7 @@ export function Inspector() {
         <>
           <div className={styles.group}>Keyframe</div>
           <div className={styles.row}>{keyframe.header}</div>
-          <EasingEditor value={keyframe.easing} onChange={intents.setSelectedKeyframeEasing} inert={keyframe.inert} />
+          <EasingEditor value={keyframe.easing} onChange={intents.setSelectedKeyframeEasing} inert={keyframe.inert} savedEases={savedEases} onSaveEase={(name, e) => store.getState().saveEase(name, e)} onDeleteEase={(id) => store.getState().deleteEase(id)} />
           {keyframe.kind === 'color' && (
             <div className={styles.row}>
               <button onClick={() => intents.removeSelectedColorKeyframe()}>Delete color keyframe</button>
@@ -2109,7 +2110,7 @@ export function Inspector() {
         <>
           <div className={styles.group}>Node easing</div>
           <div className={styles.row}>node {nodeEasing.index} — overrides keyframe easing</div>
-          <EasingEditor value={nodeEasing.value} onChange={intents.setSelectedNodeEasing} inert={nodeEasing.inert} />
+          <EasingEditor value={nodeEasing.value} onChange={intents.setSelectedNodeEasing} inert={nodeEasing.inert} savedEases={savedEases} onSaveEase={(name, e) => store.getState().saveEase(name, e)} onDeleteEase={(id) => store.getState().deleteEase(id)} />
           <div className={styles.row}>
             <button type="button" onClick={() => intents.setSelectedNodeEasing(undefined)}>
               reset to keyframe default

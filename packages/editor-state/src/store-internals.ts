@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -831,6 +831,10 @@ export interface EditorState {
   setFilterPresetLibrary(presets: FilterPreset[]): void;
   /** HTML publish settings saved in the document (null clears them). One undo step. */
   setHtmlPublishSettings(settings: HtmlPublishSettings | null): void;
+  /** Save a custom curve as a named ease in the document (roadmap 18); same name replaces it. */
+  saveEase(name: string, easing: CubicBezierEasing): void;
+  /** Remove a saved ease. */
+  deleteEase(id: string): void;
   /** Library management (roadmap 17): copy a symbol (own shapes, same folder); returns its id. */
   duplicateSymbol(symId: string): string | undefined;
   /** A new empty symbol, opened for editing (Animate's New Symbol); returns its id. */

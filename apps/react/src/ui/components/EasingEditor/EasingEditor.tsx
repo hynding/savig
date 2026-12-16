@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import type { Easing } from '@savig/engine';
+import { useRef, useState } from 'react';
+import type { CubicBezierEasing, Easing, SavedEase } from '@savig/engine';
 import {
   curvePoints,
   curveSamples,
@@ -15,6 +15,8 @@ import {
   EASING_W as W,
   EASING_H as H,
   EASING_PAD as PAD,
+  easePickerGroups,
+  easePickerKey,
 } from '@savig/ui-core';
 import styles from './EasingEditor.module.css';
 
@@ -73,11 +75,20 @@ export function EasingEditor({
   value,
   onChange,
   inert,
+  savedEases,
+  onSaveEase,
+  onDeleteEase,
 }: {
   value: Easing;
   onChange: (next: Easing) => void;
   inert?: boolean;
+  /** The document's saved eases (roadmap 18), listed first in the preset picker. */
+  savedEases?: readonly SavedEase[];
+  /** Present = offer to save a custom curve under a name. */
+  onSaveEase?: (name: string, easing: CubicBezierEasing) => void;
+  onDeleteEase?: (id: string) => void;
 }): JSX.Element {
+  const [easeName, setEaseName] = useState('');
   const svgRef = useRef<SVGSVGElement>(null);
   const custom = typeof value !== 'string';
   const bezier = custom ? value : null;
@@ -122,6 +133,8 @@ export function EasingEditor({
         </button>
       </div>
 
+      <EasePresetPicker value={value} saved={savedEases} onChange={onChange} />
+
       <svg
         ref={svgRef}
         className={styles.canvas}
@@ -164,7 +177,58 @@ export function EasingEditor({
           ? `cubic-bezier(${round2(bezier!.p1)}, ${round2(bezier!.p2)}, ${round2(bezier!.p3)}, ${round2(bezier!.p4)})`
           : value}
       </div>
+      {bezier && onSaveEase && (
+        <form
+          className={styles.save}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!easeName.trim()) return;
+            onSaveEase(easeName, bezier);
+            setEaseName('');
+          }}
+        >
+          <input aria-label="Ease name" placeholder="Name this curve" value={easeName} maxLength={60} onChange={(e) => setEaseName(e.target.value)} />
+          <button type="submit" disabled={!easeName.trim()}>Save ease</button>
+        </form>
+      )}
+      {bezier && onDeleteEase && (() => {
+        const key = easePickerKey(value, savedEases);
+        if (!key.startsWith('saved:')) return null;
+        const id = key.slice('saved:'.length);
+        const name = savedEases?.find((e) => e.id === id)?.name;
+        return (
+          <button type="button" className={styles.deleteEase} onClick={() => onDeleteEase(id)}>
+            Delete saved ease “{name}”
+          </button>
+        );
+      })()}
       {inert && <div className={styles.hint}>easing applies to the segment into the next keyframe</div>}
     </div>
+  );
+}
+
+/** Preset ease picker (roadmap 18): the document's saved eases, then the built-in families. Picking
+ *  one copies its curve into the key. Shows the current curve's name when it matches one. */
+function EasePresetPicker({ value, saved, onChange }: { value: Easing; saved?: readonly SavedEase[]; onChange: (next: Easing) => void }): JSX.Element {
+  const groups = easePickerGroups(saved);
+  return (
+    <select
+      aria-label="Ease preset"
+      className={styles.picker}
+      value={easePickerKey(value, saved)}
+      onChange={(e) => {
+        const hit = groups.flatMap((g) => g.options).find((o) => o.key === e.target.value);
+        if (hit) onChange({ ...hit.easing });
+      }}
+    >
+      <option value="">Ease presets…</option>
+      {groups.map((g) => (
+        <optgroup key={g.label} label={g.label}>
+          {g.options.map((o) => (
+            <option key={o.key} value={o.key}>{o.name}</option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }

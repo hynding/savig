@@ -3,8 +3,8 @@
 // is no drag state to own; what's extractable is the pure curve/param math, which a Svelte
 // EasingEditor would reuse verbatim. The DOM `fromClient` (client px → param via
 // getBoundingClientRect) stays in the React component. No store dependency here.
-import { applyEasing } from '@savig/engine';
-import type { CubicBezierEasing, Easing, EasingName } from '@savig/engine';
+import { applyEasing, BUILTIN_EASES } from '@savig/engine';
+import type { CubicBezierEasing, Easing, EasingName, SavedEase } from '@savig/engine';
 
 // Widget geometry (SVG user units).
 export const EASING_W = 120;
@@ -44,4 +44,31 @@ export function setBezierP1(bezier: CubicBezierEasing, x: number, y: number): Ea
 /** Build a new cubic-bezier easing moving control point 2 to (x,y) (clamped to the widget range). */
 export function setBezierP2(bezier: CubicBezierEasing, x: number, y: number): Easing {
   return { type: 'cubicBezier', p1: bezier.p1, p2: bezier.p2, p3: clampX(x), p4: clampY(y) };
+}
+
+/** The ease picker's option groups (roadmap 18): the document's saved eases first, then the
+ *  built-in presets by family. Each option's value is its group-qualified key. */
+export interface EaseOption { key: string; name: string; easing: CubicBezierEasing }
+export function easePickerGroups(saved: readonly SavedEase[] = []): Array<{ label: string; options: EaseOption[] }> {
+  const groups: Array<{ label: string; options: EaseOption[] }> = [];
+  if (saved.length) groups.push({ label: 'Saved', options: saved.map((e) => ({ key: `saved:${e.id}`, name: e.name, easing: e.easing })) });
+  const families = new Map<string, EaseOption[]>();
+  for (const e of BUILTIN_EASES) {
+    const family = e.name.split(' ')[0];
+    const list = families.get(family) ?? [];
+    list.push({ key: `builtin:${e.name}`, name: e.name, easing: e.easing });
+    families.set(family, list);
+  }
+  for (const [label, options] of families) groups.push({ label, options });
+  return groups;
+}
+
+/** The picker key of the option whose curve `value` is, or '' (saved eases win over built-ins). */
+export function easePickerKey(value: Easing, saved: readonly SavedEase[] = []): string {
+  if (typeof value === 'string') return '';
+  for (const g of easePickerGroups(saved)) {
+    const hit = g.options.find((o) => o.easing.p1 === value.p1 && o.easing.p2 === value.p2 && o.easing.p3 === value.p3 && o.easing.p4 === value.p4);
+    if (hit) return hit.key;
+  }
+  return '';
 }

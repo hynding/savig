@@ -83,3 +83,40 @@ describe('EasingEditor', () => {
     expect(screen.getByText(/segment into the next keyframe/i)).toBeInTheDocument();
   });
 });
+
+describe('EasingEditor ease presets and saved eases (roadmap 18)', () => {
+  const mine: CubicBezierEasing = { type: 'cubicBezier', p1: 0.2, p2: 0.9, p3: 0.4, p4: 1 };
+
+  it('picking a preset copies its curve', async () => {
+    const onChange = vi.fn();
+    render(<EasingEditor value="linear" onChange={onChange} />);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ease preset' }), 'Back Out');
+    expect(onChange).toHaveBeenCalledWith({ type: 'cubicBezier', p1: 0.34, p2: 1.5, p3: 0.64, p4: 1 });
+  });
+
+  it('names the current curve and lists saved eases first', () => {
+    render(<EasingEditor value={{ ...mine }} onChange={() => {}} savedEases={[{ id: 's1', name: 'Snappy', easing: mine }]} />);
+    const picker = screen.getByRole('combobox', { name: 'Ease preset' }) as HTMLSelectElement;
+    expect(picker.selectedOptions[0].textContent).toBe('Snappy');
+    expect(picker.querySelector('optgroup')!.label).toBe('Saved');
+  });
+
+  it('saves a custom curve under a name and deletes a saved one', async () => {
+    const onSave = vi.fn();
+    const onDelete = vi.fn();
+    const { rerender } = render(<EasingEditor value={mine} onChange={() => {}} onSaveEase={onSave} onDeleteEase={onDelete} />);
+    expect(screen.getByRole('button', { name: 'Save ease' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Ease name'), 'Snappy');
+    await userEvent.click(screen.getByRole('button', { name: 'Save ease' }));
+    expect(onSave).toHaveBeenCalledWith('Snappy', mine);
+    expect(screen.queryByRole('button', { name: /Delete saved ease/ })).toBeNull();
+    rerender(<EasingEditor value={mine} onChange={() => {}} onSaveEase={onSave} onDeleteEase={onDelete} savedEases={[{ id: 's1', name: 'Snappy', easing: mine }]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete saved ease “Snappy”' }));
+    expect(onDelete).toHaveBeenCalledWith('s1');
+  });
+
+  it('offers no save for a named easing', () => {
+    render(<EasingEditor value="easeIn" onChange={() => {}} onSaveEase={() => {}} />);
+    expect(screen.queryByLabelText('Ease name')).toBeNull();
+  });
+});

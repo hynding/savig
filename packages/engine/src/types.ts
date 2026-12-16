@@ -1032,6 +1032,17 @@ export interface Project {
   /** Publish settings (roadmap 17, spec 2026-12-15-html-publish-settings): how File > Export
    *  writes the HTML bundle. Absent = the original bundle, byte for byte (parity). */
   publish?: PublishSettings;
+  /** Saved eases (roadmap 18, spec 2026-12-16-saved-eases-design): named custom curves to reuse
+   *  from the ease picker. Applying one copies its curve into the key, so they never affect
+   *  rendering. Absent = none (parity). */
+  eases?: SavedEase[];
+}
+
+/** A named custom easing curve saved with the document (roadmap 18). */
+export interface SavedEase {
+  id: string;
+  name: string;
+  easing: CubicBezierEasing;
 }
 
 /** HTML publish settings. Every field is optional; absent = the original bundle's behavior. */
