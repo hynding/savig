@@ -8,3 +8,4 @@ export { decodeImageAsset, magicWandObject, traceImageObject, TRACE_MAX_SIDE, ty
 export { migrateFile, type MigrateFileOptions, type MigrateFileResult } from './node/migrateFile';
 export { installNodeTextMetrics, resvgCharStarts, resvgOutline, pathDToRings } from './node/textMetrics';
 export { renderAnimatedImage, renderFrameSequence, NODE_ANIMATED_IMAGE_MAX_FPS, NODE_ANIMATED_IMAGE_MAX_WIDTH, NODE_ANIMATED_IMAGE_MAX_FRAMES, type AnimatedImageFormat, type AnimatedImageOpts, type AnimatedImageRender, type FrameSequenceRenderOpts, type FrameSequenceRender } from './node/animatedImage';
+export { decodeVideo, findFfmpeg, wavSeconds, type DecodedVideo } from './node/video';

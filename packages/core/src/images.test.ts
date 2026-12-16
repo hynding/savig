@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createProject, type ImageAsset } from '@savig/engine';
 import { base64ToBytes } from '@savig/services';
-import { addImage, setGuide } from './images';
+import { addImage, addVideoReference, setGuide } from './images';
 import { compileShort, decompileProject, type ShortDoc } from './dsl';
 import { describeProject } from './describe';
 import { validateProject } from './validate';
@@ -83,5 +83,25 @@ describe('DSL images', () => {
 
   it('refuses trim on an image', () => {
     expect(() => compileShort({ objects: [{ type: 'image', src: RED_2X2, x: 0, y: 0, trim: { end: 0.5 } }] } as ShortDoc)).toThrow(/trim/);
+  });
+});
+
+describe('addVideoReference (roadmap 18, video import)', () => {
+  it('places pictures as a guide frame layer with a sound clip', () => {
+    const r = addVideoReference(createProject({ fps: 10 }), { frames: [RED_2X2, RED_2X2], hold: 2, start: 0.5, id: 'v', name: 'clip', audio: { bytes: new Uint8Array([1]), duration: 0.4 } });
+    const layer = r.project.objects.find((o) => o.id === 'v')!;
+    expect(layer.guide).toBe(true);
+    expect(layer.frames!.keys.map((k) => k.time)).toEqual([0.5, 0.7]);
+    expect(r.audioAssetId).toBe('v-audio');
+    expect(r.project.assets.find((a) => a.id === 'v-audio')).toMatchObject({ kind: 'audio', name: 'clip sound', mimeType: 'audio/wav', duration: 0.4 });
+    expect(r.project.audioClips).toEqual([{ id: 'v-clip', assetId: 'v-audio', startTime: 0.5, inPoint: 0, outPoint: 0.4, volume: 1 }]);
+    expect(r.binaries).toEqual({ 'v-audio': new Uint8Array([1]) });
+    expect(describeProject(r.project)).toContain('GUIDE');
+  });
+  it('can be an ordinary, silent layer', () => {
+    const r = addVideoReference(createProject(), { frames: [RED_2X2], guide: false, id: 'v' });
+    expect(r.project.objects[0].guide).toBeUndefined();
+    expect(r.binaries).toBeUndefined();
+    expect(r.project.audioClips).toEqual([]);
   });
 });

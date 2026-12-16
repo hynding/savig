@@ -42,7 +42,7 @@ export { setCamera, setCameraKeyframe, panTo, zoomTo, kenBurns } from './camera'
 export { addFrameLayer, putInFrameKey, frameKeyAtTime, addFrameKey, insertFrames, removeFrames, clearFrameKey, flipbook, shapeTween, removeShapeTween, type FrameLayerOpts } from './frames';
 export { createMask, releaseMask, unmask, reveal, setMaskStyle, type MaskStyleOpts, type RevealOpts, type RevealStyle, type RevealFrom } from './masks';
 export { addFilter, setFilter, removeFilter, setFilterKeyframe, animateFilter, listFilterPresets, applyFilterPresetTo, filterPresetOf, filterPresetPack, readFilterPresets, type FilterSpec } from './filters';
-export { addImage, addImageSequence, setGuide, type ImageOpts, type ImageSequenceInput } from './images';
+export { addImage, addImageSequence, addVideoReference, setGuide, type ImageOpts, type ImageSequenceInput, type VideoReferenceInput } from './images';
 export { setBlendMode } from './blend';
 export { setDepth, type DepthInput } from './cameraDepth';
 export { listLibrary, deleteUnusedItems, duplicateSymbol, newSymbol, replaceBitmap, setBitmapSmoothing, swapBitmap, importLibraryFrom, type LibraryItemInfo, type ListLibraryOpts } from './library';
