@@ -1197,6 +1197,12 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       useEditor.getState().selectObjectOrGroup(id);
       return;
     }
+    if (useEditor.getState().activeTool === 'inkBottle') {
+      // Ink Bottle: stroke the drawing that was pressed (the leaf, not its group).
+      e.stopPropagation();
+      useEditor.getState().inkBottleAt(id);
+      return;
+    }
     if (useEditor.getState().activeTool === 'bucket') {
       // Paint bucket on an object: the bucket works on the ink under the point, not on the
       // pressed object as such, so it shares the background path (fill region / recolour).

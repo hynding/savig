@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PathData, SceneObject, VectorAsset } from './types';
-import { computeShapeModifyEffect, expandFillRings, optimizePathData, shapeModifyBlocker, smoothPathData, straightenPathData } from './shapeModify';
+import type { PathData, Project, SceneObject, VectorAsset } from './types';
+import { computeShapeModifyEffect, softenFillEdges, expandFillRings, optimizePathData, shapeModifyBlocker, smoothPathData, straightenPathData } from './shapeModify';
 import { pathBounds } from './path';
 import { ringArea } from './geom/boolean';
 import { flattenPath } from './geom/arcLength';
@@ -92,5 +92,41 @@ describe('shapeModify', () => {
     expect(pathBounds(eff.nextAsset.path!).width).toBeCloseTo(110, 0);
     expect(shapeModifyBlocker({ ...obj, skin: {} } as unknown as SceneObject, asset, { kind: 'smooth' }, [])).toBe('skinned to bones');
     expect(shapeModifyBlocker(obj, { ...asset, path: { ...square(0, 0, 1), closed: false } }, { kind: 'expand', distance: 1 }, [])).toMatch(/open path/);
+  });
+});
+
+describe('softenFillEdges', () => {
+  const setup = () => {
+    const asset: VectorAsset = { id: 'a', kind: 'vector', name: 'sq', shapeType: 'path', style: { fill: '#f00', stroke: '#000', strokeWidth: 2 }, path: square(0, 0, 100) };
+    const obj = { id: 'o', assetId: 'a', name: 'Box', zOrder: 0, anchorX: 0, anchorY: 0, base: { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1 }, tracks: { opacity: [{ time: 0, value: 0.5, easing: 'linear' }] } } as unknown as SceneObject;
+    const above = { ...obj, id: 'top', zOrder: 1, tracks: {} } as SceneObject;
+    return { project: { assets: [asset], objects: [obj, above] } as unknown as Project };
+  };
+
+  it('expands into nested bands of falling opacity above the shape', () => {
+    const { project } = setup();
+    let n = 0;
+    const r = softenFillEdges(project, 'o', { distance: 8, steps: 4 }, 0, () => `b${++n}`)!;
+    expect(r.bandIds).toEqual(['b1', 'b2', 'b3', 'b4']);
+    const bands = r.bandIds.map((id) => r.objects.find((o) => o.id === id)!);
+    expect(bands.map((b) => b.base.opacity)).toEqual([0.8, 0.6, 0.4, 0.2]);
+    expect(bands[0].tracks.opacity![0].value).toBeCloseTo(0.4);
+    expect(r.objects.find((o) => o.id === 'top')!.zOrder).toBe(5);
+    const outer = r.assets.find((a) => a.id === 'b4-asset') as VectorAsset;
+    expect(pathBounds(outer.path!).width).toBeCloseTo(116, 0);
+    expect(outer.compoundRings).toHaveLength(1);
+    expect(outer.style.stroke).toBe('none');
+    // the original keeps its shape
+    expect((r.assets.find((a) => a.id === 'a') as VectorAsset).path).toEqual(square(0, 0, 100));
+  });
+
+  it('inset shrinks the core and keeps the outer edge', () => {
+    const { project } = setup();
+    const r = softenFillEdges(project, 'o', { distance: 10, steps: 2, direction: 'inset' })!;
+    const core = r.assets.find((a) => a.id === 'a') as VectorAsset;
+    expect(pathBounds(core.path!).width).toBeCloseTo(80, 0);
+    const last = r.assets.find((a) => a.id === `${r.bandIds[1]}-asset`) as VectorAsset;
+    expect(pathBounds(last.path!).width).toBeCloseTo(100, 0);
+    expect(softenFillEdges(project, 'o', { distance: 0, steps: 2 })).toBeNull();
   });
 });

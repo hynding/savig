@@ -11,13 +11,13 @@
  *    fewer curves.
  *  - Expand Fill grows (distance > 0) or insets (distance < 0) a closed fill by a distance in
  *    Stage pixels. The result can split into pieces or gain holes; they become compound rings. */
-import type { PathData, PathPoint, SceneObject, VectorAsset } from './types';
+import type { PathData, PathPoint, Project, SceneObject, VectorAsset } from './types';
 import { flattenPath } from './geom/arcLength';
 import { simplify } from './geom/simplify';
 import { pc, ringArea } from './geom/boolean';
 import { pathBounds } from './path';
 import { refitPolyline } from './pencil';
-import { PRIMITIVE_PROPERTIES } from './project';
+import { PRIMITIVE_PROPERTIES, newId } from './project';
 import { sampleObject } from './sample';
 
 export type ShapeModifyOp =
@@ -302,4 +302,128 @@ export function computeShapeModifyEffect(obj: SceneObject, asset: VectorAsset, o
   };
   const nextObj: SceneObject = { ...obj, tracks: omitPrimitiveTracks(obj.tracks), anchorMode: 'absolute', anchorX: anchor.x, anchorY: anchor.y };
   return { nextAsset, nextObj };
+}
+
+// ---------------------------------------------------------------- Soften Fill Edges
+
+/** Soften Fill Edges limits. */
+export const MAX_SOFTEN_STEPS = 32;
+export const DEFAULT_SOFTEN = { distance: 4, steps: 4, direction: 'expand' as const };
+
+export interface SoftenOptions {
+  /** Stage pixels the soft edge reaches. */
+  distance: number;
+  /** Number of bands (1..32). */
+  steps: number;
+  /** 'expand' (default) feathers outward from the shape; 'inset' feathers inside its edge. */
+  direction?: 'expand' | 'inset';
+}
+
+export interface SoftenEdit {
+  objects: SceneObject[];
+  assets: Project['assets'];
+  /** The banded objects added, innermost first. */
+  bandIds: string[];
+}
+
+function bandOpacity(k: number, steps: number): number {
+  return Math.round((1 - k / (steps + 1)) * 1000) / 1000;
+}
+
+function scaledOpacity({ opacity, ...rest }: SceneObject['tracks'], k: number): SceneObject['tracks'] {
+  return opacity ? { ...rest, opacity: opacity.map((f) => ({ ...f, value: f.value * k })) } : rest;
+}
+
+/** Strip what must not be copied onto a band: identity-bearing behaviour and per-node data. */
+function bandBase({ behaviors: _b, drivers: _d, isMask: _m, notes: _n, tags: _t, ...rest }: SceneObject): SceneObject {
+  return rest;
+}
+
+/** Soften Fill Edges (Animate's Modify › Shape): `steps` bands of the shape's fill at falling
+ *  opacity, nested one inside the next, out to `distance` Stage pixels beyond the edge (expand)
+ *  or in from it (inset, which also shrinks the solid core). The bands are new objects stacked
+ *  just above the shape that move with it. `project.objects` is the active scene list; gate the
+ *  object with `shapeModifyBlocker(…, { kind: 'expand' })` first. Null when nothing would show
+ *  (an open path, or an inset that eats the whole shape). */
+export function softenFillEdges(project: Project, objectId: string, opts: SoftenOptions, time = 0, makeId: () => string = newId): SoftenEdit | null {
+  const obj = project.objects.find((o) => o.id === objectId);
+  const asset = obj && project.assets.find((a) => a.id === obj.assetId);
+  if (!obj || asset?.kind !== 'vector' || !asset.path) return null;
+  const steps = Math.round(clamp(finite(opts.steps, DEFAULT_SOFTEN.steps), 1, MAX_SOFTEN_STEPS));
+  const distance = clamp(Math.abs(finite(opts.distance, DEFAULT_SOFTEN.distance)), 0, MAX_EXPAND_DISTANCE) / stageScale(obj, time);
+  if (distance === 0) return null;
+  const rings = [asset.path, ...(asset.compoundRings ?? [])].filter((r) => r.closed);
+  if (rings.length === 0) return null;
+  const inset = opts.direction === 'inset';
+  // Nested regions, innermost (the solid core) first.
+  const levels: PathData[][] = [];
+  for (let k = 0; k <= steps; k++) {
+    const d = inset ? -distance * (1 - k / steps) : (distance * k) / steps;
+    const r = d === 0 ? rings : expandFillRings(rings, d);
+    if (r.length === 0) {
+      if (levels.length > 0) return null;
+      continue; // this deep an inset leaves nothing: the core starts further out
+    }
+    levels.push(r);
+  }
+  if (levels.length < 2) return null;
+  const anchor =
+    obj.anchorMode === 'fraction'
+      ? (() => {
+          const box = pathBounds(asset.path);
+          return { x: box.x + obj.anchorX * box.width, y: box.y + obj.anchorY * box.height };
+        })()
+      : { x: obj.anchorX, y: obj.anchorY };
+  const pinned = { anchorMode: 'absolute' as const, anchorX: anchor.x, anchorY: anchor.y };
+  const bandStyle: VectorAsset['style'] = { ...asset.style, stroke: 'none', strokeWidth: 0 };
+  delete bandStyle.strokeGradient;
+  delete bandStyle.strokeSwatch;
+  delete bandStyle.strokeDasharray;
+  delete bandStyle.strokeDashoffset;
+  delete bandStyle.widthProfile;
+  const newAssets: VectorAsset[] = [];
+  const bands: SceneObject[] = [];
+  const count = levels.length - 1;
+  for (let k = 1; k <= count; k++) {
+    // A band is the ring between two nested levels: the outer level's rings plus the inner
+    // level's as holes (even-odd).
+    const outer = levels[k];
+    const inner = levels[k - 1];
+    const id = makeId();
+    const bandAsset: VectorAsset = {
+      id: `${id}-asset`,
+      kind: 'vector',
+      name: `${asset.name} soft edge`,
+      shapeType: 'path',
+      style: bandStyle,
+      path: outer[0],
+      compoundRings: [...outer.slice(1), ...inner],
+    };
+    newAssets.push(bandAsset);
+    const alpha = bandOpacity(k, count);
+    const base = bandBase(structuredClone(obj));
+    bands.push({
+      ...base,
+      ...pinned,
+      id,
+      assetId: bandAsset.id,
+      name: `${obj.name} soft edge ${k}`,
+      zOrder: obj.zOrder + k,
+      base: { ...base.base, opacity: base.base.opacity * alpha },
+      tracks: scaledOpacity(omitPrimitiveTracks(base.tracks), alpha),
+    });
+  }
+  // The core: the original object, shrunk to the innermost level for an inset.
+  let core: SceneObject = { ...obj, ...pinned };
+  let assets = project.assets;
+  if (inset) {
+    const coreAsset: VectorAsset = { ...withoutPrimitiveAndRings(asset), path: levels[0][0], ...(levels[0].length > 1 ? { compoundRings: levels[0].slice(1) } : {}) };
+    assets = assets.map((a) => (a.id === asset.id ? coreAsset : a));
+    core = { ...core, tracks: omitPrimitiveTracks(obj.tracks) };
+  }
+  const objects = project.objects.flatMap((o) => {
+    if (o.id === obj.id) return [core, ...bands];
+    return o.zOrder > obj.zOrder ? [{ ...o, zOrder: o.zOrder + count }] : [o];
+  });
+  return { objects, assets: [...assets, ...newAssets], bandIds: bands.map((b) => b.id) };
 }

@@ -172,6 +172,8 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   setSymbolScale9: '9-slice scaling',
   setAudioClipSound: 'Sound settings',
   modifyShape: 'Modify shape',
+  softenFillEdges: 'Soften fill edges',
+  inkBottleAt: 'Ink bottle',
   setButtonSound: 'Button sound',
 };
 

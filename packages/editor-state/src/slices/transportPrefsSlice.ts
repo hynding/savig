@@ -1,7 +1,7 @@
 // Transport (play/seek/step), view & tool preferences, and toasts. These actions are
 // self-contained: they read/write transient view state and never mutate the document
 // except seek's duration clamp. Extracted verbatim from store.ts (no behavior change).
-import { snapToFrame, newId, PENCIL_MODES, frameDrawingsInSpan, isLockedInTree } from '@savig/engine';
+import { snapToFrame, newId, PENCIL_MODES, frameDrawingsInSpan, isLockedInTree, MAX_INK_WIDTH } from '@savig/engine';
 import type { SceneObject } from '@savig/engine';
 import { SYMBOL_EDIT_TOOLS, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_STEPS, type SliceCreator } from '../store-internals';
 import { selectActiveObjects, selectEditDuration } from '../selectors';
@@ -21,7 +21,7 @@ type TransportPrefsKeys =
   | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
   | 'setZoom' | 'setPan' | 'setActiveTool' | 'setPolygonSides' | 'setStarPoints'
   | 'setStarInnerRatio' | 'setPrimitiveCornerRadius' | 'setBrushSize' | 'setBrushSmoothing'
-  | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setEraserSize' | 'setLassoMode'
+  | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setInkColor' | 'setInkWidth' | 'setEraserSize' | 'setLassoMode'
   | 'setPenDrafting' | 'requestCancelPen' | 'pushToast' | 'dismissToast';
 
 export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set, get) => ({
@@ -155,6 +155,13 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
     // Stored as #rrggbb (what a colour input shows); #rgb is expanded.
     if (/^#[0-9a-fA-F]{6}$/.test(color)) set({ bucketColor: color.toLowerCase() });
     else if (/^#[0-9a-fA-F]{3}$/.test(color)) set({ bucketColor: `#${[...color.slice(1)].map((c) => c + c).join('')}`.toLowerCase() });
+  },
+  setInkColor(color) {
+    if (/^#[0-9a-fA-F]{6}$/.test(color)) set({ inkColor: color.toLowerCase() });
+    else if (/^#[0-9a-fA-F]{3}$/.test(color)) set({ inkColor: `#${[...color.slice(1)].map((c) => c + c).join('')}`.toLowerCase() });
+  },
+  setInkWidth(width) {
+    if (Number.isFinite(width)) set({ inkWidth: Math.min(MAX_INK_WIDTH, Math.max(0.1, width)) });
   },
   setEraserSize(size) {
     if (Number.isFinite(size)) set({ eraserSize: Math.min(500, Math.max(1, size)) });
