@@ -1371,6 +1371,7 @@ export function inspectorIntents(store: InspectorStore) {
     setVectorColor: (property: ColorProperty, value: string) => s().setVectorColor(property, value),
     setVectorGradient: (property: ColorProperty, gradient: Gradient | undefined) =>
       s().setVectorGradient(property, gradient),
+    setBitmapFill: (fill: Parameters<EditorState['setBitmapFill']>[0]) => s().setBitmapFill(fill),
     toggleSelectedNodeSmooth: () => s().toggleSelectedNodeSmooth(),
     joinSelectedNode: () => s().joinSelectedNode(),
     breakSelectedNode: () => s().breakSelectedNode(),

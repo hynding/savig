@@ -350,6 +350,8 @@ function sampleLeaf(ctx: SampleContext, leaf: InstanceLeaf, warn: Warnings): Lea
     const c = lottieColor(css);
     return c ? { kind: 'solid', color: c } : null;
   };
+  // Lottie shapes can't tile a picture: a bitmap fill (roadmap 18) exports as its plain fill.
+  if (va.style.fillBitmap) warn.add(`"${obj.name}" has a bitmap fill, which the Lottie export draws as its plain fill color.`);
   const fill = toPaint(state.fill ?? va.style.fill, state.fillGradient ?? va.style.fillGradient, 'fill');
   const strokePaint = toPaint(state.stroke ?? va.style.stroke, state.strokeGradient ?? va.style.strokeGradient, 'stroke');
 

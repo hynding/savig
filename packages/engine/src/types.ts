@@ -746,6 +746,9 @@ export interface VectorStyle {
   fillGradient?: Gradient;
   /** When present, stroke is painted with this gradient (overrides `stroke` + any stroke color track). */
   strokeGradient?: Gradient;
+  /** Bitmap fill (roadmap 18): the fill tiles a library picture. Wins over `fill`, `fillGradient`
+   *  and any fill color/gradient track. Absent = painted as before (parity). */
+  fillBitmap?: BitmapFill;
   /** Dash pattern in pathLength-normalized units (0..1). Absent = solid stroke. */
   strokeDasharray?: number[];
   /** Static dash phase in pathLength-normalized units. Absent = 0. */
@@ -760,6 +763,17 @@ export interface VectorStyle {
   fillSwatch?: string;
   /** Global swatch link for `stroke` (see `fillSwatch`). */
   strokeSwatch?: string;
+}
+
+/** A bitmap fill (roadmap 18, spec 2026-12-16-bitmap-fills-design): `imageId`'s picture repeated
+ *  across the shape in its local space, one tile per natural-size picture, moved by `x`/`y`,
+ *  turned by `rotation` (degrees) and sized by `scale` (absent = 0, 0, 0 and 1). */
+export interface BitmapFill {
+  imageId: string;
+  x?: number;
+  y?: number;
+  rotation?: number;
+  scale?: number;
 }
 
 /** One station of a variable-width stroke: `t` is the arc-length fraction 0..1 along the path,

@@ -5,7 +5,7 @@ import {
   angleToLinearCoords,
   linearCoordsToAngle,
 } from '@savig/engine';
-import type { ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset } from '@savig/engine';
+import type { BitmapFill, ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset } from '@savig/engine';
 import { store } from '@savig/editor-state';
 import { useEditorVM } from '../../store/store';
 import { inspectorViewModel, inspectorIntents, swatchesViewModel, STAGE_PRESETS, FILTER_KIND_OPTIONS, BLEND_MODE_OPTIONS, defaultWiggle } from '@savig/ui-core';
@@ -649,6 +649,8 @@ export function Inspector() {
   const vm = useEditorVM(inspectorViewModel);
   const swatchLinks = useEditorVM(swatchesViewModel).links;
   const savedEases = useEditorVM((s) => s.history.present.eases);
+  const allAssets = useEditorVM((s) => s.history.present.assets);
+  const pictures = allAssets.filter((a) => a.kind === 'image');
   const intents = useMemo(() => inspectorIntents(store), []);
   // Mask layers (spec 2026-11-13): role + Release/Unmask for a mask or a masked object.
   // Guides (spec 2026-11-15-bitmap-import): editor-only reference content.
@@ -1073,14 +1075,23 @@ export function Inspector() {
     (prop === 'fill' ? sampled.fillGradient : sampled.strokeGradient) ??
     (prop === 'fill' ? v.style.fillGradient : v.style.strokeGradient);
 
-  const paintType = (prop: 'fill' | 'stroke', v: VectorAsset): 'solid' | 'linear' | 'radial' =>
-    gradientOf(prop, v)?.type ?? 'solid';
+  const paintType = (prop: 'fill' | 'stroke', v: VectorAsset): 'solid' | 'linear' | 'radial' | 'bitmap' =>
+    prop === 'fill' && v.style.fillBitmap ? 'bitmap' : gradientOf(prop, v)?.type ?? 'solid';
 
   const onPaintTypeChange = (
     prop: 'fill' | 'stroke',
-    next: 'solid' | 'linear' | 'radial',
+    next: 'solid' | 'linear' | 'radial' | 'bitmap',
     v: VectorAsset,
   ) => {
+    // Bitmap fill (roadmap 18): a library picture tiles the fill; leaving it goes back to the paint below.
+    if (next === 'bitmap') {
+      if (pictures[0]) intents.setBitmapFill({ imageId: pictures[0].id });
+      return;
+    }
+    if (prop === 'fill' && v.style.fillBitmap) {
+      intents.setBitmapFill(null);
+      if (next === 'solid' || gradientOf(prop, v)?.type === next) return;
+    }
     if (next === 'solid') {
       intents.setVectorGradient(prop, undefined);
       return;
@@ -1101,12 +1112,17 @@ export function Inspector() {
           aria-label={`${prop} paint`}
           value={paintType(prop, v)}
           onChange={(e) =>
-            onPaintTypeChange(prop, e.target.value as 'solid' | 'linear' | 'radial', v)
+            onPaintTypeChange(prop, e.target.value as 'solid' | 'linear' | 'radial' | 'bitmap', v)
           }
         >
           <option value="solid">solid</option>
           <option value="linear">linear</option>
           <option value="radial">radial</option>
+          {prop === 'fill' && (
+            <option value="bitmap" disabled={pictures.length === 0} title={pictures.length === 0 ? 'Import a picture into the Library first' : undefined}>
+              bitmap
+            </option>
+          )}
         </select>
         {paintType(prop, v) === 'solid' && (
           <>
@@ -1156,6 +1172,27 @@ export function Inspector() {
       </div>
     );
   };
+
+  const renderBitmapFillEditor = (f: BitmapFill) => (
+    <>
+      <div className={styles.row}>
+        <label htmlFor="insp-fill-bitmap">picture</label>
+        <select id="insp-fill-bitmap" aria-label="Fill picture" value={f.imageId} onChange={(e) => intents.setBitmapFill({ imageId: e.target.value })}>
+          {pictures.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </div>
+      <div className={styles.row}>
+        <span title="Moves the tiles in the shape's own space">offset</span>
+        <NumberField label="Fill picture x" value={f.x ?? 0} onCommit={(n) => intents.setBitmapFill({ x: n })} />
+        <NumberField label="Fill picture y" value={f.y ?? 0} onCommit={(n) => intents.setBitmapFill({ y: n })} />
+      </div>
+      <div className={styles.row}>
+        <span>tile</span>
+        <NumberField label="Fill picture scale" value={f.scale ?? 1} min={0.01} max={100} step={0.1} onCommit={(n) => intents.setBitmapFill({ scale: Math.min(100, Math.max(0.01, n)) })} />
+        <NumberField label="Fill picture rotation" value={f.rotation ?? 0} step={15} onCommit={(n) => intents.setBitmapFill({ rotation: n })} />
+      </div>
+    </>
+  );
 
   const renderGradientEditor = (prop: 'fill' | 'stroke', v: VectorAsset) => {
     const g = gradientOf(prop, v);
@@ -1682,7 +1719,7 @@ export function Inspector() {
         <>
           <div className={styles.group}>Style</div>
           {renderPaintRow('fill', vector)}
-          {renderGradientEditor('fill', vector)}
+          {vector.style.fillBitmap ? renderBitmapFillEditor(vector.style.fillBitmap) : renderGradientEditor('fill', vector)}
           {renderPaintRow('stroke', vector)}
           {renderGradientEditor('stroke', vector)}
           <div className={styles.row}>

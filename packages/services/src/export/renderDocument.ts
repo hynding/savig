@@ -18,6 +18,8 @@ import {
   hasActiveFilters,
   fmt,
   gradientToSvg,
+  bitmapFillToSvg,
+  resolveBitmapFill,
   groupTransformPrefix,
   isExposedAt,
   isRenderHidden,
@@ -627,9 +629,13 @@ function renderLeaf(
     // gradient track's t=0 sample wins over the static asset gradient (export-at-0,
     // like shapeTrack/colorTracks); the runtime then animates the def. Ids are keyed
     // by renderId so two instances of one symbol never collide.
-    const fillGrad = state.fillGradient ?? asset.style.fillGradient;
+    // A bitmap fill (roadmap 18) is a <pattern> under the fill gradient's id and wins over it.
+    const bitmap = resolveBitmapFill(asset, assetsById);
+    const fillGrad = bitmap ? undefined : state.fillGradient ?? asset.style.fillGradient;
     const strokeGrad = state.strokeGradient ?? asset.style.strokeGradient;
-    if (fillGrad) {
+    if (bitmap) {
+      gradientDefs.push(bitmapFillToSvg(`savig-grad-${leaf.renderId}-fill`, bitmap.fill, bitmap.image));
+    } else if (fillGrad) {
       gradientDefs.push(gradientToSvg(`savig-grad-${leaf.renderId}-fill`, fillGrad));
     }
     if (strokeGrad) {
@@ -655,7 +661,7 @@ function renderLeaf(
       asset.style,
       framePath,
       leaf.renderId,
-      { fill: !!fillGrad, stroke: !!strokeGrad },
+      { fill: !!fillGrad || !!bitmap, stroke: !!strokeGrad },
       state.strokeDashoffset,
       obj.boolean ? boolRings!.slice(1) : asset.shapeType === 'path' ? asset.compoundRings : undefined,
       !!obj.boolean, // forceEvenOdd: a boolean's path always carries evenodd (holes may appear mid-animation)

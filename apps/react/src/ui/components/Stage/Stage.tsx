@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of } from '@savig/engine';
+import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of } from '@savig/engine';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
-import type { CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
+import type { BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
 import { guideSnapTargets, groupBBox, groupAABB, instanceAABB, entityAABB, isSymbolInstance, multiSelectionAABB, objectAABB, resolveObjectAnchor, nodeSnapVertices, type AABB } from '@savig/interaction';
 import { rotateHandleLocal } from '@savig/interaction';
 import { TextEditOverlay } from './TextEditOverlay';
@@ -89,6 +89,22 @@ function GradientEl({ id, g }: { id: string; g: Gradient }) {
     <radialGradient id={id} cx={g.cx} cy={g.cy} r={g.r} fx={g.fx} fy={g.fy}>
       {stops}
     </radialGradient>
+  );
+}
+
+// A bitmap fill's tiling <pattern> (roadmap 18); same markup as the export's bitmapFillToSvg.
+function BitmapPatternEl({ id, fill, image }: { id: string; fill: BitmapFill; image: ImageAsset }) {
+  const tf = bitmapFillTransform(fill);
+  return (
+    <pattern id={id} patternUnits="userSpaceOnUse" width={image.width} height={image.height} patternTransform={tf || undefined}>
+      <image
+        href={image.dataUrl}
+        width={image.width}
+        height={image.height}
+        preserveAspectRatio="none"
+        imageRendering={image.smoothing === false ? 'pixelated' : undefined}
+      />
+    </pattern>
   );
 }
 
@@ -1748,8 +1764,11 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                 // During a gradient-handle drag, preview the in-progress gradient on
                 // the dragged object's paint so the fill/stroke updates live.
                 const dragG = gradientDrag && selectedGradient?.obj.id === o.id ? gradientDrag : null;
-                const fillGrad =
-                  dragG?.property === 'fill'
+                // A bitmap fill (roadmap 18) is a <pattern> under the fill gradient's id, as in the export.
+                const bitmap = resolveBitmapFill(asset, assetsById);
+                const fillGrad = bitmap
+                  ? undefined
+                  : dragG?.property === 'fill'
                     ? dragG.gradient
                     : (sampledObj.fillGradient ?? asset.style.fillGradient);
                 const strokeGrad =
@@ -1811,7 +1830,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                         fillRule={
                           boolRings ? 'evenodd' : asset.compoundRings && asset.compoundRings.length > 0 ? 'evenodd' : undefined
                         }
-                        fill={fillGrad ? paintRef(`savig-grad-${renderId}-fill`) : asset.style.fill}
+                        fill={fillGrad || bitmap ? paintRef(`savig-grad-${renderId}-fill`) : asset.style.fill}
                         {...(widthD !== null
                           ? { stroke: 'none' }
                           : {
@@ -1824,6 +1843,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                       />
                       {widthD !== null && <path data-savig-width="" d={widthD} fill={strokePaint} />}
                       {fillGrad && <GradientEl id={`savig-grad-${renderId}-fill`} g={fillGrad} />}
+                      {bitmap && <BitmapPatternEl id={`savig-grad-${renderId}-fill`} fill={bitmap.fill} image={bitmap.image} />}
                       {strokeGrad && <GradientEl id={`savig-grad-${renderId}-stroke`} g={strokeGrad} />}
                     </g>
                   );
@@ -1846,7 +1866,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                   >
                     <ShapeTag
                       {...geomAttrs}
-                      fill={fillGrad ? paintRef(`savig-grad-${renderId}-fill`) : asset.style.fill}
+                      fill={fillGrad || bitmap ? paintRef(`savig-grad-${renderId}-fill`) : asset.style.fill}
                       stroke={strokeGrad ? paintRef(`savig-grad-${renderId}-stroke`) : asset.style.stroke}
                       strokeWidth={asset.style.strokeWidth}
                       strokeLinecap={asset.style.strokeLinecap}
@@ -1854,6 +1874,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                       {...dashProps}
                     />
                     {fillGrad && <GradientEl id={`savig-grad-${renderId}-fill`} g={fillGrad} />}
+                      {bitmap && <BitmapPatternEl id={`savig-grad-${renderId}-fill`} fill={bitmap.fill} image={bitmap.image} />}
                     {strokeGrad && <GradientEl id={`savig-grad-${renderId}-stroke`} g={strokeGrad} />}
                   </g>
                 );
