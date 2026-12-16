@@ -6,7 +6,7 @@
 import { buildTransform, fmt } from './transform';
 import { sampleObject } from './sample';
 import { interpolate } from './interpolate';
-import { groupTransformPrefix, isGuideInTree, isRenderHidden, groupDescendantIds } from './groupTransform';
+import { groupTransformPrefix, isGuideInTree, isRenderHidden, groupDescendantIds, groupOpacityFactor } from './groupTransform';
 import { isExposedAt } from './frameLayer';
 import { maskChainFor, maskContentRoot, maskDefId, maskStyleOf, type MaskStyle } from './mask';
 import { ownWrapChain } from './filters';
@@ -250,7 +250,8 @@ export function flattenInstances(project: Project, time: number, opts?: FlattenO
       // Inside a button, exposure is always explicit so a player repaints 'visible' when a state
       // brings the content back.
       const exposed = buttonVis === 'hide' ? false : buttonCtx ? (frameExposed ?? true) : frameExposed;
-      const ownOpacity = buttonVis === 'hit' ? 0 : opacity;
+      const layerOpacity = groupOpacityFactor(objects, o, localTime);
+      const ownOpacity = buttonVis === 'hit' ? 0 : layerOpacity === 1 ? opacity : opacity * layerOpacity;
       const groupPrefix = groupTransformPrefix(objects, o, localTime);
       // Root timeline only: a depth / attached layer's camera correction goes outermost.
       const camPrefix = objects === project.objects ? depthPrefix(o) : '';

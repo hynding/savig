@@ -100,6 +100,26 @@ export function groupTransformPrefix(objects: SceneObject[], obj: SceneObject, t
   return parts.reverse().join(' '); // outermost ancestor first
 }
 
+/** Layer opacity (roadmap 18, spec 2026-12-16-layer-opacity-design): the product of `obj`'s group
+ *  ancestors' opacity at `time` (base or keyed), multiplied into every leaf below them the way a
+ *  symbol instance's opacity is. Exactly 1 when every ancestor is opaque, so leaves outside
+ *  translucent groups render unchanged (parity). */
+export function groupOpacityFactor(objects: SceneObject[], obj: SceneObject, time: number): number {
+  let factor = 1;
+  const seen = new Set<string>();
+  let cur = parentGroupOf(objects, obj);
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    const hasTrack = (cur.tracks.opacity?.length ?? 0) > 0 || !!cur.modifiers?.opacity;
+    if (hasTrack || cur.base.opacity !== 1) {
+      const o = sampleObject(cur, time).opacity;
+      factor *= Number.isFinite(o) ? Math.min(1, Math.max(0, o)) : 1;
+    }
+    cur = parentGroupOf(objects, cur);
+  }
+  return factor;
+}
+
 /** Apply a 2D point through `buildTransform`'s matrix: M(p) = (x,y) + a + R(rot)·Sk·S·(p − a). */
 export function mapPoint(
   t: { x: number; y: number; scaleX: number; scaleY: number; rotation: number; skewX?: number; skewY?: number; rotationX?: number; rotationY?: number },

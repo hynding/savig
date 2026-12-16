@@ -233,6 +233,8 @@ export interface InspectorGroupVM {
   kind: 'group';
   id: string;
   name: string;
+  /** Layer opacity (roadmap 18) at the playhead: it fades the whole group, keyed like any property. */
+  opacity: number;
   /** The group's blend mode ('normal' when absent): the subtree composites, then blends. */
   blendMode: 'normal' | BlendMode;
   /** Guides (spec 2026-11-15-bitmap-import): the group (and its subtree) is editor-only. */
@@ -845,7 +847,7 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
   // below, which would throw on a group). Slice 45b.
   if (obj.isGroup) {
     const t = snapToFrame(time, fps);
-    return { kind: 'group', id: obj.id, name: obj.name, blendMode: obj.blendMode ?? 'normal', guide: obj.guide === true, mask: maskVM(obj, objects), filters: filtersVM(obj, t), modifiers: modifiersVM(obj, undefined), shapeTween: shapeTweenVM(obj, t), bone: boneVM(obj, t), buttonStates: buttonStatesVM(s, obj, objects), notes: notesOf(obj) };
+    return { kind: 'group', id: obj.id, name: obj.name, opacity: round(sampleObject(obj, time).opacity), blendMode: obj.blendMode ?? 'normal', guide: obj.guide === true, mask: maskVM(obj, objects), filters: filtersVM(obj, t), modifiers: modifiersVM(obj, undefined), shapeTween: shapeTweenVM(obj, t), bone: boneVM(obj, t), buttonStates: buttonStatesVM(s, obj, objects), notes: notesOf(obj) };
   }
 
   const lockById = buildLockIndex(objects);
