@@ -3,7 +3,7 @@ import { BUILTIN_MOTION_PRESETS } from '@savig/engine';
 import { selectActiveAssetId } from '@savig/editor-state';
 import type { Command, KeyEvent } from './types';
 import { chordMatches } from './chord';
-import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap } from './predicates';
+import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap, canConvertTweenToFrames } from './predicates';
 import { attachSelectedToBone, bindSelectedSkin, toggleLumaMask, toggleMaskInvert, toggleShapeBuilder } from './intents';
 import { commandCapabilities } from './capabilities';
 
@@ -189,6 +189,8 @@ export const COMMANDS: Command[] = [
   // (the keymap's "owned chord" fallback): F5 would otherwise RELOAD the page and drop unsaved work.
   { id: 'anim.newFrameLayer', title: 'New frame-by-frame layer', category: 'Animation', keywords: ['frame by frame', 'flipbook', 'cel', 'layer'], run: (c) => c.state.newFrameLayer() },
   { id: 'anim.convertToFrameLayer', title: 'Convert to frame-by-frame layer', category: 'Animation', when: hasSelection, unavailableHint: 'Select objects', keywords: ['frame by frame', 'flipbook', 'cel', 'layer'], run: (c) => c.state.convertToFrameLayer() },
+  { id: 'anim.convertTweenToFrames', title: 'Convert tween to frame-by-frame', category: 'Animation', when: canConvertTweenToFrames, unavailableHint: 'Select an animated object', keywords: ['frame by frame', 'bake', 'flipbook', 'keys', 'tween', 'convert'], run: (c) => c.state.convertTweenToFrames(1) },
+  { id: 'anim.convertTweenToFramesTwos', title: 'Convert tween to frame-by-frame on twos', category: 'Animation', when: canConvertTweenToFrames, unavailableHint: 'Select an animated object', keywords: ['frame by frame', 'bake', 'twos', 'every other frame', 'tween', 'convert'], run: (c) => c.state.convertTweenToFrames(2) },
   { id: 'anim.insertKeyframe', title: 'Insert keyframe (copy drawing)', category: 'Animation', chord: { key: 'F6' }, preventDefault: true, when: hasFrameLayerTarget, unavailableHint: 'Select a frame-by-frame layer', keywords: ['frame by frame', 'F6'], run: (c) => c.state.insertFrameKeyframe() },
   { id: 'anim.insertBlankKeyframe', title: 'Insert blank keyframe', category: 'Animation', chord: { key: 'F7' }, preventDefault: true, when: hasFrameLayerTarget, unavailableHint: 'Select a frame-by-frame layer', keywords: ['frame by frame', 'F7', 'empty'], run: (c) => c.state.insertBlankFrameKeyframe() },
   { id: 'anim.insertFrame', title: 'Insert frame (hold drawing)', category: 'Animation', chord: { key: 'F5' }, preventDefault: true, when: hasFrameLayerTarget, unavailableHint: 'Select a frame-by-frame layer', keywords: ['frame by frame', 'F5', 'extend', 'hold'], run: (c) => c.state.insertFrames(1) },

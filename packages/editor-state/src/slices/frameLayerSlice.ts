@@ -30,6 +30,8 @@ import {
   snapToFrame,
   unbakeGroupFromChild,
   createFrameLayer,
+  objectsMaxKeyframeTime,
+  convertTweenToFrames as convertTweenToFramesOp,
   withoutFrameKey,
 } from '@savig/engine';
 import type { Asset, FrameLayer, Project, SceneObject, VectorAsset } from '@savig/engine';
@@ -39,7 +41,7 @@ import { pruneOrphanedAssets } from '../autoRebake';
 import { nextZOrder, sceneObjectsOf, withSceneObjects, type EditorState, type SceneScope, type SliceCreator, type StoreGet } from '../store-internals';
 
 type FrameLayerKeys =
-  | 'newFrameLayer' | 'importImageSequence' | 'convertToFrameLayer' | 'insertFrameKeyframe' | 'insertBlankFrameKeyframe'
+  | 'newFrameLayer' | 'importImageSequence' | 'convertToFrameLayer' | 'convertTweenToFrames' | 'insertFrameKeyframe' | 'insertBlankFrameKeyframe'
   | 'insertFrames' | 'removeFrames' | 'clearFrameKeyframe' | 'moveFrameKeyTo' | 'setFrameKeyLabel'
   | 'stepFrameKey' | 'createShapeTween' | 'removeShapeTween' | 'setShapeHints' | 'addShapeHint' | 'removeShapeHints';
 
@@ -199,6 +201,34 @@ export const createFrameLayerSlice: SliceCreator<FrameLayerKeys> = (_set, get) =
     get().pushToast('info', `Imported ${images.length} picture${images.length === 1 ? '' : 's'} as a frame layer.`);
   },
 
+  convertTweenToFrames(every = 1) {
+    const s = get();
+    const project = s.history.present;
+    const scope = selectActiveScope(s);
+    const fps = project.meta.fps;
+    let objects = selectActiveObjects(s);
+    let assets = project.assets;
+    const duration = Math.max(selectEditDuration(s), objectsMaxKeyframeTime(objects));
+    const layerIds: string[] = [];
+    const problems: string[] = [];
+    for (const id of s.selectedObjectIds) {
+      const o = objects.find((x) => x.id === id);
+      if (!o) continue;
+      if (isLockedInTree(o, new Map(objects.map((x) => [x.id, x] as const)))) { problems.push(`${o.name} is locked.`); continue; }
+      const res = convertTweenToFramesOp(objects, assets, id, { fps, every, duration });
+      if (!res.ok) { problems.push(`${o.name}: ${res.reason}`); continue; }
+      objects = res.objects;
+      assets = res.assets;
+      layerIds.push(res.layerId);
+    }
+    if (layerIds.length === 0) {
+      get().pushToast('error', problems[0] ?? 'Select an animated object to convert.');
+      return;
+    }
+    get().commit(pruneOrphanedAssets(project, withSceneObjects({ ...project, assets }, scope, objects)));
+    get().selectObjects(layerIds);
+    if (problems.length > 0) get().pushToast('info', `Some objects weren't converted. ${problems[0]}`);
+  },
   convertToFrameLayer() {
     const s = get();
     const project = s.history.present;
