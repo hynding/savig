@@ -114,3 +114,31 @@ export function addImageSequence(project: Project, input: ImageSequenceInput): {
   });
   return { project: { ...project, assets: [...project.assets, ...assets], objects: [...project.objects, layer, ...objects] }, id };
 }
+
+export interface VideoReferenceInput extends Omit<ImageSequenceInput, 'frames'> {
+  /** Decoded pictures in play order (see core/node `decodeVideo`). */
+  frames: Array<string | Uint8Array>;
+  /** Reference only (default true): a guide layer, drawn in the editor and never exported. */
+  guide?: boolean;
+  /** The clip's sound as a WAV, placed as an audio clip at `start`. */
+  audio?: { bytes: Uint8Array; duration: number; name?: string };
+}
+
+/** Video reference import (roadmap 18, spec 2026-12-16-video-import): decoded pictures become a
+ *  frame layer (like addImageSequence), a guide by default, plus the sound as an audio asset
+ *  `<id>-audio` and a clip. The caller keeps `binaries` with the saved file. */
+export function addVideoReference(project: Project, input: VideoReferenceInput): { project: Project; id: string; audioAssetId?: string; binaries?: Record<string, Uint8Array> } {
+  const added = addImageSequence(project, input);
+  const guide = input.guide ?? true;
+  let next = guide ? setGuide(added.project, [added.id], true) : added.project;
+  if (!input.audio) return { project: next, id: added.id };
+  const audioAssetId = `${added.id}-audio`;
+  if (next.assets.some((a) => a.id === audioAssetId)) throw new Error(`savig/core: asset id "${audioAssetId}" already exists`);
+  const duration = Math.max(0, input.audio.duration);
+  next = {
+    ...next,
+    assets: [...next.assets, { id: audioAssetId, kind: 'audio', name: input.audio.name ?? `${input.name ?? 'Video'} sound`, mimeType: 'audio/wav', duration }],
+    audioClips: [...next.audioClips, { id: `${added.id}-clip`, assetId: audioAssetId, startTime: input.start ?? 0, inPoint: 0, outPoint: duration, volume: 1 }],
+  };
+  return { project: next, id: added.id, audioAssetId, binaries: { [audioAssetId]: input.audio.bytes } };
+}

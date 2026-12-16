@@ -20,6 +20,7 @@ import {
   importLottieInto,
   addImage,
   addImageSequence,
+  addVideoReference,
   setGuide,
   paintBucket,
   erase,
@@ -192,7 +193,7 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo } from '@savig/core/node';
 import { toBase64 } from './base64';
 
 /** A find/find_replace tool's query fields. */
@@ -2273,6 +2274,67 @@ export const tools: ToolDef[] = [
         }),
       );
       return edited(session, `Imported ${frames.length} picture(s) as frame layer "${r.id}"${r.where}.`);
+    },
+  },
+  {
+    name: 'import_video',
+    description:
+      'Import a video as reference footage (like Animate\'s Import Video, for tracing or rotoscoping): it is decoded with ffmpeg ' +
+      '(on PATH or SAVIG_FFMPEG_PATH) into JPEG pictures, one every `every` project frames (1 = every frame, default; 2 = on twos), ' +
+      'placed as a frame-by-frame layer from `start` (s, default 0), the first picture centred unless x/y (top-left) are given. ' +
+      '`guide` (default true) makes it a reference layer: drawn in the editor, never exported. `sound` (default true) adds the clip\'s ' +
+      'sound as an audio clip at the same time. `from`/`length` (s) pick a stretch; `maxWidth` (default 1280) scales pictures down. ' +
+      'At most 600 pictures per import. Returns the layer id.',
+    inputSchema: obj({ path: str, every: num, start: num, from: num, length: num, maxWidth: num, guide: bool, sound: bool, x: num, y: num, id: str, name: str }, ['path']),
+    run(session, a) {
+      const file = a.path as string;
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(readFileSync(checkRead(session.sandbox, file, 'import_video')));
+      } catch (err) {
+        const m = (err as Error).message;
+        return { isError: true, content: [text(/is outside the folders/.test(m) ? m : `import_video: could not read "${file}" (${m})`)] };
+      }
+      const every = Math.max(1, Math.round((a.every as number | undefined) ?? 1));
+      const fps = session.project.meta.fps;
+      const wantSound = (a.sound as boolean | undefined) ?? true;
+      let decoded;
+      try {
+        decoded = decodeVideo(file, bytes, {
+          fps: fps / every,
+          maxWidth: (a.maxWidth as number | undefined) ?? 1280,
+          ...(a.from !== undefined ? { start: a.from as number } : {}),
+          ...(a.length !== undefined ? { duration: a.length as number } : {}),
+          audio: wantSound,
+        });
+      } catch (err) {
+        return { isError: true, content: [text(`import_video: ${(err as Error).message.replace(/^savig\/core: /, '')}`)] };
+      }
+      const name = (a.name as string | undefined) ?? (file.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '') || 'Video');
+      const start = (a.start as number | undefined) ?? 0;
+      const r = addInScene(session, a, (p) =>
+        addVideoReference(p, {
+          frames: decoded.frames, hold: every, start, x: a.x as number | undefined, y: a.y as number | undefined,
+          id: a.id as string | undefined, name, guide: (a.guide as boolean | undefined) ?? true,
+        }),
+      );
+      let sound = '';
+      if (decoded.audio) {
+        // Sound lives on the document's master timeline, whatever scene the pictures went to.
+        const assetId = `${r.id}-audio`;
+        const duration = decoded.audio.duration;
+        session.project = {
+          ...session.project,
+          assets: [...session.project.assets, { id: assetId, kind: 'audio', name: `${name} sound`, mimeType: 'audio/wav', duration }],
+          audioClips: [...session.project.audioClips, { id: `${r.id}-clip`, assetId, startTime: start, inPoint: 0, outPoint: duration, volume: 1 }],
+        };
+        session.binaries = { ...(session.binaries ?? {}), [assetId]: decoded.audio.bytes };
+        sound = ` with ${Math.round(duration * 100) / 100}s of sound (asset "${assetId}")`;
+      } else if (wantSound) {
+        sound = ' (the clip has no sound)';
+      }
+      const guide = ((a.guide as boolean | undefined) ?? true) ? ' as a reference (guide) layer' : '';
+      return edited(session, `Imported ${decoded.frames.length} video picture(s) as frame layer "${r.id}"${guide}${sound}${r.where}.`);
     },
   },
   {

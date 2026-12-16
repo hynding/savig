@@ -37,6 +37,5 @@ Include sound, a picture count preview and a progress bar. Closing it stops ffmp
 
 ## Agents (13/18)
 
-core/node `importVideo` decodes with a system ffmpeg (`SAVIG_FFMPEG_PATH` or PATH) through the same
-argv builders and places the result with the same rules; MCP `import_video`; CLI `savig import`
-accepts videos.
+core `addVideoReference` places decoded pictures and sound; core/node `decodeVideo` decodes with a system ffmpeg (`SAVIG_FFMPEG_PATH` or PATH) through the same
+argv builders; MCP `import_video` (sound saved in the session binaries).
