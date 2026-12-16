@@ -1,0 +1,38 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createKeyframe, createProject, createSceneObject } from '@savig/engine';
+import { store } from './store';
+
+beforeEach(() => {
+  store.getState().newProject();
+  const obj = createSceneObject('a', { id: 'o1', tracks: { x: [createKeyframe(0, 0), createKeyframe(0.5, 10), createKeyframe(1, 50), createKeyframe(2, 100)] } });
+  store.getState().setProject({ ...createProject(), objects: [obj] });
+});
+
+describe('loop playback range', () => {
+  it('turns on over the whole timeline, moves its ends, and turns off', () => {
+    const fps = store.getState().history.present.meta.fps;
+    store.getState().setPlayRange(true);
+    expect(store.getState().playRange).toEqual({ first: 1, last: 2 * fps });
+    store.getState().setPlayRangeFrames(20, 5);
+    expect(store.getState().playRange).toEqual({ first: 5, last: 20 });
+    store.getState().setPlayRange(false);
+    expect(store.getState().playRange).toBeNull();
+    store.getState().setPlayRangeFrames(1, 3); // no-op while off
+    expect(store.getState().playRange).toBeNull();
+  });
+
+  it('takes a selected key range', () => {
+    const fps = store.getState().history.present.meta.fps;
+    store.getState().selectKeyRange({ objectIds: ['o1'], start: 0.4, end: 1.1 });
+    store.getState().setPlayRange(true);
+    expect(store.getState().playRange).toEqual({ first: 0.5 * fps + 1, last: fps });
+  });
+
+  it('never touches the document or its undo history', () => {
+    const before = store.getState().history;
+    store.getState().setPlayRange(true);
+    store.getState().toggleFrameThumbnails();
+    expect(store.getState().history).toBe(before);
+    expect(store.getState().frameThumbnails).toBe(true);
+  });
+});

@@ -291,6 +291,41 @@ export function Timeline() {
           </span>
         )}
         <button
+          className={`${styles.toggle} ${vm.playRange ? styles.on : ''}`}
+          aria-pressed={!!vm.playRange}
+          title="Play range: Play repeats only the frames between the two markers on the ruler"
+          onClick={() => intents.setPlayRange(!vm.playRange)}
+        >
+          Range
+        </button>
+        {vm.playRange && (
+          <span className={styles.multiFrame} role="group" aria-label="Play range frames">
+            <input
+              type="number"
+              min={1}
+              aria-label="Range start frame"
+              value={vm.playRange.first}
+              onChange={(e) => intents.setPlayRangeFrames(Number(e.target.value), vm.playRange!.last)}
+            />
+            –
+            <input
+              type="number"
+              min={1}
+              aria-label="Range end frame"
+              value={vm.playRange.last}
+              onChange={(e) => intents.setPlayRangeFrames(vm.playRange!.first, Number(e.target.value))}
+            />
+          </span>
+        )}
+        <button
+          className={`${styles.toggle} ${vm.frameThumbnails ? styles.on : ''}`}
+          aria-pressed={vm.frameThumbnails}
+          title="Show a picture of each frame-by-frame drawing in its timeline cell"
+          onClick={intents.toggleFrameThumbnails}
+        >
+          Thumbs
+        </button>
+        <button
           className={`${styles.toggle} ${vm.snapEnabled ? styles.on : ''}`}
           aria-pressed={vm.snapEnabled}
           onClick={intents.toggleSnap}
@@ -381,6 +416,15 @@ export function Timeline() {
                   {n + 1}
                 </span>
               ))}
+          {vm.playRange && (
+            <PlayRangeBand
+              range={vm.playRange}
+              fps={vm.fps}
+              timeToX={timeToX}
+              xToTime={xToTime}
+              onChange={intents.setPlayRangeFrames}
+            />
+          )}
           {vm.markers.map((m) => (
             // Named moments (roadmap 15 slice 7): a flag on the ruler; click jumps the playhead there.
             <span
@@ -481,7 +525,7 @@ export function Timeline() {
                 {row.name}
               </div>
               {row.frameLayer ? (
-                <FrameStrip layerId={row.id} strip={row.frameLayer} fps={vm.fps} locked={row.locked} intents={intents} />
+                <FrameStrip layerId={row.id} strip={row.frameLayer} fps={vm.fps} locked={row.locked} intents={intents} thumbnails={vm.frameThumbnails} />
               ) : (
               <div className={styles.lane} data-lane-row={row.id} data-locked={row.locked ? 'true' : undefined}>
                 {row.inKeySelection && vm.keySelection && (
@@ -651,3 +695,64 @@ export function Timeline() {
     </div>
   );
 }
+
+/** The loop playback range on the ruler (roadmap 19): a band over frames first..last with a
+ *  draggable handle at each end (frame-snapped; a handle press never scrubs). */
+function PlayRangeBand({
+  range,
+  fps,
+  timeToX,
+  xToTime,
+  onChange,
+}: {
+  range: { first: number; last: number };
+  fps: number;
+  timeToX: (t: number) => number;
+  xToTime: (x: number) => number;
+  onChange: (first: number, last: number) => void;
+}) {
+  const start = (range.first - 1) / fps;
+  const end = range.last / fps;
+  const drag = (which: 'first' | 'last') => (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const ruler = e.currentTarget.parentElement!;
+    const move = (ev: PointerEvent) => {
+      const t = Math.max(0, xToTime(ev.clientX - ruler.getBoundingClientRect().left));
+      if (which === 'first') onChange(Math.min(Math.round(t * fps) + 1, range.last), range.last);
+      else onChange(range.first, Math.max(Math.round(t * fps), range.first));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  return (
+    <>
+      <span
+        className={styles.playRange}
+        data-testid="play-range"
+        aria-hidden
+        style={{ left: `${timeToX(start)}px`, width: `${Math.max(0, timeToX(end) - timeToX(start))}px` }}
+      />
+      <span
+        className={`${styles.playRangeHandle} ${styles.playRangeStart}`}
+        data-testid="play-range-start"
+        title={`Play range start (frame ${range.first}); drag to move`}
+        style={{ left: `${timeToX(start)}px` }}
+        onPointerDown={drag('first')}
+      />
+      <span
+        className={`${styles.playRangeHandle} ${styles.playRangeEnd}`}
+        data-testid="play-range-end"
+        title={`Play range end (frame ${range.last}); drag to move`}
+        style={{ left: `${timeToX(end)}px` }}
+        onPointerDown={drag('last')}
+      />
+    </>
+  );
+}
+

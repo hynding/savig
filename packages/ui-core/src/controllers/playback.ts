@@ -19,6 +19,23 @@ import type { EditorState } from '@savig/editor-state';
  *  scene across boundaries. Flag off ⇒ byte-identical legacy per-scene playback. */
 const isMasterRun = (s: EditorState): boolean => s.masterPreview && Boolean(s.history.present.scenes);
 
+/** The loop playback range (roadmap 19) in seconds, [start, end), clamped to the timeline; null
+ *  when off, empty, or while master preview runs the whole movie. */
+export function playRangeSeconds(s: EditorState): { start: number; end: number } | null {
+  if (!s.playRange || isMasterRun(s)) return null;
+  const fps = s.history.present.meta.fps;
+  const duration = selectEditDuration(s);
+  const start = Math.max(0, (s.playRange.first - 1) / fps);
+  const end = Math.min(duration, s.playRange.last / fps);
+  return end - start > 1e-9 ? { start, end } : null;
+}
+
+/** Wrap a time that ran past the range's end back into [start, end). */
+export function wrapIntoRange(time: number, range: { start: number; end: number }): number {
+  if (time < range.end) return time;
+  return range.start + ((time - range.start) % (range.end - range.start));
+}
+
 export interface PlaybackTransport {
   start: (project: Project, binaries: Record<string, Uint8Array>, time: number) => void | Promise<void>;
   stop: () => void;
@@ -50,10 +67,27 @@ export function makePlaybackController(store: PlaybackStore) {
     const master = isMasterRun(s);
     const duration = master ? selectMasterDuration(s) : selectEditDuration(s);
     const loop = project.meta.loop;
+    const range = playRangeSeconds(s);
     const audioPos = d.transport.position();
 
     let next: ClockState;
-    if (audioPos !== null) {
+    if (range) {
+      // Loop playback range: always loops between its ends, whatever the project's loop flag.
+      let time: number;
+      if (audioPos !== null) {
+        time = audioPos;
+        if (time >= range.end) {
+          time = wrapIntoRange(time, range);
+          d.transport.stop();
+          void d.transport.start(project, s.binaries, time);
+        }
+        next = { time, playing: true, lastTimestamp: null };
+      } else {
+        const raw = advance(clock, tMs / 1000, Number.MAX_VALUE, false);
+        time = wrapIntoRange(raw.time, range);
+        next = { ...raw, time };
+      }
+    } else if (audioPos !== null) {
       // Audio is master: derive the visual time from the audio clock.
       let time = audioPos;
       let stillPlaying = true;
@@ -99,7 +133,10 @@ export function makePlaybackController(store: PlaybackStore) {
       const master = isMasterRun(start);
       const duration = master ? selectMasterDuration(start) : selectEditDuration(start);
       const current = master ? selectMasterTime(start) : start.time;
-      const time = duration > 0 && current >= duration - 1e-9 ? 0 : current;
+      const range = playRangeSeconds(start);
+      const time = range
+        ? current < range.start - 1e-9 || current >= range.end - 1e-9 ? range.start : current
+        : duration > 0 && current >= duration - 1e-9 ? 0 : current;
       if (time !== current) {
         if (master) start.seekMaster(time);
         else store.setState({ time });

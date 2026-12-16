@@ -1,4 +1,4 @@
-import type { Asset, Project, ProjectMeta, Scene, SymbolAsset } from '@savig/engine';
+import type { Asset, Project, ProjectMeta, Scene, SceneObject, SymbolAsset } from '@savig/engine';
 import { renderSvgDocument } from '@savig/services/export/renderDocument';
 import { sceneContentAABB } from '@savig/interaction';
 
@@ -33,4 +33,31 @@ export function symbolThumbnailSvg(symbol: SymbolAsset, assets: Asset[], meta: P
  *  execution risk (defense-in-depth atop the escaping in renderSvgDocument). */
 export function svgDataUri(svg: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/** SVG markup for one frame-by-frame key's drawing (roadmap 19 timeline thumbnails): the layer's
+ *  children filed under `keyId` and everything inside them, framed to their bounds. Null when the
+ *  key holds nothing drawable. */
+export function frameKeyThumbnailSvg(layerId: string, keyId: string, objects: SceneObject[], assets: Asset[], meta: ProjectMeta): string | null {
+  const keep = new Set(objects.filter((o) => o.parentId === layerId && o.frameKeyId === keyId).map((o) => o.id));
+  if (!keep.size) return null;
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const o of objects) {
+      if (o.parentId && keep.has(o.parentId) && !keep.has(o.id)) {
+        keep.add(o.id);
+        grew = true;
+      }
+    }
+  }
+  const picked = objects
+    .filter((o) => keep.has(o.id))
+    .map((o) => {
+      if (o.parentId !== layerId) return o;
+      const top = { ...o };
+      delete top.parentId;
+      delete top.frameKeyId;
+      return top;
+    });
+  return symbolThumbnailSvg({ id: `thumb-${keyId}`, kind: 'symbol', name: '', objects: picked } as SymbolAsset, assets, meta);
 }

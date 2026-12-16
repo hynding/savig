@@ -3,8 +3,11 @@
 // key's start, label flags, and an end marker. Click a cell → seek + target the layer; drag a key
 // dot → moveFrameKeyTo; right-click → the F5/F6/F7 verbs plus a label field. Pixel mapping stays
 // here (scale.ts), the data comes from the pure TimelineFrameLayerVM.
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { snapToFrame } from '@savig/engine';
+import { selectActiveObjects } from '@savig/editor-state';
+import { useEditor } from '../../store/store';
+import { frameKeyThumbnailSvg, svgDataUri } from '../AssetPanel/thumbnailSvg';
 import type { TimelineFrameLayerVM, timelineIntents } from '@savig/ui-core';
 import { useTimelineScale } from './scale';
 import styles from './Timeline.module.css';
@@ -17,6 +20,8 @@ interface Props {
   fps: number;
   locked: boolean;
   intents: Intents;
+  /** Show a picture of each key's drawing in its span (roadmap 19). */
+  thumbnails?: boolean;
 }
 
 interface Menu {
@@ -32,7 +37,7 @@ interface Menu {
 
 const EPS = 1e-6;
 
-export function FrameStrip({ layerId, strip, fps, locked, intents }: Props) {
+export function FrameStrip({ layerId, strip, fps, locked, intents, thumbnails }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const { timeToX, xToTime, frameTickBackground } = useTimelineScale();
   const laneRef = useRef<HTMLDivElement | null>(null);
@@ -131,6 +136,7 @@ export function FrameStrip({ layerId, strip, fps, locked, intents }: Props) {
             style={{ left: `${timeToX(k.time + 0.5 / fps) + 6}px`, width: `${Math.max(0, timeToX(k.end - k.time) - 12)}px` }}
           />
         ))}
+      {thumbnails && <FrameThumbs layerId={layerId} strip={strip} fps={fps} timeToX={timeToX} />}
       <div className={styles.frameEnd} data-testid={`frame-end-${layerId}`} style={{ left: `${timeToX(strip.end)}px` }} />
       {strip.keys.map((k) => (
         <div
@@ -196,3 +202,41 @@ export function FrameStrip({ layerId, strip, fps, locked, intents }: Props) {
     </div>
   );
 }
+
+/** Thumbnails of each filled key's drawing (roadmap 19), drawn after its dot when the span has
+ *  room. Rendered as <img> data URIs so their SVG ids stay out of the live document. */
+const FrameThumbs = memo(function FrameThumbs({ layerId, strip, fps, timeToX }: { layerId: string; strip: TimelineFrameLayerVM; fps: number; timeToX: (t: number) => number }) {
+  const objects = useEditor(selectActiveObjects);
+  const assets = useEditor((s) => s.history.present.assets);
+  const meta = useEditor((s) => s.history.present.meta);
+  const uris = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const k of strip.keys) {
+      if (k.blank) continue;
+      const svg = frameKeyThumbnailSvg(layerId, k.id, objects, assets, meta);
+      if (svg) out.set(k.id, svgDataUri(svg));
+    }
+    return out;
+  }, [layerId, strip.keys, objects, assets, meta]);
+  return (
+    <>
+      {strip.keys.map((k) => {
+        const uri = uris.get(k.id);
+        const room = timeToX(k.end - k.time) - 8;
+        if (!uri || room < 10) return null;
+        return (
+          <img
+            key={`thumb-${k.id}`}
+            className={styles.frameThumb}
+            src={uri}
+            alt=""
+            aria-hidden
+            data-testid={`frame-thumb-${k.id}`}
+            style={{ left: `${timeToX(k.time) + 6}px`, width: `${Math.min(room, timeToX(4 / fps), 48)}px` }}
+          />
+        );
+      })}
+    </>
+  );
+});
+
