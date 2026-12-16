@@ -44,21 +44,21 @@ test('a format 12 file opens upgraded, with a notice, and About describes it', a
   await page.goto('/');
   await drop(page, 'Old.savig', savig({ version: 12 }));
   await expect(page).toHaveTitle('Old — Savig');
-  await expect(page.getByRole('status')).toContainText('Upgraded from file format 12.0.0 to 13.5.0');
+  await expect(page.getByRole('status')).toContainText('Upgraded from file format 12.0.0 to 13.6.0');
 
   const about = await openAbout(page);
   await expect(about).toContainText('Savig 1.0.0');
-  await expect(about).toContainText('File format 13.5.0');
-  await expect(about).toContainText('Old.savig: format 12.0.0, saved before Savig 1.0. Upgraded to 13.5.0 on open; not saved yet.');
+  await expect(about).toContainText('File format 13.6.0');
+  await expect(about).toContainText('Old.savig: format 12.0.0, saved before Savig 1.0. Upgraded to 13.6.0 on open; not saved yet.');
   await page.keyboard.press('Escape');
   await expect(about).toBeHidden();
 });
 
 test('a newer minor opens with a warning; a newer major is refused and keeps the current document', async ({ page }) => {
   await page.goto('/');
-  await drop(page, 'Newer.savig', savig({ version: 13, format: '13.6.0', savedWith: '1.7.2' }));
+  await drop(page, 'Newer.savig', savig({ version: 13, format: '13.7.0', savedWith: '1.7.2' }));
   await expect(page).toHaveTitle('Newer — Savig');
-  await expect(page.getByRole('status')).toContainText('This file uses format 13.6.0 (saved by Savig 1.7.2), newer than this Savig (1.0.0)');
+  await expect(page.getByRole('status')).toContainText('This file uses format 13.7.0 (saved by Savig 1.7.2), newer than this Savig (1.0.0)');
 
   await drop(page, 'Future.savig', savig({ version: 14, format: '14.0.0', savedWith: '2.0.0' }));
   await expect(page.getByRole('status')).toContainText('This file was saved by Savig 2.0.0 (file format 14.0.0). This version of Savig (1.0.0) opens format 13 and older.');

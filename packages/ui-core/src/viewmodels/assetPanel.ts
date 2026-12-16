@@ -19,7 +19,7 @@
 //    which just stashes the symbol id via `dataTransfer` for the Stage drop target — slice 5's
 //    drag-to-place). These are an L2 controller concern — extracting them now would risk
 //    entangling pointer/file state with this VM.
-import { countSymbolInstances, naturalCompare, symbolContains } from '@savig/engine';
+import { countSymbolInstances, libraryUseCounts, naturalCompare, symbolContains, unusedLibraryItems } from '@savig/engine';
 import type { Asset, DataAsset, ImageAsset, ProjectMeta, SymbolAsset } from '@savig/engine';
 import { selectActiveAssetId } from '@savig/editor-state';
 import type { EditorState, Toast } from '@savig/editor-state';
@@ -28,12 +28,22 @@ export interface AssetPanelLibraryRowVM {
   id: string;
   name: string;
   kind: 'svg' | 'audio' | 'image' | 'data';
+  /** Objects, clips and drivers using it, anywhere (roadmap 17 library). */
+  uses: number;
+  /** Nothing on the timeline reaches it (Delete Unused removes it). */
+  unused: boolean;
+  /** Position in the project's asset list (the library's natural order). */
+  order: number;
 }
 
 export interface AssetPanelSymbolRowVM {
   id: string;
   name: string;
   instanceCount: number;
+  /** Same as instanceCount (kept for the generic library view). */
+  uses: number;
+  unused: boolean;
+  order: number;
   /** Placing this symbol would create a containment cycle (only reachable while editing inside
    *  a symbol) — the place button is disabled and shows a "would create a containment cycle"
    *  tooltip when true. */
@@ -67,12 +77,17 @@ export interface AssetPanelVM {
   /** Raw project assets — passed through for the component's thumbnail rendering. */
   assets: Asset[];
   meta: ProjectMeta;
+  /** How many library items nothing on the timeline reaches. */
+  unusedCount: number;
 }
 
 export function assetPanelViewModel(s: EditorState): AssetPanelVM {
   const present = s.history.present;
   const { objects, assets, scenes, meta } = present;
   const activeAssetId = selectActiveAssetId(s);
+  const uses = libraryUseCounts(present);
+  const unused = new Set(unusedLibraryItems(present));
+  const orderOf = new Map(assets.map((a, i) => [a.id, i] as const));
 
   const folderList = present.libraryFolders ?? [];
   const folderIds = new Set(folderList.map((f) => f.id));
@@ -81,7 +96,10 @@ export function assetPanelViewModel(s: EditorState): AssetPanelVM {
 
   const assetRows = assets
     .filter((a): a is Asset & { kind: 'svg' | 'audio' | 'image' | 'data' } => a.kind === 'svg' || a.kind === 'audio' || a.kind === 'image' || a.kind === 'data')
-    .map((a) => ({ row: { id: a.id, name: a.name, kind: a.kind } as AssetPanelLibraryRowVM, place: placeOf(a.folderId) }));
+    .map((a) => ({
+      row: { id: a.id, name: a.name, kind: a.kind, uses: uses.get(a.id) ?? 0, unused: unused.has(a.id), order: orderOf.get(a.id)! } as AssetPanelLibraryRowVM,
+      place: placeOf(a.folderId),
+    }));
 
   const symbolRows = assets
     .filter((a): a is SymbolAsset => a.kind === 'symbol')
@@ -90,6 +108,9 @@ export function assetPanelViewModel(s: EditorState): AssetPanelVM {
         id: sym.id,
         name: sym.name,
         instanceCount: countSymbolInstances(sym.id, { objects, assets, scenes }),
+        uses: uses.get(sym.id) ?? 0,
+        unused: unused.has(sym.id),
+        order: orderOf.get(sym.id)!,
         cyclic: !!activeAssetId && (sym.id === activeAssetId || symbolContains(sym.id, activeAssetId, assets)),
         symbol: sym,
       } as AssetPanelSymbolRowVM,
@@ -112,7 +133,46 @@ export function assetPanelViewModel(s: EditorState): AssetPanelVM {
 
   const libraryAssets = assetRows.filter((r) => r.place === '').map((r) => r.row);
   const symbols = symbolRows.filter((r) => r.place === '').map((r) => r.row);
-  return { libraryAssets, symbols, folders: build('', new Set()), assets, meta };
+  return { libraryAssets, symbols, folders: build('', new Set()), assets, meta, unusedCount: unused.size };
+}
+
+/** How the Library panel lists items (roadmap 17): a name search, a sort and an unused-only filter.
+ *  View state, never saved. */
+export interface LibraryViewOptions {
+  query?: string;
+  sort?: 'order' | 'name' | 'kind' | 'uses';
+  unusedOnly?: boolean;
+}
+
+/** The panel VM narrowed and sorted for display. Folders stay when they hold a match (or their
+ *  name matches the search), and their counts then show the matches inside. */
+export function libraryView(vm: AssetPanelVM, opts: LibraryViewOptions): AssetPanelVM {
+  const q = opts.query?.trim().toLowerCase() ?? '';
+  const sort = opts.sort ?? 'order';
+  if (!q && sort === 'order' && !opts.unusedOnly) return vm;
+  const keep = (r: { name: string; unused: boolean }) => (!q || r.name.toLowerCase().includes(q)) && (!opts.unusedOnly || r.unused);
+  const kindOf = (r: AssetPanelLibraryRowVM | AssetPanelSymbolRowVM) => ('kind' in r ? r.kind : 'symbol');
+  const cmp = (a: AssetPanelLibraryRowVM | AssetPanelSymbolRowVM, b: AssetPanelLibraryRowVM | AssetPanelSymbolRowVM) =>
+    sort === 'name' ? naturalCompare(a.name, b.name) || a.order - b.order
+    : sort === 'kind' ? kindOf(a).localeCompare(kindOf(b)) || naturalCompare(a.name, b.name)
+    : sort === 'uses' ? b.uses - a.uses || naturalCompare(a.name, b.name)
+    : a.order - b.order;
+  const rows = <T extends AssetPanelLibraryRowVM | AssetPanelSymbolRowVM>(list: T[]) => list.filter(keep).sort(cmp);
+  const folder = (f: AssetPanelFolderVM): AssetPanelFolderVM | null => {
+    const nameHit = !!q && !opts.unusedOnly && f.name.toLowerCase().includes(q);
+    const inner = nameHit ? f.folders : f.folders.map(folder).filter((x): x is AssetPanelFolderVM => x !== null);
+    const assets = nameHit ? [...f.assets].sort(cmp) : rows(f.assets);
+    const symbols = nameHit ? [...f.symbols].sort(cmp) : rows(f.symbols);
+    const itemCount = assets.length + symbols.length + inner.reduce((n, c) => n + c.itemCount, 0);
+    if (!nameHit && itemCount === 0) return null;
+    return { ...f, folders: inner, assets, symbols, itemCount };
+  };
+  return {
+    ...vm,
+    libraryAssets: rows(vm.libraryAssets),
+    symbols: rows(vm.symbols),
+    folders: vm.folders.map(folder).filter((x): x is AssetPanelFolderVM => x !== null),
+  };
 }
 
 /** The minimal shape `assetPanelIntents` needs from the vanilla `@savig/editor-state` store —
@@ -141,5 +201,10 @@ export function assetPanelIntents(store: AssetPanelStore) {
     renameLibraryFolder: (folderId: string, name: string) => s().renameLibraryFolder(folderId, name),
     deleteLibraryFolder: (folderId: string) => s().deleteLibraryFolder(folderId),
     moveToLibraryFolder: (ids: string[], folderId: string | null) => s().moveToLibraryFolder(ids, folderId),
+    duplicateSymbol: (symId: string) => s().duplicateSymbol(symId),
+    newSymbol: (name?: string, folderId?: string | null) => s().newSymbol(name, folderId),
+    deleteUnusedItems: () => s().deleteUnusedItems(),
+    replaceBitmap: (imageId: string, image: Pick<ImageAsset, 'dataUrl' | 'mimeType' | 'width' | 'height'> & { name?: string }) => s().replaceBitmap(imageId, image),
+    setBitmapSmoothing: (imageId: string, smoothing: boolean) => s().setBitmapSmoothing(imageId, smoothing),
   };
 }

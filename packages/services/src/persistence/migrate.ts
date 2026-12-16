@@ -73,6 +73,8 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.5.0: HTML publish settings (Project.publish). An older 13.x build ignores them and exports
   // the original bundle.
   { to: '13.5.0', note: 'HTML publish settings', up: stampOnly },
+  // 13.6.0: bitmap smoothing (ImageAsset.smoothing: false). An older 13.x build smooths every bitmap.
+  { to: '13.6.0', note: 'Bitmap smoothing', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

@@ -5,6 +5,7 @@ import { createProject, createVectorAsset, createSceneObject } from '@savig/engi
 import type { PathData } from '@savig/engine';
 import { addRect, addEllipse, addPath, addText, setKeyframe, setTrimKeyframe } from '../build';
 import { renderFrameSvg, renderFramePng, renderFrameRgba, renderThumbnail, renderFrames } from './render';
+import { encodePng } from './spriteSheet';
 
 const PNG_MAGIC = [137, 80, 78, 71];
 
@@ -308,6 +309,29 @@ describe('core/render bitmap images and guides', () => {
   it('a guide image is not drawn', () => {
     const img = renderFrameRgba(withImage(true), 0);
     expect(px(img, 10, 10)).toEqual([255, 255, 255]);
+  });
+});
+
+describe('bitmap smoothing in the raster (roadmap 17 library)', () => {
+  // A 2×1 bitmap, red | blue, stretched to 100×50: smoothed, the middle blends; sharp, it doesn't.
+  const pngOf = (w: number, h: number, rgba: number[]) => `data:image/png;base64,${Buffer.from(encodePng(w, h, new Uint8Array(rgba))).toString('base64')}`;
+  const RB = pngOf(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
+  const px = (img: { width: number; pixels: Uint8Array }, x: number, y: number) => Array.from(img.pixels.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3));
+  function doc(smoothing?: false) {
+    const p = createProject({ width: 100, height: 50 });
+    p.assets.push({ id: 'img', kind: 'image', name: 'RB', mimeType: 'image/png', dataUrl: RB, width: 100, height: 50, ...(smoothing === false ? { smoothing } : {}) });
+    p.objects.push(createSceneObject('img', { id: 'photo', anchorX: 50, anchorY: 25 }));
+    return p;
+  }
+
+  it('smoothing off keeps the pixels sharp; on (the default) blends them', () => {
+    const sharp = renderFrameRgba(doc(false), 0);
+    expect(px(sharp, 45, 25)).toEqual([255, 0, 0]);
+    expect(px(sharp, 55, 25)).toEqual([0, 0, 255]);
+    const smooth = renderFrameRgba(doc(), 0);
+    const mid = px(smooth, 45, 25);
+    expect(mid[0]).toBeLessThan(255);
+    expect(mid[2]).toBeGreaterThan(0);
   });
 });
 

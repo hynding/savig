@@ -64,7 +64,7 @@ describe('mcp/document tools', () => {
     const s = fresh();
     const r = run(s, 'open_file', { path: join(dir, 'old.savig') });
     expect(s.project.meta.version).toBe(13);
-    expect(textOf(r)).toContain('Upgraded from file format 9.0.0 to 13.5.0');
+    expect(textOf(r)).toContain('Upgraded from file format 9.0.0 to 13.6.0');
   });
 
   it('migrate_file checks, upgrades in place with a backup, and leaves the session alone', () => {
@@ -74,7 +74,7 @@ describe('mcp/document tools', () => {
     writeFileSync(path, zipSync({ 'project.json': strToU8(JSON.stringify({ ...old, meta: { ...old.meta, version: 12 } })) }));
     const s = withShapes();
     const before = s.project;
-    expect(textOf(run(s, 'migrate_file', { path, check: true }))).toContain('format 12.0.0: older than 13.5.0');
+    expect(textOf(run(s, 'migrate_file', { path, check: true }))).toContain('format 12.0.0: older than 13.6.0');
     const r = run(s, 'migrate_file', { path });
     expect(textOf(r)).toContain(`Kept the old file as ${join(dir, 'old.v12.savig')}`);
     expect(loadSavig(new Uint8Array(readFileSync(path))).versionReport?.status).toBe('current');

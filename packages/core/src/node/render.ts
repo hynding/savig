@@ -77,7 +77,10 @@ function renderImage(svg: string, opts?: RasterOpts) {
     : opts?.height
       ? ({ mode: 'height', value: opts.height } as const)
       : ({ mode: 'original' } as const);
-  return new Resvg(svg, { fitTo, background: opts?.background ?? 'white' }).render();
+  // Bitmap smoothing off (roadmap 17): browsers read image-rendering="pixelated"; resvg only knows
+  // the SVG 1.1 keyword for nearest-neighbour scaling.
+  const forResvg = svg.includes('image-rendering="pixelated"') ? svg.replaceAll('image-rendering="pixelated"', 'image-rendering="optimizeSpeed"') : svg;
+  return new Resvg(forResvg, { fitTo, background: opts?.background ?? 'white' }).render();
 }
 
 /** Render the project at `time` (seconds) to a PNG. */

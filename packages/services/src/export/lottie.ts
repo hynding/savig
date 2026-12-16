@@ -290,6 +290,7 @@ function sampleLeaf(ctx: SampleContext, leaf: InstanceLeaf, warn: Warnings): Lea
   const maskId = leaf.maskChain?.length ? leaf.maskChain[leaf.maskChain.length - 1] : undefined;
   if (leaf.maskChain && leaf.maskChain.length > 1) warn.add(`"${obj.name}" is under more than one mask; the Lottie export applies only the innermost.`);
   if (asset.kind === 'image') {
+    if (asset.smoothing === false) warn.add(`"${asset.name}" draws sharp pixels (smoothing off); Lottie players smooth bitmaps.`);
     const state = sampleObject(obj, leaf.localTime);
     const { anchorX, anchorY } = resolveAnchor(obj, state, undefined); // as renderDocument places image assets
     const matrix = parseTransform(`${ctx.camera} ${leaf.transformPrefix} ${buildTransform(state, anchorX, anchorY)}`);
