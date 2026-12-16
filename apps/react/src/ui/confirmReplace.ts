@@ -36,3 +36,45 @@ export async function requestNewProject(): Promise<void> {
     useEditor.getState().newProject();
   }
 }
+
+/** Close a document tab (roadmap 18): bring it forward and offer to save it when it has unsaved
+ *  changes (desktop: Save / Don't Save / Cancel; web: a confirm), then close it. */
+export async function requestCloseTab(id = useEditor.getState().activeDocumentId): Promise<boolean> {
+  const s0 = useEditor.getState();
+  if (!s0.documentTabs.some((t) => t.id === id)) return false;
+  if (id !== s0.activeDocumentId) {
+    const tab = s0.documentTabs.find((t) => t.id === id);
+    const snap = tab?.snapshot;
+    const dirty = !!snap && snap.history.present !== snap.savedProject;
+    if (!dirty) {
+      s0.closeDocumentTab(id);
+      return true;
+    }
+    s0.switchDocumentTab(id);
+  }
+  const s = useEditor.getState();
+  if (selectDocumentDirty(s)) {
+    const ok = platformHost().askToSaveChanges
+      ? await confirmDiscardChanges()
+      : await platformHost().confirm(`Close "${documentTitleVM(s).name}" without saving it?`);
+    if (!ok) return false;
+  }
+  useEditor.getState().closeDocumentTab(id);
+  return true;
+}
+
+/** Before the window closes (desktop): every tab with unsaved changes is brought forward in turn
+ *  and offered a save; Cancel on any keeps the window open. */
+export async function confirmDiscardAllChanges(): Promise<boolean> {
+  const tabs = useEditor.getState().documentTabs.map((t) => t.id);
+  for (const id of tabs) {
+    const s = useEditor.getState();
+    const tab = s.documentTabs.find((t) => t.id === id);
+    if (!tab) continue;
+    const dirty = tab.snapshot ? tab.snapshot.history.present !== tab.snapshot.savedProject : selectDocumentDirty(s);
+    if (!dirty) continue;
+    if (tab.snapshot) s.switchDocumentTab(id);
+    if (!(await confirmDiscardChanges())) return false;
+  }
+  return true;
+}

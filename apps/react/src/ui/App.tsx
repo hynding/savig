@@ -20,6 +20,7 @@ import { setTextRunMeasurer } from '@savig/engine';
 import { domCharStarts } from './text/textOutline';
 import { domTextMeasurer, domTextRunWidth } from './text/measureText';
 import { FileToolbar } from './components/FileToolbar/FileToolbar';
+import { DocumentTabs } from './components/DocumentTabs/DocumentTabs';
 import { TransportControls } from './components/TransportControls/TransportControls';
 import { ToolPalette } from './components/Toolbar/ToolPalette';
 import { PrimitiveOptions } from './components/Toolbar/PrimitiveOptions';
@@ -165,6 +166,7 @@ export function App() {
         <HistoryPanel />
       </section>
       <section className={styles.stage} aria-label="Stage">
+        <DocumentTabs />
         <EditBreadcrumb />
         <Stage nodes={nodesRef.current} />
         <FindPanel />

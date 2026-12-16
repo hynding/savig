@@ -2,10 +2,10 @@
 // changes, opens files the OS hands the app, and answers the close prompt. Started once from
 // main.tsx when the preload bridge is present; the web never loads any of this behaviour.
 import type { SavigDesktopBridge } from '@savig/services';
-import { selectDocumentDirty } from '@savig/editor-state';
+import { selectAnyDocumentDirty, selectDocumentDirty } from '@savig/editor-state';
 import { useEditor } from './store/store';
 import { openFileAsDocument } from './fileOps';
-import { confirmDiscardChanges } from './confirmReplace';
+import { confirmDiscardAllChanges } from './confirmReplace';
 import { whenAutosaveRecovered } from './hooks/useAutosave';
 import { createEditorAgentHost } from './agentBridgeHost';
 
@@ -14,7 +14,7 @@ export function startDesktopIntegration(bridge: SavigDesktopBridge, whenRecovere
   let last = '';
   const push = (): void => {
     const s = useEditor.getState();
-    const state = { dirty: selectDocumentDirty(s), ...(s.documentFile?.path ? { path: s.documentFile.path } : {}) };
+    const state = { dirty: selectAnyDocumentDirty(s), ...(s.documentFile?.path ? { path: s.documentFile.path } : {}) };
     const key = JSON.stringify(state);
     if (key === last) return;
     last = key;
@@ -35,7 +35,7 @@ export function startDesktopIntegration(bridge: SavigDesktopBridge, whenRecovere
 
   // Closing with unsaved changes: Save / Don't Save / Cancel, then let the close go ahead.
   const unsubClose = bridge.onCloseRequested(() => {
-    void confirmDiscardChanges().then((ok) => {
+    void confirmDiscardAllChanges().then((ok) => {
       if (ok) bridge.closeConfirmed();
     });
   });

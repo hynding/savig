@@ -16,6 +16,8 @@ import { renderProjectDocument } from '@savig/services/export/renderDocument';
 import { renderAnimatedSvgDocument } from '@savig/services/export/animatedSvg';
 import { renderCssSvgDocument } from '@savig/services/export/cssSvg';
 import { FORMAT_VERSION, SAVIG_VERSION, createProject, createSceneObject } from '@savig/engine';
+import type { Project } from '@savig/engine';
+import type { DocumentFile } from '@savig/editor-state';
 import { useEditor } from './store/store';
 import { importLottieIntoDocument } from './components/AssetPanel/importLottieFile';
 import { confirmDiscardChanges, confirmReplaceProject } from './confirmReplace';
@@ -68,12 +70,13 @@ export async function saveProject(opts: { saveAs?: boolean } = {}): Promise<bool
  *  or a plain SVG — wrapped as a new single-asset project (spec goal 3). The wrapped asset
  *  keeps any safe SMIL (sanitizer), so an animated SVG plays as a black box immediately.
  *  Where the platform has real documents (desktop), unsaved changes are offered a save first. */
-export async function openProject(): Promise<void> {
+export async function openProject(opts: { newTab?: boolean } = {}): Promise<void> {
   try {
-    if (!(await confirmDiscardChanges())) return;
+    // A new tab replaces nothing, so there is nothing to offer to save.
+    if (!opts.newTab && !(await confirmDiscardChanges())) return;
     const picked = await platformHost().openFile({ accept: ['.savig', '.svg', '.json', '.lottie'] });
     if (!picked) return;
-    loadPickedFile(picked);
+    loadPickedFile(picked, opts.newTab);
   } catch (err) {
     useEditor.getState().pushToast('error', (err as Error).message);
   }
@@ -98,8 +101,11 @@ export async function openDroppedProject(file: File): Promise<boolean> {
   return openFileAsDocument({ name: file.name, bytes }, { ask: true });
 }
 
-function loadPickedFile(picked: PickedFile): void {
+function loadPickedFile(picked: PickedFile, newTab = false): void {
   const opened = loadProjectOrSvg(picked.bytes);
+  // Document tabs (roadmap 18): the same document, placed in a new tab instead of this one.
+  const place = (project: Project, binaries: Record<string, Uint8Array>, file?: DocumentFile) =>
+    newTab ? useEditor.getState().openDocumentTab(project, binaries, file) : useEditor.getState().setProject(project, binaries, file);
   if (opened.kind === 'project') {
     // An animated SVG with an embedded project opens as a new, unsaved document; a .savig is
     // the document itself.
@@ -114,7 +120,7 @@ function loadPickedFile(picked: PickedFile): void {
           ...(upgradedMajor ? { upgradedFrom: report.fileFormat } : {}),
         }
       : undefined;
-    useEditor.getState().setProject(opened.file.project, opened.file.binaries, file);
+    place(opened.file.project, opened.file.binaries, file);
     const notice = report ? describeVersionReport(report) : null;
     if (notice) useEditor.getState().pushToast('info', notice);
     return;
@@ -122,7 +128,7 @@ function loadPickedFile(picked: PickedFile): void {
   if (opened.kind === 'lottie') {
     // A Lottie opens as a new, unsaved document; what it couldn't carry over is listed once.
     const { project, warnings } = opened.result;
-    useEditor.getState().setProject(project, {});
+    place(project, {});
     const s = useEditor.getState();
     s.pushToast('info', `Imported the Lottie animation "${project.meta.name}".`);
     warnings.forEach((w) => s.pushToast('info', w));
@@ -136,7 +142,7 @@ function loadPickedFile(picked: PickedFile): void {
   });
   project.assets.push(asset);
   project.objects.push(createSceneObject(asset.id, { name: asset.name }));
-  useEditor.getState().setProject(project, {});
+  place(project, {});
   const s = useEditor.getState();
   warnings.forEach((w) => s.pushToast('info', w));
 }

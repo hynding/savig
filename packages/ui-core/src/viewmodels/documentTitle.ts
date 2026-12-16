@@ -17,3 +17,21 @@ export function documentTitleVM(s: EditorState): DocumentTitleVM {
   const dirty = selectDocumentDirty(s);
   return { name, dirty, title: `${name}${dirty ? ' — Edited' : ''} — Savig` };
 }
+
+export interface DocumentTabVM {
+  id: string;
+  name: string;
+  dirty: boolean;
+  active: boolean;
+}
+
+/** The tab strip (roadmap 18 document tabs): one entry per open document, in order. A string-only
+ *  list, so callers compare it with a key. */
+export function documentTabsVM(s: EditorState): DocumentTabVM[] {
+  return s.documentTabs.map((t) => {
+    if (!t.snapshot) return { id: t.id, name: documentTitleVM(s).name, dirty: selectDocumentDirty(s), active: true };
+    const snap = t.snapshot;
+    const name = snap.documentFile?.name.replace(/\.savig$/i, '') || snap.history.present.meta.name || 'Untitled';
+    return { id: t.id, name, dirty: snap.history.present !== snap.savedProject, active: false };
+  });
+}

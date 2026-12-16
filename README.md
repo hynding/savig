@@ -63,6 +63,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   SavigScript expressions, played in the preview and in exported HTML.
 - Undo history with a History panel, a command palette (Ctrl/⌘+K) and a keyboard shortcut
   sheet (Shift+?).
+- Document tabs: open several documents at once (New tab / Open in new tab), each with its own
+  undo history and unsaved-changes state.
 
 **Export**
 - Export bundle (`.zip`: `index.html` + `savig-runtime.js` player, interactive), with publish

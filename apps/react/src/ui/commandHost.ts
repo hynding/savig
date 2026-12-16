@@ -1,5 +1,5 @@
 import type { CommandHost } from '@savig/ui-core';
-import { requestNewProject } from './confirmReplace';
+import { requestCloseTab, requestNewProject } from './confirmReplace';
 import * as fileOps from './fileOps';
 import { saveToCloudFlow } from './cloud/cloudActions';
 import { useEditor } from './store/store';
@@ -31,6 +31,8 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     exportCssSvg: () => void fileOps.exportCssSvg(),
     exportLottie: () => void fileOps.exportLottie(),
     importLottie: () => void fileOps.importLottie(),
+    openInNewTab: () => void fileOps.openProject({ newTab: true }),
+    closeDocumentTab: () => void requestCloseTab(),
     breakApart: () => void breakApartWithOutlines(),
     openPalette: overlay.openPalette,
     openShortcuts: overlay.openShortcuts,
