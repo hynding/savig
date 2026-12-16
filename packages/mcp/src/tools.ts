@@ -70,6 +70,12 @@ import {
   pencilPath,
   brushPath,
   setFillPicture,
+  addPin,
+  movePin,
+  removePin,
+  paintSkinWeights,
+  setSkinWeights,
+  getSkinWeights,
   breakApart,
   transformFrames,
   distributeToLayers,
@@ -1669,6 +1675,83 @@ export const tools: ToolDef[] = [
     run(session, a) {
       session.project = scoped(session, (p) => ({ project: unbindSkin(p, a.objectId as string) })).project;
       return edited(session, `Unbound "${a.objectId}".`);
+    },
+  },
+  {
+    name: 'paint_weights',
+    description:
+      'Painted bone weights: one weight-brush dab on skinned drawing `objectId` (after bind_skin) for bone `boneId`, centred at local (`x`,`y`) (the drawing\'s own coordinates, as posed at `time`, default 0). ' +
+      'Nodes within `radius` change with a soft falloff: `mode` "add" (default) pulls them toward that bone, "remove" away from it, "smooth" evens it out with their neighbours; `strength` 0–1 (default 0.5). ' +
+      'Other bones rebalance so each node still sums to 1. Use get_skin_weights to see the nodes and weights.',
+    inputSchema: obj({ objectId: str, boneId: str, x: num, y: num, radius: num, strength: num, mode: { type: 'string', enum: ['add', 'remove', 'smooth'] }, time: num }, ['objectId', 'boneId', 'x', 'y', 'radius']),
+    run(session, a) {
+      let changed = 0;
+      session.project = scoped(session, (p) => {
+        const r = paintSkinWeights(p, a.objectId as string, a.boneId as string, { x: a.x as number, y: a.y as number }, {
+          radius: a.radius as number, strength: a.strength as number | undefined,
+          mode: a.mode as 'add' | 'remove' | 'smooth' | undefined, time: a.time as number | undefined,
+        });
+        changed = r.changed;
+        return { project: r.project };
+      }).project;
+      return edited(session, `Painted ${a.boneId} weights on "${a.objectId}": ${changed} node${changed === 1 ? '' : 's'} changed.`);
+    },
+  },
+  {
+    name: 'set_skin_weights',
+    description:
+      'Replace every bone weight of skinned drawing `objectId`: `weights` is one row per node (get_skin_weights lists them), one weight per bone in the skin\'s bone order, each row summing to 1.',
+    inputSchema: obj({ objectId: str, weights: { type: 'array', items: { type: 'array', items: num } } }, ['objectId', 'weights']),
+    run(session, a) {
+      session.project = scoped(session, (p) => ({ project: setSkinWeights(p, a.objectId as string, a.weights as number[][]) })).project;
+      return edited(session, `Set the weights of "${a.objectId}".`);
+    },
+  },
+  {
+    name: 'get_skin_weights',
+    description: 'List skinned drawing `objectId`\'s bones and, per node (rest position in its own coordinates), its weight for each bone.',
+    inputSchema: obj({ objectId: str }, ['objectId']),
+    run(session, a) {
+      const r = scoped(session, (p) => ({ project: p, out: getSkinWeights(p, a.objectId as string) })).out;
+      const rows = r.nodes.map((n, i) => `${i}: (${+n.x.toFixed(2)}, ${+n.y.toFixed(2)}) ${n.weights.map((w) => +w.toFixed(3)).join(' ')}`);
+      return { content: [text(`bones: ${r.bones.join(', ')}\n${rows.join('\n')}`)] };
+    },
+  },
+  {
+    name: 'add_warp_pin',
+    description:
+      'Asset Warp: pin drawing `objectId` (rect, ellipse or path; the first pin turns a rect/ellipse into a smooth path) at local (`x`,`y`) — its own coordinates, a rect\'s top-left is 0,0. ' +
+      'Moving pins (move_warp_pin) bends the drawing around them, rigidly like a puppet: pin a tail at its base and tip, then move the tip. Up to 64 pins. Returns the pin id.',
+    inputSchema: obj({ objectId: str, x: num, y: num, id: str, time: num }, ['objectId', 'x', 'y']),
+    run(session, a) {
+      let pin = '';
+      session.project = scoped(session, (p) => {
+        const r = addPin(p, a.objectId as string, { x: a.x as number, y: a.y as number }, { id: a.id as string | undefined, time: a.time as number | undefined });
+        pin = r.id;
+        return { project: r.project };
+      }).project;
+      return edited(session, `Pinned "${a.objectId}": pin "${pin}".`);
+    },
+  },
+  {
+    name: 'move_warp_pin',
+    description:
+      'Move Asset Warp pin `pinId` of `objectId` to local (`x`,`y`). With `time` the move is a keyframe there (keys on two or more times animate the bend); without, the pin just moves.',
+    inputSchema: obj({ objectId: str, pinId: str, x: num, y: num, time: num }, ['objectId', 'pinId', 'x', 'y']),
+    run(session, a) {
+      session.project = scoped(session, (p) => ({
+        project: movePin(p, a.objectId as string, a.pinId as string, { x: a.x as number, y: a.y as number }, { time: a.time as number | undefined }),
+      })).project;
+      return edited(session, `Moved pin "${a.pinId}"${a.time !== undefined ? ` (keyed at ${a.time}s)` : ''}.`);
+    },
+  },
+  {
+    name: 'remove_warp_pin',
+    description: 'Remove Asset Warp pin `pinId` from `objectId`; removing the last pin removes the warp.',
+    inputSchema: obj({ objectId: str, pinId: str }, ['objectId', 'pinId']),
+    run(session, a) {
+      session.project = scoped(session, (p) => ({ project: removePin(p, a.objectId as string, a.pinId as string) })).project;
+      return edited(session, `Removed pin "${a.pinId}".`);
     },
   },
   {

@@ -105,7 +105,22 @@ function describeObject(project: Project, o: SceneObject): string {
     const tf = [f.x || f.y ? `offset ${round(f.x ?? 0)},${round(f.y ?? 0)}` : '', f.scale !== undefined ? `scale ${round(f.scale)}` : '', f.rotation ? `rot ${round(f.rotation)}` : ''].filter(Boolean).join(' ');
     parts.push(`fill=picture ${f.imageId}${pic ? ` (${pic.name})` : ' (missing)'}${tf ? ` ${tf}` : ''}`);
   }
-  if (o.skin) parts.push(`skin → ${o.skin.bones.join(', ')}`);
+  if (o.skin) {
+    // Dominant bone per node ("weights Bone1×12 Bone2×9"), so painted weights are visible.
+    const lead = new Map<string, number>();
+    for (const row of o.skin.weights) {
+      let b = 0;
+      row.forEach((w, i) => { if (w > (row[b] ?? 0)) b = i; });
+      const id = o.skin.bones[b];
+      if (id) lead.set(id, (lead.get(id) ?? 0) + 1);
+    }
+    parts.push(`skin → ${o.skin.bones.join(', ')}${lead.size ? ` (leads: ${[...lead].map(([id, n]) => `${id}×${n}`).join(' ')})` : ''}`);
+  }
+  // Asset Warp (roadmap 18): "warp pins=3 (keyed: p2@[0,1])".
+  if (o.pinWarp?.pins.length) {
+    const keyed = o.pinWarp.pins.filter((p) => p.xTrack?.length || p.yTrack?.length).map((p) => `${p.id}@[${[...new Set([...(p.xTrack ?? []), ...(p.yTrack ?? [])].map((k) => round(k.time)))].join(',')}]`);
+    parts.push(`warp pins=${o.pinWarp.pins.length} [${o.pinWarp.pins.map((p) => p.id).join(', ')}]${keyed.length ? ` keyed: ${keyed.join(' ')}` : ''}`);
+  }
   if (img?.kind === 'text') parts.push(...richTextParts(img));
   if (o.textAnimator) {
     const a = o.textAnimator;
