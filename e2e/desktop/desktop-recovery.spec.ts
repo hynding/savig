@@ -72,6 +72,40 @@ test('a saved document comes back attached to its file, and Save writes back in 
   }
 });
 
+test('the last session reopens with every tab, each attached to its file (roadmap 19)', async () => {
+  const profile = tmp('savig-profile-');
+  const file = path.join(tmp('savig-docs-'), 'Film.savig');
+  const first = await launchDesktop({ SAVIG_USER_DATA_DIR: profile });
+  await first.app.evaluate(({ dialog }, f) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: f })) as unknown as typeof dialog.showSaveDialog;
+  }, file);
+  await drawRect(first.page);
+  await first.page.keyboard.press('ControlOrMeta+s');
+  await expect(first.page).toHaveTitle('Film — Savig');
+  // A second, unsaved document in front.
+  const tabs = first.page.getByRole('tablist', { name: 'Open documents' });
+  await first.page.keyboard.press('Control+k');
+  const palette = first.page.getByRole('dialog', { name: 'Command palette' });
+  await palette.getByLabel('Command search').fill('New tab');
+  await palette.getByLabel('Command search').press('Enter');
+  await expect(tabs.getByRole('tab')).toHaveCount(2);
+  await drawRect(first.page, 160);
+  await first.page.waitForTimeout(1800); // past the autosave debounce
+  await crash(first.app);
+
+  const second = await launchDesktop({ SAVIG_USER_DATA_DIR: profile });
+  try {
+    const again = second.page.getByRole('tablist', { name: 'Open documents' });
+    await expect(again.getByRole('tab')).toHaveCount(2);
+    await expect(second.page).toHaveTitle(/ — Edited — Savig$/);
+    // The background tab is still Film, saved and attached to its file.
+    await again.getByRole('tab').first().click();
+    await expect(second.page).toHaveTitle('Film — Savig');
+  } finally {
+    await closeDesktop(second.app);
+  }
+});
+
 test('exports write straight to disk and offer to show the file', async () => {
   const out = path.join(tmp('savig-export-'), 'Frame.svg');
   const { app, page } = await launchDesktop();

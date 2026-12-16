@@ -23,7 +23,7 @@ pnpm lint                    # eslint .
 pnpm build:runtime           # regenerate packages/runtime/src/runtimeSource.generated.ts
 pnpm build:schema            # regenerate packages/core/src/schema/*.schema.json
 pnpm mcp                     # MCP server on stdio
-pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, apng, webp, frames, export, migrate, import (Lottie, .fla, .psd)
+pnpm savig <command> <file>  # CLI: describe, validate, dsl, render, sheet, gif, apng, webp, frames, export, migrate, import (Lottie, .fla, .psd, video)
 pnpm version:set 1.2.0       # set SAVIG_VERSION + root/desktop package.json together
 pnpm desktop                 # build + launch the Electron app (apps/desktop)
 pnpm e2e --project=desktop --trace off   # Electron specs (e2e/desktop/), builds the app first

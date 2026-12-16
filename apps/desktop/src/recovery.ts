@@ -7,17 +7,31 @@ import path from 'node:path';
 export interface RecoveryMeta {
   file?: { name: string; path: string };
   dirty: boolean;
+  /** Every open document's file and unsaved state, in tab order (roadmap 19). */
+  docs?: Array<{ file?: { name: string; path: string }; dirty: boolean }>;
+}
+
+const MAX_DOCS = 50;
+
+function parseFile(raw: unknown): { name: string; path: string } | undefined {
+  const f = raw as { name?: unknown; path?: unknown } | null | undefined;
+  return f && typeof f === 'object' && typeof f.name === 'string' && typeof f.path === 'string' && path.isAbsolute(f.path)
+    ? { name: f.name.slice(0, 200), path: f.path }
+    : undefined;
 }
 
 export function parseRecoveryMeta(json: string): RecoveryMeta {
   try {
-    const v = JSON.parse(json) as { file?: { name?: unknown; path?: unknown }; dirty?: unknown };
-    const f = v.file;
-    const file =
-      f && typeof f.name === 'string' && typeof f.path === 'string' && path.isAbsolute(f.path)
-        ? { name: f.name.slice(0, 200), path: f.path }
-        : undefined;
-    return { ...(file ? { file } : {}), dirty: v.dirty !== false };
+    const v = JSON.parse(json) as { file?: unknown; dirty?: unknown; docs?: unknown };
+    const file = parseFile(v.file);
+    const docs = Array.isArray(v.docs)
+      ? v.docs.slice(0, MAX_DOCS).map((d) => {
+          const o = (d ?? {}) as { file?: unknown; dirty?: unknown };
+          const f = parseFile(o.file);
+          return { ...(f ? { file: f } : {}), dirty: o.dirty !== false };
+        })
+      : undefined;
+    return { ...(file ? { file } : {}), dirty: v.dirty !== false, ...(docs ? { docs } : {}) };
   } catch {
     return { dirty: true };
   }

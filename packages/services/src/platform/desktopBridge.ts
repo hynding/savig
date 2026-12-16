@@ -54,6 +54,9 @@ export interface DesktopRecoveryDraft {
   file?: DesktopSavedFile;
   /** Whether the draft had unsaved changes when it was written. */
   dirty: boolean;
+  /** Every open document's file and unsaved state, in tab order (roadmap 19): the draft holds a
+   *  session of tabs, so each one gets its file link back. Absent = one document, as above. */
+  docs?: Array<{ file?: DesktopSavedFile; dirty: boolean }>;
 }
 
 /** The native ffmpeg the desktop app found (bundled, SAVIG_FFMPEG_PATH, or on PATH). */

@@ -3,7 +3,7 @@
 // startup by `installDesktopHost`; on the web the bridge is absent and nothing changes.
 import { setPlatformHost } from '@savig/services';
 import type { AutosaveStore, DesktopFfmpegInfo, DesktopFileFilter, FfmpegSession, PlatformHost, SavigDesktopBridge } from '@savig/services';
-import { selectDocumentDirty } from '@savig/editor-state';
+import { selectDocumentDirty, type DocumentFile } from '@savig/editor-state';
 import { useEditor } from './store/store';
 
 const FILTERS: Record<string, DesktopFileFilter> = {
@@ -122,13 +122,30 @@ export async function createNativeFfmpeg(bridge: SavigDesktopBridge, h264Encoder
  *  and unsaved state, so after a crash the document comes back attached to its file — still
  *  marked unsaved if it was, clean (and simply reopened) if it wasn't. */
 export function createDiskAutosave(bridge: SavigDesktopBridge): AutosaveStore {
-  let recoveredMeta: { file?: { name: string; path: string }; dirty: boolean } | null = null;
+  type Meta = { file?: { name: string; path: string }; dirty: boolean };
+  let recoveredMeta: (Meta & { docs?: Meta[] }) | null = null;
+  const fileOf = (f: DocumentFile | null | undefined) => (f?.path ? { name: f.name, path: f.path } : undefined);
+  const apply = (meta: Meta | undefined) => {
+    if (!meta?.file) return;
+    const s = useEditor.getState();
+    if (meta.dirty) s.setDocumentFile(meta.file);
+    else s.markDocumentSaved(meta.file);
+  };
   return {
     async save(bytes) {
       const s = useEditor.getState();
-      const file = s.documentFile?.path ? { name: s.documentFile.name, path: s.documentFile.path } : undefined;
+      const file = fileOf(s.documentFile);
+      // Every tab's file and unsaved state, in tab order (roadmap 19), matching the session the
+      // bytes hold when more than one document is open.
+      const docs = s.documentTabs.length > 1
+        ? s.documentTabs.map((t): Meta => {
+            if (!t.snapshot) return { ...(file ? { file } : {}), dirty: selectDocumentDirty(s) };
+            const f = fileOf(t.snapshot.documentFile);
+            return { ...(f ? { file: f } : {}), dirty: t.snapshot.history.present !== t.snapshot.savedProject };
+          })
+        : undefined;
       try {
-        await bridge.writeRecovery({ bytes, ...(file ? { file } : {}), dirty: selectDocumentDirty(s) });
+        await bridge.writeRecovery({ bytes, ...(file ? { file } : {}), dirty: selectDocumentDirty(s), ...(docs ? { docs } : {}) });
       } catch {
         /* best effort, like the web store */
       }
@@ -137,7 +154,7 @@ export function createDiskAutosave(bridge: SavigDesktopBridge): AutosaveStore {
       try {
         const draft = await bridge.readRecovery();
         if (!draft) return null;
-        recoveredMeta = { ...(draft.file ? { file: draft.file } : {}), dirty: draft.dirty };
+        recoveredMeta = { ...(draft.file ? { file: draft.file } : {}), dirty: draft.dirty, ...(draft.docs ? { docs: draft.docs } : {}) };
         return draft.bytes;
       } catch {
         return null;
@@ -146,13 +163,15 @@ export function createDiskAutosave(bridge: SavigDesktopBridge): AutosaveStore {
     async clear() {
       /* the next save replaces the draft */
     },
+    recoveredDocument(index) {
+      // A session of tabs: each document gets its own file back while it is the active one.
+      if (recoveredMeta?.docs) apply(recoveredMeta.docs[index]);
+    },
     recovered() {
       const meta = recoveredMeta;
       recoveredMeta = null;
-      if (!meta?.file) return;
-      const s = useEditor.getState();
-      if (meta.dirty) s.setDocumentFile(meta.file);
-      else s.markDocumentSaved(meta.file);
+      if (!meta || meta.docs) return;
+      apply(meta);
     },
   };
 }

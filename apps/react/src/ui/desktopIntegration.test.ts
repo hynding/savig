@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '@savig/engine';
-import { saveSavig, setPlatformHost } from '@savig/services';
+import { loadSavig, loadSavigSession, saveSavig, saveSavigSession, setPlatformHost } from '@savig/services';
+import { makeAutosaveController } from '@savig/ui-core';
 import type { DesktopOpenedFile, SavigDesktopBridge } from '@savig/services';
 import { useEditor } from './store/store';
 import { createDesktopHost, createDiskAutosave } from './desktopHost';
@@ -172,6 +173,44 @@ describe('disk recovery', () => {
     useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
     await createDiskAutosave(bridge).save(new Uint8Array([7]));
     expect(bridge.writeRecovery).toHaveBeenCalledWith({ bytes: new Uint8Array([7]), file: { name: 'Film.savig', path: '/d/Film.savig' }, dirty: true });
+  });
+
+  it('every tab of the last session comes back with its own file link (roadmap 19)', async () => {
+    const { bridge } = makeBridge();
+    // Session: a saved "Film" in the background and an edited "Poster" in front, plus an Untitled.
+    useEditor.getState().setProject(createProject({ name: 'Film' }), {}, { name: 'Film.savig', path: '/d/Film.savig' });
+    useEditor.getState().openDocumentTab(createProject({ name: 'Poster' }), {}, { name: 'Poster.savig', path: '/d/Poster.savig' });
+    useEditor.getState().addVectorShape('rect', { x: 0, y: 0, width: 5, height: 5 });
+    useEditor.getState().newDocumentTab();
+    useEditor.getState().switchDocumentTab(useEditor.getState().documentTabs[1].id);
+    const writer = createDiskAutosave(bridge);
+    const s0 = useEditor.getState();
+    const docs = s0.documentTabs.map((t) => (t.snapshot ? { project: t.snapshot.history.present, binaries: t.snapshot.binaries } : { project: s0.history.present, binaries: s0.binaries }));
+    await writer.save(saveSavigSession(docs, 1));
+    const written = vi.mocked(bridge.writeRecovery).mock.calls[0][0];
+    expect(written.docs).toEqual([
+      { file: { name: 'Film.savig', path: '/d/Film.savig' }, dirty: false },
+      { file: { name: 'Poster.savig', path: '/d/Poster.savig' }, dirty: true },
+      { dirty: false }, // an untouched Untitled
+    ]);
+
+    // Next launch: a fresh editor recovers the draft.
+    while (useEditor.getState().documentTabs.length > 1) useEditor.getState().closeDocumentTab(useEditor.getState().documentTabs.at(-1)!.id);
+    useEditor.getState().newProject();
+    vi.mocked(bridge.readRecovery).mockResolvedValue(written);
+    const reader = createDiskAutosave(bridge);
+    const ctrl = makeAutosaveController(useEditor, { persistence: reader, loadSavig, saveSavig, saveSession: saveSavigSession, loadSession: loadSavigSession, delayMs: 10 });
+    await ctrl.recover();
+    const s = useEditor.getState();
+    expect(s.documentTabs).toHaveLength(3);
+    expect(s.history.present.meta.name).toBe('Poster');
+    expect(s.documentFile).toEqual({ name: 'Poster.savig', path: '/d/Poster.savig' });
+    expect(selectDocumentDirty(s)).toBe(true);
+    const film = s.documentTabs[0].snapshot!;
+    expect(film.history.present.meta.name).toBe('Film');
+    expect(film.documentFile).toEqual({ name: 'Film.savig', path: '/d/Film.savig' });
+    expect(film.history.present).toBe(film.savedProject); // clean
+    expect(s.documentTabs[2].snapshot!.documentFile).toBeNull();
   });
 
   it('a launch file waits for recovery and opens beside the recovered draft', async () => {

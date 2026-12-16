@@ -72,8 +72,9 @@ export function saveSavigSession(docs: SavigFile[], active: number): Uint8Array 
 }
 
 /** Reads saveSavigSession's output (or a plain .savig, as one document). A background document
- *  that fails to load is dropped; the active one's errors propagate like loadSavig's. */
-export function loadSavigSession(bytes: Uint8Array): { docs: SavigFile[]; active: number } {
+ *  that fails to load is dropped; the active one's errors propagate like loadSavig's. `order`
+ *  gives each loaded document's position in the saved session. */
+export function loadSavigSession(bytes: Uint8Array): { docs: SavigFile[]; active: number; order: number[] } {
   const front = loadSavig(bytes);
   let entries: Record<string, Uint8Array> = {};
   const readMeta = (): { count?: unknown; active?: unknown } | null => {
@@ -88,22 +89,25 @@ export function loadSavigSession(bytes: Uint8Array): { docs: SavigFile[]; active
   const meta = readMeta();
   const count = typeof meta?.count === 'number' && Number.isInteger(meta.count) ? Math.min(meta.count, 50) : 1;
   const active = typeof meta?.active === 'number' && Number.isInteger(meta.active) && meta.active >= 0 && meta.active < count ? meta.active : 0;
-  if (count <= 1) return { docs: [front], active: 0 };
+  if (count <= 1) return { docs: [front], active: 0, order: [0] };
   const docs: SavigFile[] = [];
+  const order: number[] = [];
   let frontAt = 0;
   for (let i = 0; i < count; i++) {
     if (i === active) {
       frontAt = docs.length;
       docs.push(front);
+      order.push(i);
       continue;
     }
     const nested = entries[`${SESSION_PREFIX}${i}.savig`];
     if (!nested) continue;
     try {
       docs.push(loadSavig(nested));
+      order.push(i);
     } catch {
       // a damaged background document is skipped
     }
   }
-  return { docs, active: frontAt };
+  return { docs, active: frontAt, order };
 }
