@@ -31,6 +31,7 @@ export * from './persistence/savig';
 export * from './persistence/openFile';
 export * from './persistence/migrate';
 export * from './persistence/autosave';
+export * from './persistence/myLibrary';
 export * from './persistence/presetLibrary';
 export * from './persistence/filterPresetLibrary';
 export * from './persistence/userCommands';

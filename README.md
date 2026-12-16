@@ -44,7 +44,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   (show, select and move or scale the drawings of a range of frames together).
 - Nested symbols with independent timelines, time remapping, loop / play-once, swap symbol,
   a library with folders, search, sort, use counts, a preview pane, Delete Unused, Duplicate and
-  New Symbol, bitmap Replace / Swap Bitmap and smoothing, and button symbols (Up / Over / Down / Hit).
+  New Symbol, bitmap Replace / Swap Bitmap and smoothing, Open Library (copy items from another
+  .savig), a personal My Library shared by every document, and button symbols (Up / Over / Down / Hit).
 - Bones with inverse kinematics, bone skinning (bend one drawing smoothly) and springs.
 - Masks (alpha, inverted and luminance), filters (blur, drop shadow, glow, adjust color, bevel,
   gradient glow, gradient bevel) with saved filter presets, blend modes.

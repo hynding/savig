@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { importAudio, importDataTable, importImage, importSvg } from '@savig/services';
+import { importAudio, importDataTable, importImage, importSvg, loadSavig, saveSavig, type LibraryDocument } from '@savig/services';
 import { store } from '@savig/editor-state';
 import { naturalCompare, type ImageAsset } from '@savig/engine';
 import { assetPanelViewModel, assetPanelIntents, libraryView, type AssetPanelFolderVM, type AssetPanelLibraryRowVM, type AssetPanelSymbolRowVM, type LibraryViewOptions } from '@savig/ui-core';
@@ -10,6 +10,9 @@ import { SymbolThumbnail } from './SymbolThumbnail';
 import { importLottieFile } from './importLottieFile';
 import { DataTableDialog } from '../DataTableDialog/DataTableDialog';
 import { LibraryPreview } from './LibraryPreview';
+import { OtherLibrary } from './OtherLibrary';
+import { addToMyLibrary, removeFromMyLibrary, useMyLibrary } from '../../hooks/useMyLibrary';
+import { saveExport } from '../../fileOps';
 import styles from './AssetPanel.module.css';
 
 /** Drag payload for filing library items and folders (roadmap 11): the dragged id. */
@@ -38,6 +41,26 @@ export function AssetPanel() {
   const lottieId = useId();
   const dataId = useId();
   const [viewing, setViewing] = useState<string | null>(null);
+  // Other libraries (roadmap 17): an external .savig opened read-only, and My Library.
+  const libraryFileId = useId();
+  const [external, setExternal] = useState<{ name: string; doc: LibraryDocument } | null>(null);
+  const [showMine, setShowMine] = useState(false);
+  const mine = useMyLibrary();
+  const onOpenLibrary = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { project, binaries } = loadSavig(await readFileBytes(file));
+      setExternal({ name: file.name.replace(/\.savig$/i, ''), doc: { project, binaries } });
+    } catch (err) {
+      intents.pushToast('error', `Couldn't open ${file.name} as a library: ${(err as Error).message}`);
+    }
+  };
+  const importFrom = (doc: LibraryDocument) => (ids: string[]) => intents.importFromLibrary(doc, ids);
+  const addAllToMine = (doc: LibraryDocument) => {
+    const ids = doc.project.assets.filter((a) => ['svg', 'image', 'audio', 'data', 'symbol'].includes(a.kind)).map((a) => a.id);
+    const n = ids.length ? addToMyLibrary(doc, ids) : 0;
+    intents.pushToast('info', n ? `Added ${n} item${n === 1 ? '' : 's'} to My Library.` : 'My Library already has them.');
+  };
 
   // Data tables (roadmap 16): CSV / TSV / JSON for drivers; they are read, never drawn.
   const onData = async (file: File | undefined) => {
@@ -313,6 +336,59 @@ export function AssetPanel() {
           onChange={(e) => void onAudio(e.target.files?.[0])}
         />
       </div>
+      <div className={styles.newRow}>
+        <label className={styles.fileBtn} htmlFor={libraryFileId} title="Open another .savig's library to copy items from it">Open Library…</label>
+        <input
+          id={libraryFileId}
+          className={styles.hidden}
+          type="file"
+          accept=".savig"
+          aria-label="Choose a library file"
+          onChange={(e) => { void onOpenLibrary(e.target.files?.[0]); e.target.value = ''; }}
+        />
+        <button type="button" aria-pressed={showMine} onClick={() => setShowMine((v) => !v)} title="Your personal library, shared by every document on this computer">
+          My Library
+        </button>
+      </div>
+      {external && (
+        <OtherLibrary
+          title={external.name}
+          testId="external-library"
+          doc={external.doc}
+          onImport={importFrom(external.doc)}
+          actions={
+            <>
+              <button type="button" className={styles.rowBtn} onClick={() => addAllToMine(external.doc)} title="Copy every item here into My Library">+ My Library</button>
+              <button type="button" className={styles.rowBtn} aria-label={`Close ${external.name}`} onClick={() => setExternal(null)}>×</button>
+            </>
+          }
+        />
+      )}
+      {showMine && mine && (
+        <OtherLibrary
+          title="My Library"
+          testId="my-library"
+          doc={mine}
+          onImport={importFrom(mine)}
+          onRemove={(id) => {
+            try {
+              removeFromMyLibrary([id]);
+            } catch (err) {
+              intents.pushToast('error', (err as Error).message);
+            }
+          }}
+          actions={
+            <button
+              type="button"
+              className={styles.rowBtn}
+              title="Save My Library as a .savig to share or back up (open it with Open Library…)"
+              onClick={() => void saveExport(saveSavig({ project: mine.project, binaries: mine.binaries }), 'My Library.savig', 'application/octet-stream')}
+            >
+              Export…
+            </button>
+          }
+        />
+      )}
       <div className={styles.libraryTools}>
         <input
           type="search"

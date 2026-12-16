@@ -19,8 +19,8 @@
 //    which just stashes the symbol id via `dataTransfer` for the Stage drop target — slice 5's
 //    drag-to-place). These are an L2 controller concern — extracting them now would risk
 //    entangling pointer/file state with this VM.
-import { countSymbolInstances, libraryUseCounts, naturalCompare, symbolContains, unusedLibraryItems } from '@savig/engine';
-import type { Asset, DataAsset, ImageAsset, ProjectMeta, SymbolAsset } from '@savig/engine';
+import { countSymbolInstances, isLibraryAsset, libraryUseCounts, naturalCompare, symbolContains, unusedLibraryItems } from '@savig/engine';
+import type { Asset, DataAsset, ImageAsset, Project, ProjectMeta, SymbolAsset } from '@savig/engine';
 import { selectActiveAssetId } from '@savig/editor-state';
 import type { EditorState, Toast } from '@savig/editor-state';
 
@@ -206,5 +206,35 @@ export function assetPanelIntents(store: AssetPanelStore) {
     deleteUnusedItems: () => s().deleteUnusedItems(),
     replaceBitmap: (imageId: string, image: Pick<ImageAsset, 'dataUrl' | 'mimeType' | 'width' | 'height'> & { name?: string }) => s().replaceBitmap(imageId, image),
     setBitmapSmoothing: (imageId: string, smoothing: boolean) => s().setBitmapSmoothing(imageId, smoothing),
+    importFromLibrary: (source: { project: Project; binaries?: Record<string, Uint8Array> }, ids: string[], folderId?: string | null) => s().importFromLibrary(source, ids, folderId),
   };
+}
+
+/** A row of another library (an external .savig or My Library, roadmap 17): flat, by name. */
+export interface LibraryItemRowVM {
+  id: string;
+  name: string;
+  kind: 'svg' | 'audio' | 'image' | 'data' | 'symbol';
+  /** Its folder path there ("Props / Trees"), when filed. */
+  folder?: string;
+}
+
+export function libraryItemRows(project: Project): LibraryItemRowVM[] {
+  const folders = new Map((project.libraryFolders ?? []).map((f) => [f.id, f] as const));
+  const pathOf = (id: string | undefined) => {
+    const parts: string[] = [];
+    const seen = new Set<string>();
+    for (let f = id ? folders.get(id) : undefined; f && !seen.has(f.id); f = f.parentId ? folders.get(f.parentId) : undefined) {
+      seen.add(f.id);
+      parts.unshift(f.name);
+    }
+    return parts.join(' / ');
+  };
+  return project.assets
+    .filter(isLibraryAsset)
+    .map((a) => {
+      const folder = pathOf((a as { folderId?: string }).folderId);
+      return { id: a.id, name: a.name, kind: a.kind as LibraryItemRowVM['kind'], ...(folder ? { folder } : {}) };
+    })
+    .sort((a, b) => naturalCompare(a.name, b.name));
 }

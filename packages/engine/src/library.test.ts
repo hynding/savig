@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createProject, createSceneObject, createSymbolAsset, createVectorAsset } from './project';
-import { createEmptySymbol, deleteLibraryItems, duplicateSymbol, libraryUseCounts, replaceBitmap, setBitmapSmoothing, unusedLibraryItems } from './library';
+import { createEmptySymbol, importLibraryItems, libraryClosure, removeLibraryItems, deleteLibraryItems, duplicateSymbol, libraryUseCounts, replaceBitmap, setBitmapSmoothing, unusedLibraryItems } from './library';
 import type { Asset, ImageAsset, Project } from './types';
 
 const img = (id: string, w = 10, h = 10): ImageAsset => ({ id, kind: 'image', name: id, mimeType: 'image/png', dataUrl: 'data:image/png;base64,AA==', width: w, height: h });
@@ -89,5 +89,39 @@ describe('library management (roadmap 17)', () => {
     expect(setBitmapSmoothing(off, 'pic', false)).toBe(off);
     expect('smoothing' in setBitmapSmoothing(off, 'pic', true).assets.find((a) => a.id === 'pic')!).toBe(false);
     expect(setBitmapSmoothing(p, 'pic', true)).toBe(p);
+  });
+});
+
+describe('libraries across documents (roadmap 17)', () => {
+  it('the closure of a symbol holds what it needs', () => {
+    expect(libraryClosure(doc(), ['A'])).toEqual(['shapeA', 'A', 'B']);
+    expect(libraryClosure(doc(), ['C', 'snd'])).toEqual(['shapeC', 'C', 'pic2', 'snd']);
+  });
+
+  it('imports items with what they need, keeping free ids and names', () => {
+    const r = importLibraryItems(createProject(), doc(), ['A', 'snd']);
+    expect(r.project.assets.map((a) => a.id)).toEqual(['shapeA', 'A', 'B', 'snd']);
+    expect(r.imported).toEqual(['A', 'snd']);
+    expect(r.reused).toEqual([]);
+  });
+
+  it('reuses identical assets, renames clashing ids and names, files the asked-for items', () => {
+    const src = doc();
+    const target = { ...createProject(), libraryFolders: [{ id: 'f', name: 'F' }], assets: [src.assets.find((a) => a.id === 'B')!, { ...img('A'), name: 'A' }] };
+    const r = importLibraryItems(target, src, ['A'], { folderId: 'f' });
+    expect(r.reused).toEqual(['B']);
+    const newA = r.project.assets.find((a) => a.id === r.idMap.get('A'))!;
+    expect(r.idMap.get('A')).not.toBe('A');
+    expect(newA).toMatchObject({ kind: 'symbol', name: 'A 2', folderId: 'f' });
+    expect((newA as { objects: { assetId: string }[] }).objects.map((o) => o.assetId)).toEqual(['shapeA', 'B']);
+    expect(() => importLibraryItems(target, src, ['shapeA'])).toThrow(/not a library item/);
+    expect(() => importLibraryItems(target, src, ['A'], { folderId: 'x' })).toThrow(/folder/);
+  });
+
+  it('removes items another item does not use', () => {
+    const lib = importLibraryItems(createProject(), doc(), ['A']).project;
+    expect(() => removeLibraryItems(lib, ['B'])).toThrow(/used by another item/);
+    expect(removeLibraryItems(lib, ['A']).assets.map((a) => a.id)).toEqual(['B']);
+    expect(removeLibraryItems(lib, ['A', 'B']).assets).toEqual([]);
   });
 });
