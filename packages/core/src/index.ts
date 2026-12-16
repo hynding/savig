@@ -50,6 +50,7 @@ export { convertToFrames, resolveEasing, saveEase, deleteEase, listEases } from 
 export { setPublishSettings, publishSettingsOf, describePublish, type HtmlPublishPatch } from './publish';
 export { createButton, setSymbolButton, setButtonStates, type CreateButtonOpts } from './buttons';
 export { setClipSound, addSymbolSound, removeSymbolSound, setButtonSound, type SoundOpts } from './sound';
+export { modifyShape, smoothShape, straightenShape, optimizeShape, expandFill, softenFillEdges, applyStroke } from './shape';
 export { setSymbolScale9, symbolContentBox } from './scale9';
 export { addGuide, setGuides, clearGuides } from './guides';
 export { createLibraryFolder, renameLibraryFolder, deleteLibraryFolder, moveToLibraryFolder } from './libraryFolders';
