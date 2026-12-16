@@ -27,6 +27,7 @@ const CATEGORY_ORDER: CommandCategory[] = [
   'Arrange',
   'Boolean',
   'Path',
+  'Shape',
   'Effects',
   'Animation',
   'Symbols',

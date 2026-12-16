@@ -29,7 +29,7 @@ const SECTIONS: Array<{ title: string; categories: CommandCategory[] }> = [
   { title: 'File', categories: ['File'] },
   { title: 'Edit', categories: ['Edit'] },
   { title: 'View', categories: ['View'] },
-  { title: 'Modify', categories: ['Arrange', 'Symbols', 'Boolean', 'Path', 'Effects'] },
+  { title: 'Modify', categories: ['Arrange', 'Symbols', 'Boolean', 'Path', 'Shape', 'Effects'] },
   { title: 'Animation', categories: ['Animation', 'Scenes'] },
   { title: 'Tools', categories: ['Tools'] },
   { title: 'Commands', categories: ['Commands'] },

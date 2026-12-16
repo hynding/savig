@@ -3,7 +3,7 @@ import { BUILTIN_MOTION_PRESETS } from '@savig/engine';
 import { selectActiveAssetId } from '@savig/editor-state';
 import type { Command, KeyEvent } from './types';
 import { chordMatches } from './chord';
-import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap, canConvertTweenToFrames } from './predicates';
+import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap, canConvertTweenToFrames, canModifyShape } from './predicates';
 import { attachSelectedToBone, bindSelectedSkin, toggleLumaMask, toggleMaskInvert, toggleShapeBuilder } from './intents';
 import { commandCapabilities } from './capabilities';
 
@@ -172,6 +172,10 @@ export const COMMANDS: Command[] = [
   { id: 'edit.findNext', title: 'Find next', category: 'Edit', chord: { key: 'F3' }, preventDefault: true, when: (s) => s.find.query.find !== '', unavailableHint: 'Search with Find and replace first', keywords: ['find', 'search', 'next'], run: (c) => c.state.findNext(1) },
   { id: 'edit.findPrevious', title: 'Find previous', category: 'Edit', chord: { shift: true, key: 'F3' }, preventDefault: true, when: (s) => s.find.query.find !== '', unavailableHint: 'Search with Find and replace first', keywords: ['find', 'search', 'previous'], run: (c) => c.state.findNext(-1) },
   { id: 'edit.addSwatch', title: 'Add fill color to swatches', category: 'Edit', when: vectorSelected, unavailableHint: 'Select a shape', keywords: ['swatch', 'palette', 'color', 'colour', 'save'], run: (c) => { c.state.addSwatch(); } },
+  { id: 'shape.smooth', title: 'Smooth', category: 'Shape', when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'smooth', 'round', 'soften corners'], run: (c) => void c.state.modifyShape({ kind: 'smooth' }) },
+  { id: 'shape.straighten', title: 'Straighten', category: 'Shape', when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'straighten', 'straight', 'recognize shapes'], run: (c) => void c.state.modifyShape({ kind: 'straighten' }) },
+  { id: 'shape.optimize', title: 'Optimize Curves…', category: 'Shape', chord: { mod: true, alt: true, shift: true, key: 'c' }, preventDefault: true, when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'optimize', 'simplify', 'fewer points', 'reduce nodes'], run: (c) => (c.host.openShapeDialog ? c.host.openShapeDialog('optimize') : void c.state.modifyShape({ kind: 'optimize' })) },
+  { id: 'shape.expand', title: 'Expand Fill…', category: 'Shape', when: canModifyShape, unavailableHint: 'Select a shape drawn with paths', keywords: ['modify shape', 'expand', 'inset', 'grow', 'shrink', 'offset'], run: (c) => (c.host.openShapeDialog ? c.host.openShapeDialog('expand') : void c.state.modifyShape({ kind: 'expand', distance: 4 })) },
   { id: 'path.outlineStroke', title: 'Outline stroke', category: 'Path', when: canOutlineStroke, unavailableHint: 'Select a path with a stroke', run: (c) => c.state.outlineStroke() },
 
   // --- Path (art-tools #7 Shape Builder) --- toggle: enter when eligible, exit when already active

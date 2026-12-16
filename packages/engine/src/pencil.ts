@@ -112,6 +112,22 @@ export function pencilStroke(points: readonly PathPoint[], opts: PencilOptions):
   return straighten(pts, tol, closed, opts.recognizeShapes !== false);
 }
 
+/** Re-fit an existing polyline (Modify › Shape, roadmap 19): `curve` fits Béziers at `tol`
+ *  (splitting at turns sharper than `cornerTurn` degrees, Infinity = none; `relaxPasses` of
+ *  smoothing first); `straight` straightens like the pencil, `recognize` snapping loops to
+ *  ovals, triangles and rectangles. A closed polyline ends back on its first point. */
+export function refitPolyline(
+  points: readonly PathPoint[],
+  closed: boolean,
+  opts: { mode: 'curve'; tol: number; cornerTurn?: number; relaxPasses?: number } | { mode: 'straight'; tol: number; recognize?: boolean },
+): PathData {
+  const pts = dedupe(points);
+  if (closed && pts.length > 1 && dist(pts[0], pts[pts.length - 1]) > DEDUPE_EPS) pts.push({ ...pts[0] });
+  if (pts.length < 2) return { nodes: [], closed: false };
+  if (opts.mode === 'straight') return straighten(pts, opts.tol, closed && pts.length >= 4, opts.recognize !== false).path;
+  return smoothPath(pts, opts.tol, closed && pts.length >= 4, opts.cornerTurn ?? SMOOTH_CORNER_TURN, opts.relaxPasses ?? 4);
+}
+
 // ---------------------------------------------------------------- ink
 
 function inkPath(pts: V[], tol: number, closed: boolean): PathData {
@@ -268,7 +284,7 @@ function tangentAt(pts: V[], i: number, dir: 1 | -1, reach: number): V {
 
 /** Indices of sharp corners (always including both ends), found by the turning angle across a
  *  short arc either side, with non-maximum suppression. */
-function cornerIndices(pts: V[], reach: number): number[] {
+function cornerIndices(pts: V[], reach: number, threshold = SMOOTH_CORNER_TURN): number[] {
   const n = pts.length;
   const turns: number[] = pts.map((_, i) => {
     if (i === 0 || i === n - 1) return 0;
@@ -280,7 +296,7 @@ function cornerIndices(pts: V[], reach: number): number[] {
   });
   const out = [0];
   for (let i = 1; i < n - 1; i++) {
-    if (turns[i] < SMOOTH_CORNER_TURN) continue;
+    if (turns[i] < threshold) continue;
     // Local maximum inside the reach window.
     let isMax = true;
     for (let j = i - 1; j >= 0 && dist(pts[j], pts[i]) < reach; j--) if (turns[j] > turns[i]) isMax = false;
@@ -346,17 +362,17 @@ function resample(pts: V[], step: number): V[] {
   return out;
 }
 
-function smoothPath(input: V[], tol: number, closed: boolean): PathData {
+function smoothPath(input: V[], tol: number, closed: boolean, cornerTurn = SMOOTH_CORNER_TURN, relaxPasses = 4): PathData {
   let pts = resample(input, Math.max(1, tol / 2));
   if (pts.length < 2) return { nodes: [], closed: false };
   if (closed) pts = [...pts.slice(0, -1), pts[0]];
   const reach = Math.max(6, tol * 2.5);
   // Find the corners, then relax each corner-to-corner
   // run on its own so the corners stay sharp.
-  const corners = cornerIndices(pts, reach);
+  const corners = cornerIndices(pts, reach, cornerTurn);
   const relaxed: V[] = [...pts];
   for (let c = 0; c + 1 < corners.length; c++) {
-    const run = relax(pts.slice(corners[c], corners[c + 1] + 1), 4);
+    const run = relax(pts.slice(corners[c], corners[c + 1] + 1), relaxPasses);
     for (let i = 0; i < run.length; i++) relaxed[corners[c] + i] = run[i];
   }
   pts = relaxed;

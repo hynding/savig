@@ -1,4 +1,5 @@
 import type { EditorState } from '@savig/editor-state';
+import type { ShapeDialogKind } from '../viewmodels/shapeDialog';
 
 /** Neutral keyboard event descriptor (no DOM). The app adapter maps a real KeyboardEvent to this.
  *  `code` is the PHYSICAL key (DOM KeyboardEvent.code, e.g. 'KeyC') — layout/composition-independent,
@@ -36,6 +37,8 @@ export type CommandCategory =
   | 'Arrange'
   | 'Boolean'
   | 'Path'
+  /** Modify › Shape (roadmap 19). */
+  | 'Shape'
   | 'Effects'
   | 'Animation'
   | 'Symbols'
@@ -78,6 +81,9 @@ export interface CommandHost {
   openShortcuts(): void;
   /** Help > About: the app and file format versions (spec 2026-12-12-semver-versioning). */
   openAbout(): void;
+  /** Modify › Shape options (roadmap 19): Optimize Curves or Expand Fill. Hosts without dialogs
+   *  leave it out and the command runs with the default settings. */
+  openShapeDialog?(kind: ShapeDialogKind): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;
