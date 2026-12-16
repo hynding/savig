@@ -16,6 +16,7 @@ import { useDrawTool } from './useDrawTool';
 import { BoneOverlay, posedObjects } from './BoneOverlay';
 import { ShapeHintOverlay } from './ShapeHintOverlay';
 import { WarpOverlay } from './WarpOverlay';
+import { PinWarpOverlay } from './PinWarpOverlay';
 import { WidthOverlay } from './WidthOverlay';
 import { useBrushTool } from './useBrushTool';
 import { usePencilTool } from './usePencilTool';
@@ -456,7 +457,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const state = sampleObject(obj, time, asset.primitive);
     const pathBox = asset.shapeType === 'path' ? src.box : undefined;
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
-    return { mode: warpMode, src, transform: buildTransform(state, anchorX, anchorY) };
+    return { mode: warpMode, obj, src, transform: buildTransform(state, anchorX, anchorY) };
   }, [warpMode, activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
   // Width tool (spec 2026-11-18-variable-width): the selected stroked drawing's centreline (rect /
@@ -2418,7 +2419,21 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
               })()}
             </g>
           )}
-          {selectedWarp && (
+          {selectedWarp && selectedWarp.mode === 'pins' && (
+            <PinWarpOverlay
+              obj={selectedWarp.obj}
+              path={selectedWarp.src.path}
+              box={selectedWarp.src.box}
+              transform={selectedWarp.transform}
+              time={time}
+              zoom={zoom}
+              handleSize={HANDLE_SIZE / zoom}
+              onAdd={(p) => useEditor.getState().addWarpPinAt(p)}
+              onMove={(id, p) => useEditor.getState().moveWarpPinTo(id, p)}
+              onRemove={(id) => useEditor.getState().removeWarpPin(id)}
+            />
+          )}
+          {selectedWarp && selectedWarp.mode !== 'pins' && (
             <WarpOverlay
               mode={selectedWarp.mode}
               transform={selectedWarp.transform}

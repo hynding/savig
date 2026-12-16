@@ -469,6 +469,9 @@ export interface SceneObject {
   /** Bone skinning (spec 2026-11-14-bone-skinning): only on a PATH vector object, which the listed
    *  bones then bend (linear blend skinning). Absent = ordinary drawing (parity). */
   skin?: SkinSpec;
+  /** Asset Warp (roadmap 18, spec 2026-12-16-asset-warp-design): pins on a path drawing that bend
+   *  it as they move (rigid moving-least-squares). Absent = no warp (parity). */
+  pinWarp?: PinWarp;
   /** Property modifiers (specs 2026-11-16-property-modifiers, 2026-11-16-modifiers-everywhere):
    *  wiggle and loop / ping-pong per animatable channel (see `ModifierTarget`), applied by the
    *  samplers (`sampleObject`, `sampleFilters`) so every renderer and export plays them. Absent =
@@ -635,6 +638,20 @@ export type Mat2D = [number, number, number, number, number, number];
 /** Bone skinning (spec 2026-11-14-bone-skinning). `binds[i]` maps path-local coordinates to bone
  *  `bones[i]`'s local space at bind time; `weights[n][i]` is node n's weight for that bone (each
  *  row sums to 1; a node's handles share its weights). */
+/** One Asset Warp pin: where it sits on the drawing at rest and where it is now (`at`, or keyed
+ *  by `xTrack` / `yTrack`), all in the drawing's local path coordinates. */
+export interface WarpPin {
+  id: string;
+  rest: PathPoint;
+  at: PathPoint;
+  xTrack?: Keyframe[];
+  yTrack?: Keyframe[];
+}
+
+export interface PinWarp {
+  pins: WarpPin[];
+}
+
 export interface SkinSpec {
   bones: string[];
   binds: Mat2D[];

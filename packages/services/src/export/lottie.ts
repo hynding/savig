@@ -27,6 +27,7 @@ import {
   resolveBooleanRings,
   sampleObject,
   skinnedPath,
+  warpedPath,
   buildTransform,
   KAPPA,
   parseHex,
@@ -331,7 +332,7 @@ function sampleLeaf(ctx: SampleContext, leaf: InstanceLeaf, warn: Warnings): Lea
     rings = [ellipsePath(Math.max(0, g.radiusX ?? 0), Math.max(0, g.radiusY ?? 0))];
   } else {
     const base = state.path ?? va.path ?? { nodes: [], closed: false };
-    const path = obj.skin ? skinnedPath(project.objects, obj, base, leaf.localTime) : base;
+    const path = obj.skin ? skinnedPath(project.objects, obj, base, leaf.localTime) : obj.pinWarp ? warpedPath(obj, base, leaf.localTime) : base;
     rings = [path, ...(obj.shapeTrack?.length ? [] : va.compoundRings ?? [])];
   }
 

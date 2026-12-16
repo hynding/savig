@@ -1,5 +1,6 @@
 import {
   resolveBitmapFill,
+  warpedPath,
   filterFieldInput,
   measureTextRun,
   richTextElement,
@@ -216,10 +217,13 @@ export function computeFrameForScene(
         item.pathD = rings.length > 0 ? pathToDRings(rings[0], rings.slice(1)) : '';
       } else {
         // Bone skinning: the outline bent by its bones at this frame (spec 2026-11-14).
+        // Asset Warp (roadmap 18): the outline bent by its pins at this frame.
         const framePath =
           obj.skin && asset?.kind === 'vector' && asset.shapeType === 'path'
             ? skinnedPath(sceneProject.objects, obj, state.path ?? asset.path ?? { nodes: [], closed: false }, leaf.localTime)
-            : state.path;
+            : obj.pinWarp && asset?.kind === 'vector' && asset.shapeType === 'path'
+              ? warpedPath(obj, state.path ?? asset.path ?? { nodes: [], closed: false }, leaf.localTime)
+              : state.path;
         if (framePath) {
           item.pathD = pathToD(framePath);
           if (profiled && asset?.kind === 'vector') item.widthD = widthStrokeD(framePath, asset.style);

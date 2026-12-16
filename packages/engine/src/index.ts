@@ -82,6 +82,7 @@ export * from './textAnimator';
 export * from './imageSequence';
 export * from './geom/warp';
 export * from './geom/trace';
+export * from './pinWarp';
 export * from './magicWand';
 export { parsePathD, type PathCommand } from './geom/svg/parsePathD';
 export * from './notes';

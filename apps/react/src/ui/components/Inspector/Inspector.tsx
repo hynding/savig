@@ -1637,6 +1637,13 @@ export function Inspector() {
           >
             Envelope
           </button>
+          <button
+            aria-pressed={warp.mode === 'pins'}
+            title="Asset Warp: click the drawing to add pins, drag a pin to bend it, double-click a pin to remove it (Esc to finish)"
+            onClick={() => intents.setWarpMode(warp.mode === 'pins' ? null : 'pins')}
+          >
+            Asset Warp{warp.pins ? ` (${warp.pins})` : ''}
+          </button>
         </div>
       )}
       {warp && (transform.rotationX !== 0 || transform.rotationY !== 0) && (

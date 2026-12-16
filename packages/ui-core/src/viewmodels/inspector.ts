@@ -726,7 +726,7 @@ export interface InspectorSingleVM {
   /** Auto-key on: property edits keyframe at the playhead. Gates the number-field `disabled`s. */
   autoKey: boolean;
   /** Distort / Envelope toggle state for a vector drawing (null for anything else). */
-  warp: { mode: 'distort' | 'envelope' | null } | null;
+  warp: { mode: 'distort' | 'envelope' | 'pins' | null; pins: number } | null;
   /** Variable-width stroke (spec 2026-11-18-variable-width): which preset the selected drawing's
    *  width profile matches ('custom' when edited with the Width tool), or null for non-drawings. */
   widthPreset: WidthPreset | 'custom' | null;
@@ -1251,7 +1251,7 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
     repeat,
     showNodeEditButtons: s.activeTool === 'node' && s.selectedNodeIndex != null,
     autoKey: s.autoKey,
-    warp: vector ? { mode: s.warpMode } : null,
+    warp: vector ? { mode: s.warpMode, pins: obj?.pinWarp?.pins.length ?? 0 } : null,
     widthPreset: vector ? widthPresetOf(vector.style.widthProfile) : null,
     behaviors: obj.behaviors ?? [],
     scenes: scenesVM,
@@ -1295,7 +1295,7 @@ export function inspectorIntents(store: InspectorStore) {
     removeCamera: () => s().removeCamera(),
     setCameraKeyEasing: (easing: Easing) => s().setSelectedCameraKeyframeEasing(easing),
     setCameraModifier: (axis: CameraAxis, patch: Partial<PropertyModifier> | null) => s().setCameraModifier(axis, patch),
-    setWarpMode: (mode: 'distort' | 'envelope' | null) => s().setWarpMode(mode),
+    setWarpMode: (mode: 'distort' | 'envelope' | 'pins' | null) => s().setWarpMode(mode),
     bakePerspective: () => s().bakePerspective(),
     traceBitmap: (objectId: string, regions: TracedRegion[]) => s().traceBitmap(objectId, regions),
     swapBitmap: (objectId: string, imageId: string) => s().swapBitmap(objectId, imageId),
