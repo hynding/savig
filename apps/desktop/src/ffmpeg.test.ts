@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { concatListText, concatMuxArgs, segmentEncodeArgs, singlePassArgs, singlePassMuxArgs, type VideoArgsSpec } from '../../../packages/services/src/export/videoArgs';
+import { videoAudioArgs, videoFrameArgs } from '../../../packages/services/src/import/videoFrames';
 import { FfmpegJobs, isSafeName, parseProgressFrame, probeFfmpeg, resolveFfmpegPath, validateConcatList, validateFfmpegArgs } from './ffmpeg';
 
 describe('validateFfmpegArgs', () => {
@@ -20,6 +21,13 @@ describe('validateFfmpegArgs', () => {
       }
     }
   });
+  it('accepts every argv video import builds', () => {
+    for (const opts of [{ fps: 12, maxWidth: 1280 }, { fps: 29.97, maxWidth: 3840, start: 12.25, duration: 8 }, { fps: 1e6, maxWidth: 1, start: -3 }]) {
+      for (const argv of [videoFrameArgs('input.mov', opts), videoAudioArgs('input.mov', opts)]) {
+        expect(validateFfmpegArgs(argv)).toEqual(argv);
+      }
+    }
+  });
   it('refuses paths, protocols and unknown flags', () => {
     for (const bad of [
       ['-i', '/etc/passwd', 'out.mp4'],
@@ -31,6 +39,9 @@ describe('validateFfmpegArgs', () => {
       ['-f', 'lavfi', '-i', 'color', 'out.mp4'],
       ['-c:v', 'libx264; rm', 'out.mp4'],
       ['-framerate'],
+      ['-i', 'input.mp4', '-vf', 'movie=/etc/passwd', 'frame_%05d.jpg'],
+      ['-i', 'input.mp4', '-vf', "fps=12,scale=w='min(640,iw)':h=-2,drawtext=x", 'frame_%05d.jpg'],
+      ['-ss', '1;2', '-i', 'input.mp4', 'frame_%05d.jpg'],
       'not-an-array',
     ]) {
       expect(() => validateFfmpegArgs(bad)).toThrow();

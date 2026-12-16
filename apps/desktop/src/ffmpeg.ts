@@ -22,7 +22,7 @@ const FLAGS: Record<string, RegExp | readonly string[]> = {
   '-frames:v': /^\d{1,7}$/,
   '-i': SAFE_NAME,
   '-c:v': ['libx264', 'h264_videotoolbox', 'h264_mf', 'libopenh264', 'libvpx-vp9', 'copy'],
-  '-c:a': ['aac', 'libopus', 'opus', 'copy'],
+  '-c:a': ['aac', 'libopus', 'opus', 'copy', 'pcm_s16le'],
   '-preset': VALUE,
   '-crf': /^\d{1,2}$/,
   '-pix_fmt': ['yuv420p', 'nv12'],
@@ -38,8 +38,16 @@ const FLAGS: Record<string, RegExp | readonly string[]> = {
   '-safe': /^[01]$/,
   '-movflags': ['+faststart'],
   '-shortest': [],
+  // Video reference import (services import/videoFrames.ts): seek, sample, scale, soundtrack.
+  '-ss': /^\d{1,5}(\.\d{1,3})?$/,
+  '-t': /^\d{1,5}(\.\d{1,3})?$/,
+  '-vf': /^fps=\d{1,2}(\.\d{1,3})?,scale=w='min\(\d{2,4},iw\)':h=-2$/,
+  '-q:v': /^\d{1,2}$/,
+  '-vn': [],
+  '-ac': /^[12]$/,
+  '-ar': /^\d{4,6}$/,
 };
-const OUTPUT_EXT = /\.(mp4|webm)$/;
+const OUTPUT_EXT = /\.(mp4|webm|jpg|wav)$/;
 
 /** Throws unless every token is a known flag with an allowed value or a safe output name. */
 export function validateFfmpegArgs(args: unknown): string[] {

@@ -22,3 +22,26 @@ it('builds a centred frame layer from the playhead, shares identical pictures, a
   expect(st().history.present.objects).toHaveLength(0);
   expect(st().history.present.assets).toHaveLength(0);
 });
+
+it('imports a video as a guide frame layer with its sound in one undo step', () => {
+  st().seek(0.2);
+  const audio = { id: 'snd', kind: 'audio' as const, name: 'clip sound', mimeType: 'audio/wav', duration: 0.4 };
+  st().importVideo([img('a'), img('b')], { name: 'clip', hold: 2, guide: true, audio: { asset: audio, bytes: new Uint8Array([1, 2]) } });
+  const p = st().history.present;
+  const layer = p.objects.find((o) => o.frames)!;
+  expect(layer).toMatchObject({ name: 'clip', guide: true });
+  expect(layer.frames!.keys.map((k) => k.time)).toEqual([0.2, 0.4]);
+  expect(p.audioClips).toEqual([expect.objectContaining({ assetId: 'snd', startTime: 0.2, inPoint: 0, outPoint: 0.4 })]);
+  expect(st().binaries.snd).toEqual(new Uint8Array([1, 2]));
+  expect(st().history.past.at(-1)).toBeDefined();
+  st().undo();
+  expect(st().history.present.objects).toHaveLength(0);
+  expect(st().history.present.audioClips).toHaveLength(0);
+});
+
+it('imports a video without guide or sound like an image sequence', () => {
+  st().importVideo([img('a')], { name: 'v' });
+  const layer = st().history.present.objects.find((o) => o.frames)!;
+  expect(layer.guide).toBeUndefined();
+  expect(st().history.present.audioClips).toHaveLength(0);
+});

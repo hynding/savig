@@ -9,6 +9,7 @@ import { decodeAudioDuration } from '../../audio/decode';
 import { SymbolThumbnail } from './SymbolThumbnail';
 import { importLottieFile } from './importLottieFile';
 import { DataTableDialog } from '../DataTableDialog/DataTableDialog';
+import { VideoImportDialog } from '../VideoImportDialog/VideoImportDialog';
 import { LibraryPreview } from './LibraryPreview';
 import { OtherLibrary } from './OtherLibrary';
 import { addToMyLibrary, removeFromMyLibrary, useMyLibrary } from '../../hooks/useMyLibrary';
@@ -38,6 +39,8 @@ export function AssetPanel() {
   const audioId = useId();
   const imageId = useId();
   const sequenceId = useId();
+  const videoId = useId();
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   const lottieId = useId();
   const dataId = useId();
   const [viewing, setViewing] = useState<string | null>(null);
@@ -308,6 +311,15 @@ export function AssetPanel() {
           aria-label="Import Sequence"
           onChange={(e) => { void onSequence(e.target.files); e.target.value = ''; }}
         />
+        <label className={styles.fileBtn} htmlFor={videoId} title="Sample a video into a frame layer of pictures to trace over (a reference layer by default)">Import Video</label>
+        <input
+          id={videoId}
+          className={styles.hidden}
+          type="file"
+          accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.ogv"
+          aria-label="Import Video"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) setVideoFile(f); e.target.value = ''; }}
+        />
         <label className={styles.fileBtn} htmlFor={lottieId} title="A Lottie animation (.json or .lottie) joins the library as a symbol and is placed on the Stage">Import Lottie</label>
         <input
           id={lottieId}
@@ -441,6 +453,7 @@ export function AssetPanel() {
         <div className={styles.empty} role="status">No library items match.</div>
       )}
       {previewId && <LibraryPreview assetId={previewId} />}
+      {videoFile && <VideoImportDialog file={videoFile} onClose={() => setVideoFile(null)} />}
       {viewing && <DataTableDialog assetId={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
