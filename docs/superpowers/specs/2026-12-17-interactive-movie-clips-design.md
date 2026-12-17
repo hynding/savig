@@ -144,3 +144,19 @@ and `addCodeSnippet` (object snippets go on the selection, global ones become pr
 missing variables are declared). Command `view.codeSnippets` ("Code Snippets…") opens the React
 dialog: a categorized list, a target picker where needed, a readable preview of the behaviors and
 an Add button.
+
+## Slice 4: agents
+
+- The snippet catalog moved to the engine (`engine/codeSnippets.ts`: `CODE_SNIPPETS`,
+  `snippetBehaviors`, `codeSnippet`) so the editor and agents share it; ui-core keeps the store
+  helpers (`snippetTargets`, `addCodeSnippet`).
+- Core: `addCodeSnippet(project, id, { objectId, targetId })` (fails loud on a missing snippet,
+  owner or target, or a non-symbol target for movie-clip snippets; declares the variables a
+  snippet reads), `codeSnippetList()`, `symbolFrameLabels(project, symbolId)`.
+- Describe: a symbol instance lists its symbol's frame labels (`labels=[walk, jump]`); every
+  behavior line ends with its action kinds and targets (`click → 2 action(s): setVar(turn),
+  setRotation(inst)`).
+- Validate covers every new action (slices 1–3). The DSL's behaviors already carry any action
+  kind; the JSON Schemas list the new kinds.
+- MCP: `list_code_snippets`, `add_code_snippet`; `add_behavior` and the SavigScript cheat-sheet
+  document the new actions, events and built-ins.

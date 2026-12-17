@@ -1638,3 +1638,30 @@ describe('ruler guides (spec 2026-11-19-rulers-guides)', () => {
     expect(() => tool('set_guides').run(s, { guides: [{ axis: 'q', pos: 1 }] })).toThrow(/axis/);
   });
 });
+
+describe('mcp/tools — interactive movie clips (roadmap 20)', () => {
+  function withClip(): Session {
+    const s = freshSession();
+    tool('add_rect').run(s, { id: 'btn', x: 20, y: 20, width: 40, height: 40 });
+    tool('add_rect').run(s, { id: 'r', x: 200, y: 20, width: 40, height: 40 });
+    tool('create_symbol').run(s, { objectIds: ['r'], symbolId: 'sym', instanceId: 'inst' });
+    return s;
+  }
+
+  it('lists snippets and adds one aimed at a symbol instance', () => {
+    const s = withClip();
+    expect(textOf(tool('list_code_snippets').run(s, {}))).toContain('click-clip-play [Movie clips]');
+    const r = tool('add_code_snippet').run(s, { snippetId: 'click-clip-play', objectId: 'btn', targetId: 'inst' });
+    expect(textOf(r)).toContain('Snippet "click-clip-play" added (1 behavior');
+    expect(textOf(r)).toContain('click → 1 action(s): clipPlay(inst)');
+    const bad = tool('add_code_snippet');
+    expect(() => bad.run(s, { snippetId: 'click-clip-play', objectId: 'btn', targetId: 'btn' })).toThrow(/symbol instance/);
+  });
+
+  it('add_behavior takes the new actions and events', () => {
+    const s = withClip();
+    tool('add_behavior').run(s, { objectId: 'btn', event: 'pointerdown', actions: [{ kind: 'startDrag', args: { lockCenter: 'true' } }] });
+    const r = tool('add_behavior').run(s, { event: 'timer', key: 'beat', actions: [{ kind: 'clipStep', args: { targetId: 'inst', by: '1' } }] });
+    expect(textOf(r)).toContain('timer[beat] → 1 action(s): clipStep(inst)');
+  });
+});
