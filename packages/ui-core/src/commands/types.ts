@@ -93,6 +93,8 @@ export interface CommandHost {
   openPasteProperties?(): void;
   /** Code Snippets (roadmap 20): ready-made behaviors. Hosts without dialogs leave it out. */
   openCodeSnippets?(): void;
+  /** Deco Fill (roadmap 20): grid, brick and vine fills. Hosts without dialogs leave it out. */
+  openDecoFill?(): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;

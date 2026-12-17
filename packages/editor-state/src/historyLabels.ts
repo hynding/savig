@@ -141,6 +141,8 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   groupSelected: 'Group',
   ungroupSelected: 'Ungroup',
   setObjectFollow: (_id, target) => (target ? 'Set parent' : 'Clear parent'),
+  decoFill: 'Deco fill',
+  addBrushStrokes: 'Brush',
   booleanOp: (op) => (typeof op === 'string' ? humanizeWords(op) : 'Combine shapes'),
   paintBucketAt: 'Paint bucket',
   eraseAlong: 'Erase',

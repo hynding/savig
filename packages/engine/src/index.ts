@@ -7,6 +7,7 @@ export * from './transform';
 export * from './groupTransform';
 export * from './layerParent';
 export * from './symmetry';
+export * from './deco';
 export * from './frameLayer';
 export * from './frameTween';
 export * from './frameByFrame';

@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode, DecoKind, DecoGridOptions, DecoVineOptions } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -278,6 +278,18 @@ export const DOCUMENT_KEYS = [
   'selectedDashKeyframe', 'selectedTrimKeyframe', 'selectedRemapKeyframe', 'selectedProgressKeyframe', 'selectedFilterKeyframe',
   'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'playRange', 'time', 'zoom', 'pan', 'viewRotation',
 ] as const;
+
+/** What the Deco Fill dialog asks for (roadmap 20). */
+export interface DecoFillRequest {
+  kind: DecoKind;
+  /** Fill the selected object instead of the artboard. */
+  inSelection?: boolean;
+  grid?: Partial<Omit<DecoGridOptions, 'pattern'>>;
+  vine?: DecoVineOptions;
+  symbolId?: string;
+  flowerSymbolId?: string;
+  color?: string;
+}
 
 /** Symmetry brush settings (roadmap 20). */
 export interface BrushSymmetry {
@@ -1241,6 +1253,10 @@ export interface EditorState {
   setBrushSize(n: number): void;
   setBrushSmoothing(r: number): void;
   setBrushTaperIn(n: number): void;
+  /** Deco fill (roadmap 20): fill the artboard, or the selected object (its box; a drawing's own
+   *  outline), with a grid / brick of tiles or a growing vine, as one group and one undo step.
+   *  Returns how many copies it placed (0 = nothing fitted, with a toast). */
+  decoFill(opts: DecoFillRequest): number;
   /** Symmetry brush (roadmap 20): change the mode, copies, mirror angle or centre. */
   setBrushSymmetry(patch: Partial<BrushSymmetry>): void;
   /** Add several brush strokes (stage-space outlines + style) in ONE commit, grouped as

@@ -17,3 +17,15 @@ describe('mcp brush_path symmetry (roadmap 20)', () => {
     expect(() => runTool(s, 'brush_path', { points: pts, symmetry: { mode: 'rotate', copies: 40 } })).toThrow(/copies must be 2..24/);
   });
 });
+
+describe('mcp deco_fill (roadmap 20)', () => {
+  it('fills the artboard and reports the copies', () => {
+    const s: Session = { project: createProject({ width: 200, height: 200 }) };
+    const r = runTool(s, 'deco_fill', { kind: 'grid', grid: { spacingX: 50, spacingY: 50 }, id: 'tiles' });
+    expect(textOf(r)).toMatch(/Deco fill "tiles": 16 copies/);
+    expect(s.project.objects.find((o) => o.id === 'tiles')!.isGroup).toBe(true);
+    const v = runTool(s, 'deco_fill', { kind: 'vine', vine: { seed: 2 } });
+    expect(textOf(v)).toMatch(/Deco fill "deco\d+": \d+ copies/);
+    expect(() => runTool(s, 'deco_fill', { kind: 'zigzag' })).toThrow(/kind must be one of/);
+  });
+});
