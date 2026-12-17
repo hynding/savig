@@ -121,6 +121,9 @@ export interface FrameOptions {
    *  Default true (players and exports); the editor passes false when not looking through the
    *  camera, so the Stage shows the authored, world-space layout. */
   cameraDepth?: boolean;
+  /** Movie-clip control (roadmap 20): script-controlled instances' internal times, keyed by
+   *  authored instance id (InteractiveSession.clipTimes()). Absent = authored timing. */
+  clipTimes?: ReadonlyMap<string, number>;
 }
 
 export function computeFrame(project: Project, time: number, opts?: FrameOptions): FrameItem[] {
@@ -156,7 +159,7 @@ export function computeFrameForScene(
 ): FrameItem[] {
   const flattenOpts = {
     guides: true, buttonStates: opts?.buttonStates, rootButtonState: opts?.rootButtonState,
-    cameraDepth: opts?.cameraDepth !== false,
+    cameraDepth: opts?.cameraDepth !== false, clipTimes: opts?.clipTimes,
   };
   const assetsById = new Map(sceneProject.assets.map((a) => [a.id, a] as const));
   const holdTime = exposureHoldTime(localTime, endTime, sceneProject.meta.fps);

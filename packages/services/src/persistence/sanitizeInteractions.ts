@@ -25,6 +25,7 @@ const KNOWN_EVENT_KINDS: ReadonlySet<string> = new Set<string>([...POINTER_EVENT
 const KNOWN_ACTION_KINDS: ReadonlySet<string> = new Set<string>([
   'play', 'pause', 'stop', 'seek', 'gotoScene', 'setVar', 'show', 'hide', 'setOpacity', 'setPosition', 'setText',
   'playSound', 'stopSound', 'stopAllSounds',
+  'clipPlay', 'clipStop', 'clipGoto', 'clipStep',
 ]);
 
 // Per-kind known arg keys (BehaviorAction's doc comment, spec §3). An arg key outside its kind's
@@ -45,6 +46,10 @@ const KNOWN_ARG_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   playSound: new Set(['assetId', 'volume']),
   stopSound: new Set(['assetId']),
   stopAllSounds: new Set(),
+  clipPlay: new Set(['targetId']),
+  clipStop: new Set(['targetId']),
+  clipGoto: new Set(['targetId', 'frame', 'label', 'play']),
+  clipStep: new Set(['targetId', 'by']),
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

@@ -75,9 +75,13 @@ const ACTION_KINDS: BehaviorAction['kind'][] = [
   'playSound',
   'stopSound',
   'stopAllSounds',
+  'clipPlay',
+  'clipStop',
+  'clipGoto',
+  'clipStep',
 ];
 
-type ArgKind = 'expr' | 'text' | 'scene' | 'target' | 'sound';
+type ArgKind = 'expr' | 'text' | 'scene' | 'target' | 'sound' | 'flag';
 const ACTION_ARGS: Record<BehaviorAction['kind'], { name: string; kind: ArgKind }[]> = {
   play: [],
   pause: [],
@@ -109,6 +113,19 @@ const ACTION_ARGS: Record<BehaviorAction['kind'], { name: string; kind: ArgKind 
   ],
   stopSound: [{ name: 'assetId', kind: 'sound' }],
   stopAllSounds: [],
+  // Movie clips (roadmap 20): a symbol instance's own timeline.
+  clipPlay: [{ name: 'targetId', kind: 'target' }],
+  clipStop: [{ name: 'targetId', kind: 'target' }],
+  clipGoto: [
+    { name: 'targetId', kind: 'target' },
+    { name: 'frame', kind: 'expr' },
+    { name: 'label', kind: 'text' },
+    { name: 'play', kind: 'flag' },
+  ],
+  clipStep: [
+    { name: 'targetId', kind: 'target' },
+    { name: 'by', kind: 'expr' },
+  ],
 };
 
 const KEY_EVENTS = new Set(['keydown', 'keyup']);
@@ -327,6 +344,20 @@ function ActionRow({
                 </option>
               ))}
             </select>
+          );
+        }
+        if (spec.kind === 'flag') {
+          return (
+            <label key={spec.name}>
+              <input
+                type="checkbox"
+                aria-label={`action ${index} ${spec.name}`}
+                data-testid={testId}
+                checked={action.args?.[spec.name] === 'true'}
+                onChange={(e) => setArg(spec.name, e.target.checked ? 'true' : undefined)}
+              />
+              {spec.name}
+            </label>
           );
         }
         if (spec.kind === 'text') {

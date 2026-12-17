@@ -9,6 +9,10 @@ import type { Behavior, BehaviorAction, ButtonState, GlobalEventKind, ObjectOver
 import { parse, type ParseResult, type Value } from './parse';
 import { evaluate, type EvalEnv } from './evaluate';
 import { inputFieldInitials } from '../textFields';
+import {
+  authoredClipTime, clipFinished, clipFrameAt, clipFrameTime, clipInfo, clipLabelTime, clipTimeAt, fitClipTime,
+  type ClipInfo, type ClipState,
+} from '../clipControl';
 
 /** Injected by the consumer (editor preview / exported runtime). The session never touches DOM
  *  or WebAudio directly — every playback intent and clock read goes through this. `seek(t)`
@@ -26,6 +30,9 @@ export interface SessionHost {
   playSound?(assetId: string, volume: number): void;
   /** Stop one sound, or every sound scripts and buttons started (no id). */
   stopSound?(assetId?: string): void;
+  /** Real time in seconds (any origin) for movie clips a script controls, which run while the
+   *  main timeline is stopped (roadmap 20). Absent = `now()`, so clips follow the main clock. */
+  wallNow?(): number;
 }
 
 export interface InteractiveSession {
@@ -46,6 +53,13 @@ export interface InteractiveSession {
    *  not in Up — 'over' while hovered, 'down' while hovered and pressed. Keyed by authored id;
    *  pass it to the frame painter as `buttonStates`. */
   buttonStates(): ReadonlyMap<string, ButtonState>;
+  /** Movie-clip control (roadmap 20): the internal time of every symbol instance a script took
+   *  control of, keyed by authored instance id, at this moment. Pass it to the frame painter as
+   *  `clipTimes`. Empty until a clip action runs. */
+  clipTimes(): ReadonlyMap<string, number>;
+  /** True while a controlled clip is playing: a player keeps painting frames even when the main
+   *  timeline is stopped. */
+  animating(): boolean;
   /** Fires after any handled event or tick that changed vars or overrides. */
   onChange(cb: () => void): () => void;
   reset(): void;
@@ -85,6 +99,10 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     const asset = project.assets.find((a) => a.id === objectIndex.get(id)?.obj.assetId);
     if (asset?.kind === 'symbol' && asset.buttonSounds && Object.keys(asset.buttonSounds).length) buttonSoundsById.set(id, asset.buttonSounds);
   }
+  // Movie clips a script controls (roadmap 20), by authored instance id.
+  const clips = new Map<string, ClipState>();
+  const clipInfoCache = new Map<string, ClipInfo | null>();
+  const wallNow = (): number => (host.wallNow ? host.wallNow() : host.now());
   let lastSceneId: string | null = null;
   let processing = false;
   let pendingTime: number | null = null;
@@ -137,7 +155,54 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       random: host.random,
       objectX: (id) => objectPos(id, 'x', t, spans),
       objectY: (id) => objectPos(id, 'y', t, spans),
+      clipFrame: (id) => {
+        const time = clipTime(id);
+        return time === undefined ? undefined : clipFrameAt(time, project.meta.fps);
+      },
     };
+  }
+
+  // --- Movie clips (roadmap 20) ----------------------------------------------------------------
+  function infoOf(id: string): ClipInfo | null {
+    if (!clipInfoCache.has(id)) {
+      const entry = objectIndex.get(id);
+      clipInfoCache.set(id, entry ? clipInfo(entry.obj, project) : null);
+    }
+    return clipInfoCache.get(id) ?? null;
+  }
+
+  /** The instance's scene-local time now (master time for a single-scene project). */
+  function sceneLocal(id: string): number {
+    const t = host.now();
+    const entry = objectIndex.get(id);
+    if (!entry || !project.scenes) return t;
+    const span = resolveTimeline(project).find((s) => s.scene.id === entry.sceneId);
+    return span ? Math.min(Math.max(0, t - span.start), span.scene.duration) : t;
+  }
+
+  /** A symbol instance's internal time now: its controlled clock, else its authored timing.
+   *  Undefined when `id` is not a symbol instance. */
+  function clipTime(id: string): number | undefined {
+    const info = infoOf(id);
+    if (!info) return undefined;
+    const state = clips.get(id);
+    if (state) return clipTimeAt(state, info, wallNow());
+    const entry = objectIndex.get(id);
+    return entry ? authoredClipTime(entry.obj, project, sceneLocal(id)) : undefined;
+  }
+
+  function setClip(id: string, playing: boolean, base: number): void {
+    const info = infoOf(id);
+    if (!info) return;
+    clips.set(id, { playing, base: fitClipTime(base, info), at: wallNow() });
+    changed = true;
+  }
+
+  function clipTarget(id: string | undefined, kind: string): string | undefined {
+    if (!id) return undefined;
+    if (infoOf(id)) return id;
+    warnOnce(`${kind}: "${id}" is not a symbol instance`);
+    return undefined;
   }
 
   /** Evaluates a SavigScript source string; returns the value, or `null` (and warns once per
@@ -284,6 +349,57 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       case 'stopAllSounds':
         host.stopSound?.();
         return;
+      case 'clipPlay':
+      case 'clipStop': {
+        const id = clipTarget(targetId, action.kind);
+        if (!id) return;
+        const now = clipTime(id) ?? 0;
+        setClip(id, action.kind === 'clipPlay', now);
+        return;
+      }
+      case 'clipGoto': {
+        const id = clipTarget(targetId, action.kind);
+        if (!id) return;
+        let time: number | undefined;
+        const label = action.args?.label;
+        if (label !== undefined && label !== '') {
+          const asset = project.assets.find((a) => a.id === objectIndex.get(id)?.obj.assetId);
+          time = asset?.kind === 'symbol' ? clipLabelTime(asset, label) : undefined;
+          if (time === undefined) {
+            warnOnce(`clipGoto: no frame label "${label}" in "${id}"`);
+            return;
+          }
+        } else {
+          const raw = action.args?.frame;
+          if (raw === undefined) return;
+          const v = evalArg(raw);
+          if (typeof v !== 'number') return;
+          time = clipFrameTime(v, project.meta.fps);
+        }
+        setClip(id, action.args?.play === 'true', time);
+        return;
+      }
+      case 'clipStep': {
+        const id = clipTarget(targetId, action.kind);
+        if (!id) return;
+        let by = 1;
+        const raw = action.args?.by;
+        if (raw !== undefined) {
+          const v = evalArg(raw);
+          if (typeof v !== 'number' || !Number.isFinite(v)) return;
+          by = Math.trunc(v);
+        }
+        const fps = project.meta.fps;
+        const frame = clipFrameAt(clipTime(id) ?? 0, fps);
+        const info = infoOf(id)!;
+        const last = Math.max(1, clipFrameAt(info.duration, fps) - (info.loop ? 1 : 0));
+        // Stepping past either end wraps on a looping clip and stops at the end otherwise.
+        let next = frame + by;
+        if (info.loop) next = ((((next - 1) % last) + last) % last) + 1;
+        else next = Math.min(Math.max(1, next), last);
+        setClip(id, false, clipFrameTime(next, fps));
+        return;
+      }
       case 'setText': {
         if (!targetId) return;
         if (!isTextObject(targetId)) return; // runtime no-op on a non-text target (defense in depth)
@@ -447,6 +563,7 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     hoverChain = []; // cleared WITHOUT emitting synthetic hoverLeave events
     pressed = new Set();
     buttonStateMap = new Map();
+    clips.clear();
     lastSceneId = null; // the next scene-identity emit is treated as a fresh session start
     notify(); // vars/overrides were just cleared — always a change
     withProcessing(() => emitSceneChange(host.now()));
@@ -468,6 +585,25 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       notify();
     },
     buttonStates: () => buttonStateMap,
+    clipTimes: () => {
+      const out = new Map<string, number>();
+      if (clips.size === 0) return out;
+      const now = wallNow();
+      for (const [id, state] of clips) {
+        const info = infoOf(id);
+        if (info) out.set(id, clipTimeAt(state, info, now));
+      }
+      return out;
+    },
+    animating: () => {
+      if (clips.size === 0) return false;
+      const now = wallNow();
+      for (const [id, state] of clips) {
+        const info = infoOf(id);
+        if (info && !clipFinished(state, info, now)) return true;
+      }
+      return false;
+    },
     onChange: (cb: () => void) => {
       listeners.add(cb);
       return () => listeners.delete(cb);

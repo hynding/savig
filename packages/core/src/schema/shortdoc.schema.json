@@ -1273,7 +1273,11 @@
                   "setText",
                   "playSound",
                   "stopSound",
-                  "stopAllSounds"
+                  "stopAllSounds",
+                  "clipPlay",
+                  "clipStop",
+                  "clipGoto",
+                  "clipStep"
                 ]
               },
               "args": {

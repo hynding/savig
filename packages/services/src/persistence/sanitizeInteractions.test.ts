@@ -345,3 +345,21 @@ describe('sanitizeInteractionsModel — sound actions (roadmap 19)', () => {
     ]);
   });
 });
+
+describe('sanitizeInteractionsModel — movie-clip actions (roadmap 20)', () => {
+  it('keeps clipPlay / clipStop / clipGoto / clipStep and their own args only', () => {
+    const p = project({ objects: [objectWithBehaviors([behavior({ actions: [
+      action({ kind: 'clipPlay', args: { targetId: 'i', value: '1' } }),
+      action({ kind: 'clipStop' }),
+      action({ kind: 'clipGoto', args: { targetId: 'i', frame: '3', label: 'walk', play: 'true', dx: '1' } }),
+      action({ kind: 'clipStep', args: { by: '-1' } }),
+    ] })])] });
+    const acts = sanitizeInteractionsModel(p).objects[0].behaviors![0].actions;
+    expect(acts.map((a) => [a.kind, a.args])).toEqual([
+      ['clipPlay', { targetId: 'i' }],
+      ['clipStop', undefined],
+      ['clipGoto', { targetId: 'i', frame: '3', label: 'walk', play: 'true' }],
+      ['clipStep', { by: '-1' }],
+    ]);
+  });
+});

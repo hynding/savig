@@ -3,6 +3,7 @@ import { createProject, createSceneObject, createKeyframe } from '@savig/engine'
 import type { AudioAsset, SceneObject } from '@savig/engine';
 import { addRect, addText, setKeyframe, setBaseTransform, addAudioTrack, addAudioClip, setClipFades, setTrackEffect, addBehavior, setVariable } from './build';
 import { validateProject } from './validate';
+import { createSymbol } from './groups';
 
 const audioAsset: AudioAsset = { id: 'a1', kind: 'audio', name: 'a1', mimeType: 'audio/mpeg', duration: 10 };
 
@@ -417,5 +418,31 @@ describe('validate: xOf/yOf object references', () => {
     expect(refs).toHaveLength(1);
     expect(refs[0].severity).toBe('warn');
     expect(refs[0].message).toContain('ghost');
+  });
+});
+
+describe('validate — movie-clip actions (roadmap 20)', () => {
+  const codesOf = (p: Parameters<typeof validateProject>[0]) => validateProject(p).map((i) => i.code);
+  function withClip() {
+    let p = addRect(createProject(), { x: 0, y: 0, width: 10, height: 10, id: 'r' }).project;
+    p = addRect(p, { x: 0, y: 0, width: 10, height: 10, id: 'btn' }).project;
+    return createSymbol(p, ['r'], { symbolId: 'sym', instanceId: 'inst' }).project;
+  }
+  it('accepts clip actions on a symbol instance', () => {
+    let p = withClip();
+    ({ project: p } = addBehavior(p, 'btn', { event: 'click', actions: [
+      { kind: 'clipPlay', args: { targetId: 'inst' } },
+      { kind: 'clipGoto', args: { targetId: 'inst', frame: "frameOf('inst') + 1" } },
+    ] }));
+    expect(codesOf(p).filter((c) => c.startsWith('clip'))).toEqual([]);
+  });
+  it('flags a non-instance target, a missing label and a goto with no frame or label', () => {
+    let p = withClip();
+    ({ project: p } = addBehavior(p, 'btn', { event: 'click', actions: [
+      { kind: 'clipStop' },
+      { kind: 'clipGoto', args: { targetId: 'inst', label: 'nope' } },
+      { kind: 'clipGoto', args: { targetId: 'inst' } },
+    ] }));
+    expect(codesOf(p)).toEqual(expect.arrayContaining(['clip-target-not-symbol', 'clip-label-missing', 'clip-goto-missing']));
   });
 });

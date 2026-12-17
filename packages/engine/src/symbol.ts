@@ -180,6 +180,10 @@ export interface FlattenOptions {
    *  players pass true; the editor passes it only while looking through the camera. Default false
    *  (world space). No camera = nothing to correct. */
   cameraDepth?: boolean;
+  /** Movie-clip control (roadmap 20): the internal time of each symbol instance a script took
+   *  control of, keyed by the instance's render id. Replaces the authored remap for that instance.
+   *  Absent / unlisted = authored timing (parity). */
+  clipTimes?: ReadonlyMap<string, number>;
 }
 
 export function flattenInstances(project: Project, time: number, opts?: FlattenOptions): InstanceLeaf[] {
@@ -295,7 +299,7 @@ export function flattenInstances(project: Project, time: number, opts?: FlattenO
         // The INSTANCE's own transform sampled at the parent timeline (st, above); its INTERNALS
         // sample at the per-instance remapped time (47c). Absent symbolTime => identity (parity).
         // Freeze first frame (47f): wins over all other remap logic — forces childTime to 0.
-        const childTime = instanceChildTime(o, localTime, asset);
+        const childTime = opts?.clipTimes?.get(renderId) ?? instanceChildTime(o, localTime, asset);
         // Clip context (slice 47e): when this symbol has clip:true and there is no
         // enclosing clip already, establish a new clip context for its leaves.
         // v1: only the outermost clipping ancestor establishes the context; a nested
