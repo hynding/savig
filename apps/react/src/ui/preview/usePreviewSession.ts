@@ -34,7 +34,7 @@ import { useEffect } from 'react';
 import type { InteractiveSession, PointerEventKind, Project } from '@savig/engine';
 import { createSession, resolveAuthoredChain, textFieldObjects } from '@savig/engine';
 import { createSoundPlayer, type AudioContextLike } from '@savig/services';
-import { applyFrameToNodes, clearTextFields, computeFrame } from '@savig/runtime/frame';
+import { applyFrameToNodes, clearTextFields, computeFrame, objectStageBounds, stagePoint } from '@savig/runtime/frame';
 import { useEditor } from '../store/store';
 import { isEditable } from '../hooks/useKeyboard';
 import { selectEditProject } from '../store/selectors';
@@ -76,6 +76,8 @@ export function usePreviewSession(
       seek: (t: number) => st().seek(t),
       now: () => st().time,
       wallNow: () => performance.now() / 1000,
+      // Drag and drop (roadmap 20): drawn bounds in stage space, for hitTest and lockCenter.
+      bounds: (id: string) => objectStageBounds(selectEditProject(st()), getNodes(), id),
       random: mulberry32(Date.now() >>> 0),
       warn: (m: string) => console.warn('[savig preview]', m),
       playSound: (assetId: string, volume: number) => sounds.play(assetId, volume),
@@ -117,9 +119,18 @@ export function usePreviewSession(
 
     const root = getSvgRoot();
 
+    // Drag and drop (roadmap 20): the pointer in stage space feeds mouseX / mouseY and moves a
+    // dragged object.
+    const trackPointer = (e: Event): void => {
+      if (!(e instanceof MouseEvent)) return;
+      const p = stagePoint(getNodes(), e.clientX, e.clientY);
+      if (p) session.pointerMove(p.x, p.y);
+    };
     const firePointerFrom = (kind: PointerEventKind) => (e: Event) => {
+      trackPointer(e);
       const chain = chainFromTarget(e.target, selectEditProject(st()));
-      if (chain.length > 0) session.firePointer(kind, chain);
+      // A release over empty stage still ends a drag and every button's Down state.
+      if (chain.length > 0 || kind === 'pointerup') session.firePointer(kind, chain);
     };
     const pointerListeners = POINTER_KINDS.map((kind) => [kind, firePointerFrom(kind)] as const);
 
@@ -168,6 +179,7 @@ export function usePreviewSession(
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointermove', trackPointer);
 
     const unsubChange = session.onChange(() => {
       reapplyOverridesOnly();
@@ -191,6 +203,7 @@ export function usePreviewSession(
         root.removeEventListener('pointerout', onPointerOut);
       }
       window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointermove', trackPointer);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       unsubChange();

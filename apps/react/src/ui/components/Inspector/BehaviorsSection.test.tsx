@@ -31,7 +31,7 @@ it('the event select on an object behavior is scoped to pointer kinds only', asy
   const behaviorId = useEditor.getState().history.present.objects.find((o) => o.id === objId)!.behaviors![0].id;
   const select = screen.getByTestId(`behavior-event-${behaviorId}`) as HTMLSelectElement;
   const options = Array.from(select.options).map((o) => o.value);
-  expect(options).toEqual(['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave']);
+  expect(options).toEqual(['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave', 'drop']);
   // No key/scene fields for a pointer event.
   expect(screen.queryByTestId(`behavior-key-${behaviorId}`)).not.toBeInTheDocument();
   expect(screen.queryByTestId(`behavior-scene-${behaviorId}`)).not.toBeInTheDocument();

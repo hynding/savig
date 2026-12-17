@@ -104,6 +104,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.15.0: movie-clip actions in behaviors (clipPlay / clipStop / clipGoto / clipStep). Older
   // 13.x builds drop the actions they don't know.
   { to: '13.15.0', note: 'Movie-clip control', up: stampOnly },
+  // 13.16.0: drag and drop in behaviors (startDrag / stopDrag actions, the drop event). Older
+  // 13.x builds drop what they don't know.
+  { to: '13.16.0', note: 'Drag and drop', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

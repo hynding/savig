@@ -35,6 +35,7 @@ export const POINTER_EVENT_KINDS: readonly PointerEventKind[] = [
   'pointerup',
   'hoverEnter',
   'hoverLeave',
+  'drop',
 ];
 
 /** Project-level global handlers only (spec §3) — never valid on an object's own behaviors. */
@@ -79,6 +80,8 @@ const ACTION_KINDS: BehaviorAction['kind'][] = [
   'clipStop',
   'clipGoto',
   'clipStep',
+  'startDrag',
+  'stopDrag',
 ];
 
 type ArgKind = 'expr' | 'text' | 'scene' | 'target' | 'sound' | 'flag';
@@ -126,6 +129,12 @@ const ACTION_ARGS: Record<BehaviorAction['kind'], { name: string; kind: ArgKind 
     { name: 'targetId', kind: 'target' },
     { name: 'by', kind: 'expr' },
   ],
+  // Drag and drop (roadmap 20).
+  startDrag: [
+    { name: 'targetId', kind: 'target' },
+    { name: 'lockCenter', kind: 'flag' },
+  ],
+  stopDrag: [],
 };
 
 const KEY_EVENTS = new Set(['keydown', 'keyup']);

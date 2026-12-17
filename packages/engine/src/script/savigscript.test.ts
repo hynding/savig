@@ -302,3 +302,14 @@ describe('xOf/yOf', () => {
     expect(parse("random('a')").ok).toBe(false);    // random stays zero-arg
   });
 });
+
+describe('hitTest / mouseX / mouseY (roadmap 20)', () => {
+  it('parses hitTest with two string ids and nothing else', async () => {
+    const { parse } = await import('./parse');
+    expect(parse("hitTest('a', 'b')").ok).toBe(true);
+    expect(parse("hitTest('a')").ok).toBe(false);
+    expect(parse("hitTest('a', b)").ok).toBe(false);
+    expect(parse("hitTest('a', 'b', 'c')").ok).toBe(false);
+    expect(parse('1, 2').ok).toBe(false);
+  });
+});

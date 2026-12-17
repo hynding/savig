@@ -12,7 +12,7 @@ snippets; agents get all of it.
 1. **Clip timeline control** (this file's first part): `clipPlay`, `clipStop`, `clipGoto`,
    `clipStep` actions and the `frameOf('id')` built-in. FORMAT 13.15.0.
 2. **Drag and drop**: `startDrag` / `stopDrag` actions, a `drop` pointer event on the dragged object,
-   `hitTest('a', 'b')` and `dropTarget` (the object under a dropped clip).
+   `hitTest('a', 'b')`, `mouseX` / `mouseY`. FORMAT 13.16.0.
 3. **Timers, links and more overrides**: `startTimer` / `stopTimer` with a `timer` global event,
    `openUrl`, `setRotation`, `setScale`, `setFill`; the Code Snippets panel.
 4. **Agents**: core builders, describe and validate coverage, DSL and MCP.
@@ -77,3 +77,35 @@ label field and a "play" checkbox for `clipGoto`.
 Only top-level instances are controllable in v1 (the session's object index); nested instances
 keep their authored timing. Static exports (SMIL, CSS, Lottie, video) draw the authored timing,
 as they do for every other behavior.
+
+## Slice 2: drag and drop
+
+### Model
+
+- `PointerEventKind` gains `drop`, fired on an object when a drag of it ends.
+- `startDrag` (object action: `args.targetId`, else the behavior's own object; `args.lockCenter`
+  `'true'` centres the object's drawn bounds on the pointer first). `stopDrag` ends the current
+  drag. One drag at a time; a new `startDrag` drops the previous object first.
+- A drag also ends at the next pointer release after the event that started it, so the usual
+  "start on press" needs no `stopDrag`, and "start on click" runs until the next release.
+- The dragged object moves through the same `dx` / `dy` override as `setPosition`, so it keeps
+  its place after the drop and `setPosition` can snap it.
+- SavigScript: `mouseX` / `mouseY` (pointer in stage space, 0 before the first move) and
+  `hitTest('a', 'b')` (do the two objects' drawn bounds overlap now). `hitTest` takes two string
+  literals, the grammar's only comma.
+
+FORMAT 13.16.0 (stamp-only; older 13.x builds drop the new event and actions).
+
+### Session and players
+
+`InteractiveSession.pointerMove(x, y)` and `dragging()`; `SessionHost.bounds(id)`. Stage space is
+the space of the drawn leaves (the parent of the top-level nodes). `runtime/pointer.ts`
+(`stagePoint`, `objectStageBounds`, re-exported from `@savig/runtime/frame`) maps client points
+and measures an authored object's leaves (`getBBox` + CTM), shared by the player and the editor
+preview. Both feed every press and move into the session, and a release over empty stage reaches
+the session too. The player sets `touch-action: none` on the stage when a behavior drags.
+
+### Limits
+
+Drags move in stage space; under an animated camera the object follows the pointer in the
+world, not on screen. hitTest uses bounding boxes, not shapes.

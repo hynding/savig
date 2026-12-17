@@ -1,7 +1,7 @@
 /** Tokenizer for SavigScript expression language. */
 
 export interface Token {
-  kind: 'num' | 'str' | 'ident' | 'op' | 'lparen' | 'rparen' | 'question' | 'colon' | 'eof';
+  kind: 'num' | 'str' | 'ident' | 'op' | 'lparen' | 'rparen' | 'question' | 'colon' | 'comma' | 'eof';
   text: string;
   value?: number | string;
   pos: number;
@@ -99,6 +99,11 @@ export function tokenize(source: string): TokenizeResult {
     }
     if (c === ':') {
       tokens.push({ kind: 'colon', text: c, pos: i++ });
+      continue;
+    }
+    // Argument separator (hitTest's two ids, roadmap 20); nowhere else in the grammar.
+    if (c === ',') {
+      tokens.push({ kind: 'comma', text: c, pos: i++ });
       continue;
     }
 

@@ -460,11 +460,11 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
 
 // --- M9 interactivity/scripting validation (spec §8) --------------------------------------------
 
-const POINTER_EVENTS = new Set(['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave']);
+const POINTER_EVENTS = new Set(['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave', 'drop']);
 const GLOBAL_EVENTS = new Set(['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick']);
 /** Object actions require a target (the behavior's own object when on an object, an explicit
  *  `args.targetId` when on a project handler) — see the `Behavior`/`BehaviorAction` model doc. */
-const OBJECT_ACTION_KINDS = new Set(['show', 'hide', 'setOpacity', 'setPosition', 'setText', 'clipPlay', 'clipStop', 'clipGoto', 'clipStep']);
+const OBJECT_ACTION_KINDS = new Set(['show', 'hide', 'setOpacity', 'setPosition', 'setText', 'clipPlay', 'clipStop', 'clipGoto', 'clipStep', 'startDrag']);
 /** Movie-clip actions (roadmap 20): their target must be a symbol instance. */
 const CLIP_ACTION_KINDS = new Set(['clipPlay', 'clipStop', 'clipGoto', 'clipStep']);
 /** Which of an action kind's `args` entries are SavigScript source (vs. a literal id/name) —
@@ -480,7 +480,7 @@ const EXPR_ARG_KEYS: Partial<Record<BehaviorAction['kind'], string[]>> = {
   clipStep: ['by'],
 };
 /** Read-only built-ins (spec §4) — plain identifiers, not flagged as undeclared. */
-const BUILTIN_NAMES = new Set(['time', 'sceneIndex', 'sceneTime']);
+const BUILTIN_NAMES = new Set(['time', 'sceneIndex', 'sceneTime', 'mouseX', 'mouseY']);
 
 function collectVarNames(expr: Expr, out: Set<string>): void {
   switch (expr.kind) {
@@ -509,6 +509,7 @@ function collectObjectRefs(expr: Expr, out: Set<string>): void {
   switch (expr.kind) {
     case 'call':
       if (expr.arg !== undefined) out.add(expr.arg);
+      if (expr.arg2 !== undefined) out.add(expr.arg2);
       break;
     case 'unary':
       collectObjectRefs(expr.expr, out);

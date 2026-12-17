@@ -33,12 +33,21 @@ export interface SessionHost {
   /** Real time in seconds (any origin) for movie clips a script controls, which run while the
    *  main timeline is stopped (roadmap 20). Absent = `now()`, so clips follow the main clock. */
   wallNow?(): number;
+  /** Drag and drop (roadmap 20): an object's drawn bounds now, in the stage space that
+   *  `pointerMove` reports (current overrides included). Absent / undefined = can't measure, so
+   *  hitTest errors and lockCenter is ignored. */
+  bounds?(objectId: string): { x: number; y: number; width: number; height: number } | undefined;
 }
 
 export interface InteractiveSession {
   /** chain = authored ancestor ids, leaf-first (see `resolveAuthoredChain`). */
   firePointer(kind: PointerEventKind, chain: string[]): void;
   fireKey(kind: 'keydown' | 'keyup', key: string): void;
+  /** The pointer moved to (x, y) in stage space (roadmap 20): feeds mouseX / mouseY and moves a
+   *  dragged object. */
+  pointerMove(x: number, y: number): void;
+  /** The object being dragged, else null. */
+  dragging(): string | null;
   /** Hover tracking via chain diffing; `null` = pointer left the stage. */
   pointerAt(authoredChain: string[] | null): void;
   /** Consumers call on EVERY applied frame and on ANY seek — scene-identity events fire even
@@ -103,6 +112,10 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
   const clips = new Map<string, ClipState>();
   const clipInfoCache = new Map<string, ClipInfo | null>();
   const wallNow = (): number => (host.wallNow ? host.wallNow() : host.now());
+  // Drag and drop (roadmap 20): the pointer in stage space and the object following it.
+  let mouse = { x: 0, y: 0 };
+  let drag: { id: string; px: number; py: number; dx: number; dy: number; serial: number } | null = null;
+  let eventSerial = 0;
   let lastSceneId: string | null = null;
   let processing = false;
   let pendingTime: number | null = null;
@@ -155,6 +168,14 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       random: host.random,
       objectX: (id) => objectPos(id, 'x', t, spans),
       objectY: (id) => objectPos(id, 'y', t, spans),
+      mouseX: mouse.x,
+      mouseY: mouse.y,
+      hitTest: (a, b) => {
+        const ba = host.bounds?.(a);
+        const bb = host.bounds?.(b);
+        if (!ba || !bb) return undefined;
+        return ba.x < bb.x + bb.width && bb.x < ba.x + ba.width && ba.y < bb.y + bb.height && bb.y < ba.y + ba.height;
+      },
       clipFrame: (id) => {
         const time = clipTime(id);
         return time === undefined ? undefined : clipFrameAt(time, project.meta.fps);
@@ -400,6 +421,27 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
         setClip(id, false, clipFrameTime(next, fps));
         return;
       }
+      case 'startDrag': {
+        if (!targetId || !objectIndex.has(targetId)) return;
+        if (drag && drag.id !== targetId) endDrag();
+        const prev = overrides.get(targetId);
+        let dx = prev?.dx ?? 0;
+        let dy = prev?.dy ?? 0;
+        if (action.args?.lockCenter === 'true') {
+          const b = host.bounds?.(targetId);
+          if (b) {
+            dx += mouse.x - (b.x + b.width / 2);
+            dy += mouse.y - (b.y + b.height / 2);
+            setOverride(targetId, { dx, dy });
+          }
+        }
+        drag = { id: targetId, px: mouse.x, py: mouse.y, dx, dy, serial: eventSerial };
+        changed = true;
+        return;
+      }
+      case 'stopDrag':
+        endDrag();
+        return;
       case 'setText': {
         if (!targetId) return;
         if (!isTextObject(targetId)) return; // runtime no-op on a non-text target (defense in depth)
@@ -418,6 +460,15 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       if (action.if !== undefined && !evalGuard(action.if)) continue; // skip THIS action only
       runAction(action, ownerObjectId);
     }
+  }
+
+  /** Ends a drag: the object stays where it was let go and gets its `drop` event. */
+  function endDrag(): void {
+    if (!drag) return;
+    const id = drag.id;
+    drag = null;
+    changed = true;
+    fireForOwner(id, 'drop');
   }
 
   // --- Dispatch -------------------------------------------------------------------------------
@@ -527,11 +578,23 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
   // --- Public API -----------------------------------------------------------------------------
   function firePointer(kind: PointerEventKind, chain: string[]): void {
     withProcessing(() => {
+      eventSerial++;
       if (kind === 'pointerdown') pressed = new Set(chain.filter((id) => buttonIds.has(id)));
       else if (kind === 'pointerup') pressed = new Set();
       updateButtons();
       for (const id of chain) fireForOwner(id, kind);
+      // A release ends a drag that an EARLIER event started (a drag started by this release, or
+      // by the click that follows it, runs until the next release).
+      if (kind === 'pointerup' && drag && drag.serial !== eventSerial) endDrag();
     });
+  }
+
+  function pointerMove(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    mouse = { x, y };
+    if (!drag) return;
+    const d = drag;
+    withProcessing(() => setOverride(d.id, { dx: d.dx + (x - d.px), dy: d.dy + (y - d.py) }));
   }
 
   function fireKey(kind: 'keydown' | 'keyup', key: string): void {
@@ -564,6 +627,7 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     pressed = new Set();
     buttonStateMap = new Map();
     clips.clear();
+    drag = null;
     lastSceneId = null; // the next scene-identity emit is treated as a fresh session start
     notify(); // vars/overrides were just cleared — always a change
     withProcessing(() => emitSceneChange(host.now()));
@@ -576,6 +640,8 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     firePointer,
     fireKey,
     pointerAt,
+    pointerMove,
+    dragging: () => drag?.id ?? null,
     tickTo,
     overrides: () => overrides,
     vars: () => vars,

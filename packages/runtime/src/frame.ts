@@ -646,3 +646,6 @@ export function clearTextFields(nodes: Map<string, Element>, fields: Map<string,
     if (holder.firstElementChild) textEl.replaceWith(holder.firstElementChild);
   }
 }
+
+// Drag and drop (roadmap 20): pointer position and hit-test bounds, for the player and preview.
+export { drawingRoot, objectStageBounds, stagePoint } from './pointer';

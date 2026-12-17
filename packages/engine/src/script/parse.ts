@@ -7,7 +7,7 @@ export type Value = number | string | boolean;
 export type Expr =
   | { kind: 'lit'; value: Value }
   | { kind: 'var'; name: string; pos: number }
-  | { kind: 'call'; name: 'random' | 'xOf' | 'yOf' | 'frameOf'; arg?: string; pos: number }
+  | { kind: 'call'; name: 'random' | 'xOf' | 'yOf' | 'frameOf' | 'hitTest'; arg?: string; arg2?: string; pos: number }
   | { kind: 'unary'; op: '-' | '!'; expr: Expr; pos: number }
   | { kind: 'binary'; op: string; left: Expr; right: Expr; pos: number }
   | { kind: 'ternary'; cond: Expr; then: Expr; else: Expr; pos: number };
@@ -198,6 +198,21 @@ function parsePrimary(p: Parser, depth: number): Expr | null {
         }
         advance(p); // consume )
         return { kind: 'call', name, arg: arg.value as string, pos: namePos };
+      }
+      if (name === 'hitTest') {
+        // hitTest('a', 'b'): two string-literal object ids (roadmap 20).
+        advance(p); // consume (
+        const a = current(p);
+        if (a.kind !== 'str') return null;
+        advance(p);
+        if (current(p).kind !== 'comma') return null;
+        advance(p);
+        const b = current(p);
+        if (b.kind !== 'str') return null;
+        advance(p);
+        if (current(p).kind !== 'rparen') return null;
+        advance(p); // consume )
+        return { kind: 'call', name, arg: a.value as string, arg2: b.value as string, pos: namePos };
       }
       return null; // unknown callable
     }

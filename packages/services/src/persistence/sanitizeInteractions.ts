@@ -14,7 +14,7 @@ const MAX_GLOBAL_HANDLERS = 256; // InteractionModel.handlers
 const MAX_ACTIONS_PER_BEHAVIOR = 32; // Behavior.actions
 void MAX_ARG_KEY_LEN; // documented, not separately enforced — see the comment above
 
-const POINTER_EVENTS: readonly PointerEventKind[] = ['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave'];
+const POINTER_EVENTS: readonly PointerEventKind[] = ['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave', 'drop'];
 const GLOBAL_EVENTS: readonly GlobalEventKind[] = ['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick'];
 // Placement (pointer events belong on an object, global events on `InteractionModel.handlers`)
 // is validate's job (Task 7), NOT the sanitizer's — a behavior's `event` only has to be SOME
@@ -26,6 +26,7 @@ const KNOWN_ACTION_KINDS: ReadonlySet<string> = new Set<string>([
   'play', 'pause', 'stop', 'seek', 'gotoScene', 'setVar', 'show', 'hide', 'setOpacity', 'setPosition', 'setText',
   'playSound', 'stopSound', 'stopAllSounds',
   'clipPlay', 'clipStop', 'clipGoto', 'clipStep',
+  'startDrag', 'stopDrag',
 ]);
 
 // Per-kind known arg keys (BehaviorAction's doc comment, spec §3). An arg key outside its kind's
@@ -50,6 +51,8 @@ const KNOWN_ARG_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   clipStop: new Set(['targetId']),
   clipGoto: new Set(['targetId', 'frame', 'label', 'play']),
   clipStep: new Set(['targetId', 'by']),
+  startDrag: new Set(['targetId', 'lockCenter']),
+  stopDrag: new Set(),
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
