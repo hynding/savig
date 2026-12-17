@@ -31,6 +31,8 @@ import {
   setBlendMode,
   setDepth,
   setParentLayer,
+  brushSymmetric,
+  type BrushSymmetryInput,
   setPublishSettings,
   listLibrary,
   deleteUnusedItems,
@@ -1508,16 +1510,35 @@ export const tools: ToolDef[] = [
       'Brush tool: paint a stroke along `points` [{x,y,pressure?}…] (artboard coords; pressure 0..1, default 0.5) with a brush, like the editor\'s Brush. ' +
       '`brush` names one: Pen (default, 2px), Fineliner, Marker, Inker (tapered, pressure), Soft brush (tapered, pressure), Ribbon (long tapers). ' +
       'Override `size` (px), `smoothing` 0..1, `taperIn`/`taperOut` 0..0.5 (fraction of the stroke), `usePressure`, `pressureSensitivity` 0..1; `color` hex (default #000000). ' +
-      'A plain brush gives a round-capped stroked path; tapers or pressure bake it to a filled outline. Returns the new id.' + KEY_TARGET_DOC,
+      'A plain brush gives a round-capped stroked path; tapers or pressure bake it to a filled outline. Returns the new id. ' +
+      'Symmetry brush: `symmetry` { mode: mirror | rotate | kaleidoscope, cx, cy (centre, default the artboard centre), copies ' +
+      '(rotate / kaleidoscope, 2..24, default 6, the drawn stroke included; kaleidoscope mirrors each), angle (mirror line in degrees, ' +
+      'default 90 = vertical) } paints every copy and groups them ("Symmetry"); the returned id is the group.' + KEY_TARGET_DOC,
     inputSchema: obj({
       points: { type: 'array', items: obj({ x: num, y: num, pressure: num }, ['x', 'y']) },
       brush: str, size: num, smoothing: num, taperIn: num, taperOut: num, usePressure: bool, pressureSensitivity: num,
-      color: str, id: str, name: str, ...KEY_TARGET,
+      color: str, id: str, name: str,
+      symmetry: obj({ mode: str, cx: num, cy: num, copies: num, angle: num }, ['mode']),
+      ...KEY_TARGET,
     }, ['points']),
     run(session, a) {
       if (!Array.isArray(a.points)) return { isError: true, content: [text('brush_path: points must be an array of { x, y }')] };
       let outline = false;
+      let copies = 0;
       const r = addInScene(session, a, (p) => {
+        if (a.symmetry !== undefined) {
+          const out = brushSymmetric(p, {
+            points: a.points as { x: number; y: number; pressure?: number }[], brush: a.brush as string | undefined,
+            size: a.size as number | undefined, smoothing: a.smoothing as number | undefined,
+            taperIn: a.taperIn as number | undefined, taperOut: a.taperOut as number | undefined,
+            usePressure: a.usePressure as boolean | undefined, pressureSensitivity: a.pressureSensitivity as number | undefined,
+            color: a.color as string | undefined, id: a.id as string | undefined, name: a.name as string | undefined,
+            symmetry: a.symmetry as BrushSymmetryInput,
+          });
+          outline = out.outline;
+          copies = out.ids.length;
+          return out;
+        }
         const out = brushPath(p, {
           points: a.points as { x: number; y: number; pressure?: number }[], brush: a.brush as string | undefined,
           size: a.size as number | undefined, smoothing: a.smoothing as number | undefined,
@@ -1528,6 +1549,7 @@ export const tools: ToolDef[] = [
         outline = out.outline;
         return out;
       });
+      if (copies) return edited(session, `Painted ${copies} symmetric brush strokes, grouped as "${r.id}"${r.where}${outline ? ' (filled outlines)' : ''}.`);
       return edited(session, `Painted brush stroke "${r.id}"${r.where}${outline ? ' (filled outline)' : ''}.`);
     },
   },

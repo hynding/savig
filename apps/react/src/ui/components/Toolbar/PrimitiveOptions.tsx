@@ -158,6 +158,49 @@ export function PrimitiveOptions() {
             title="Bakes the stroke as a filled outline — draw-on (trim) and stroke animation won't apply."
           />
         </label>
+        <label title="Symmetry brush: mirror or turn every stroke about a centre (Alt+click the Stage to move the centre)">
+          Symmetry
+          <select
+            aria-label="Symmetry"
+            value={vm.brushSymmetry.mode}
+            onChange={(e) => intents.setBrushSymmetry({ mode: e.target.value as 'off' | 'mirror' | 'rotate' | 'kaleidoscope' })}
+          >
+            <option value="off">Off</option>
+            <option value="mirror">Mirror</option>
+            <option value="rotate">Rotate</option>
+            <option value="kaleidoscope">Kaleidoscope</option>
+          </select>
+        </label>
+        {(vm.brushSymmetry.mode === 'rotate' || vm.brushSymmetry.mode === 'kaleidoscope') && (
+          <label>
+            Copies
+            <input
+              type="number"
+              aria-label="Symmetry copies"
+              min={2}
+              max={24}
+              value={vm.brushSymmetry.copies}
+              onChange={(e) => intents.setBrushSymmetry({ copies: Number(e.target.value) })}
+            />
+          </label>
+        )}
+        {(vm.brushSymmetry.mode === 'mirror' || vm.brushSymmetry.mode === 'kaleidoscope') && (
+          <label title="Direction of the mirror line (90° = vertical)">
+            Angle
+            <input
+              type="number"
+              aria-label="Mirror angle"
+              step={15}
+              value={vm.brushSymmetry.angle}
+              onChange={(e) => intents.setBrushSymmetry({ angle: Number(e.target.value) })}
+            />
+          </label>
+        )}
+        {vm.brushSymmetry.mode !== 'off' && vm.brushSymmetry.customCentre && (
+          <button type="button" onClick={() => intents.setBrushSymmetry({ cx: null, cy: null })} title="Put the symmetry centre back in the middle of the artboard">
+            Centre artboard
+          </button>
+        )}
         {vm.brushUsePressure && (
           <label>
             Sensitivity

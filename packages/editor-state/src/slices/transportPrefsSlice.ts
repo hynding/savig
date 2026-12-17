@@ -1,6 +1,7 @@
 // Transport (play/seek/step), view & tool preferences, and toasts. These actions are
 // self-contained: they read/write transient view state and never mutate the document
 // except seek's duration clamp. Extracted verbatim from store.ts (no behavior change).
+import { isSymmetryMode, SYMMETRY_MAX_COPIES, SYMMETRY_MIN_COPIES } from '@savig/engine';
 import { snapToFrame, newId, PENCIL_MODES, frameDrawingsInSpan, isLockedInTree, MAX_INK_WIDTH } from '@savig/engine';
 import type { SceneObject } from '@savig/engine';
 import { SYMBOL_EDIT_TOOLS, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_STEPS, type SliceCreator } from '../store-internals';
@@ -21,7 +22,7 @@ type TransportPrefsKeys =
   | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
   | 'setZoom' | 'setPan' | 'setActiveTool' | 'setPolygonSides' | 'setStarPoints'
   | 'setStarInnerRatio' | 'setPrimitiveCornerRadius' | 'setBrushSize' | 'setBrushSmoothing'
-  | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setInkColor' | 'setInkWidth' | 'setEraserSize' | 'setLassoMode'
+  | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushSymmetry' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setInkColor' | 'setInkWidth' | 'setEraserSize' | 'setLassoMode'
   | 'setPenDrafting' | 'requestCancelPen' | 'pushToast' | 'dismissToast';
 
 export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set, get) => ({
@@ -150,6 +151,16 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
   },
   setBrushTaperOut(n) {
     set({ brushTaperOut: Math.min(0.5, Math.max(0, n)) });
+  },
+  setBrushSymmetry(patch) {
+    const cur = get().brushSymmetry;
+    const next = { ...cur };
+    if (patch.mode !== undefined && (patch.mode === 'off' || isSymmetryMode(patch.mode))) next.mode = patch.mode;
+    if (patch.copies !== undefined && Number.isFinite(patch.copies)) next.copies = Math.min(SYMMETRY_MAX_COPIES, Math.max(SYMMETRY_MIN_COPIES, Math.round(patch.copies)));
+    if (patch.angle !== undefined && Number.isFinite(patch.angle)) next.angle = ((patch.angle % 360) + 360) % 360;
+    if (patch.cx !== undefined) next.cx = patch.cx === null || !Number.isFinite(patch.cx) ? null : patch.cx;
+    if (patch.cy !== undefined) next.cy = patch.cy === null || !Number.isFinite(patch.cy) ? null : patch.cy;
+    set({ brushSymmetry: next });
   },
   setBucketColor(color) {
     // Stored as #rrggbb (what a colour input shows); #rgb is expanded.

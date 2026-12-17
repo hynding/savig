@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, followsAnyOf, followsInChain, followerTreeIds, ancestorLinks, groupTransformPrefix, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
+import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, symmetryGuideLines, followsAnyOf, followsInChain, followerTreeIds, ancestorLinks, groupTransformPrefix, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
 import { selectMasterTime } from '@savig/editor-state';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
 import type { Asset, BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
@@ -376,6 +376,15 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     }
     return els;
   }, [renderLeaves]);
+
+  // Symmetry brush (roadmap 20): the mirror line / spokes and centre while the Brush is active.
+  const brushSymmetry = useEditor((st) => st.brushSymmetry);
+  const symmetryGuides = useMemo(() => {
+    if (activeTool !== 'brush' || brushSymmetry.mode === 'off') return null;
+    const { width, height } = project.meta;
+    const opts = { mode: brushSymmetry.mode, copies: brushSymmetry.copies, angle: brushSymmetry.angle, cx: brushSymmetry.cx ?? width / 2, cy: brushSymmetry.cy ?? height / 2 };
+    return { lines: symmetryGuideLines(opts, width, height), cx: opts.cx, cy: opts.cy };
+  }, [activeTool, brushSymmetry, project.meta]);
 
   // The currently-selected vector object plus its resolved render data, used to
   // draw the resize-handle overlay in the object's local space.
@@ -1062,6 +1071,11 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     }
     if (s.activeTool === 'brush') {
       const start = clientToLocal(e.clientX, e.clientY);
+      // Symmetry brush (roadmap 20): Alt+click moves the centre the copies turn about.
+      if (start && e.altKey && s.brushSymmetry.mode !== 'off') {
+        s.setBrushSymmetry({ cx: Math.round(start.x), cy: Math.round(start.y) });
+        return;
+      }
       if (start) brushTool.begin(start, e.pressure);
       return;
     }
@@ -1712,6 +1726,14 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
             strokeLinejoin="round"
             pointerEvents="none"
           />
+          {symmetryGuides && (
+            <g data-testid="symmetry-guides" pointerEvents="none">
+              {symmetryGuides.lines.map(([x1, y1, x2, y2], i) => (
+                <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--color-accent)" strokeOpacity={0.5} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+              ))}
+              <circle cx={symmetryGuides.cx} cy={symmetryGuides.cy} r={4} fill="none" stroke="var(--color-accent)" vectorEffect="non-scaling-stroke" />
+            </g>
+          )}
           <path
             ref={brushPreviewRef}
             data-testid="brush-preview"

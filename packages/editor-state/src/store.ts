@@ -32,6 +32,7 @@ import {
   upsertGradientKeyframe,
   removeGradientKeyframeAt,
   newId,
+  createGroupObject,
   undo as undoHistory,
   redo as redoHistory,
   jumpHistory,
@@ -1343,6 +1344,64 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     // Semantically addVectorPath(path) === addVectorOutline([path]) — delegate so the two can't
     // drift; see addVectorOutline for the (single-ring-equivalent) normalization it performs.
     get().addVectorOutline([path], styleSeed);
+  },
+  addBrushStrokes(strokes, groupName = 'Symmetry') {
+    const valid = strokes.filter((st) => st.rings.length > 0 && st.rings[0].nodes.length >= 2);
+    if (valid.length === 0) return;
+    if (valid.length === 1) {
+      get().addVectorOutline(valid[0].rings, valid[0].style);
+      return;
+    }
+    const s = get();
+    const activeId = selectActiveScope(s);
+    const inFrameLayer = !!selectTargetFrameLayer(s);
+    let project = s.history.present;
+    const ids: string[] = [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const st of valid) {
+      // Same normalisation as addVectorOutline: the rings' combined box moves to the local origin.
+      const box = pathBoundsRings(st.rings[0], st.rings.slice(1));
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
+      const shift = (p: PathData): PathData => ({
+        closed: p.closed,
+        nodes: p.nodes.map((n) => ({ anchor: { x: n.anchor.x - box.x, y: n.anchor.y - box.y }, ...(n.in ? { in: n.in } : {}), ...(n.out ? { out: n.out } : {}) })),
+      });
+      const normalized = st.rings.map(shift);
+      const asset = createVectorAsset('path', {
+        path: normalized[0],
+        ...(normalized.length > 1 ? { compoundRings: normalized.slice(1) } : {}),
+        style: { ...PATH_DEFAULT_STYLE, ...st.style },
+      });
+      const scene = sceneObjectsOf(project, activeId);
+      const obj = createSceneObject(asset.id, {
+        name: `${asset.name} ${nextZOrder(scene) + 1}`,
+        zOrder: nextZOrder(scene),
+        anchorMode: 'fraction',
+        anchorX: 0.5,
+        anchorY: 0.5,
+        base: { ...DEFAULT_TRANSFORM, x: box.x, y: box.y },
+      });
+      const placed = placeInTargetFrameKey(s, project, activeId, asset, obj);
+      project = appendObjectToScene(placed.project, activeId, asset, placed.obj);
+      ids.push(obj.id);
+    }
+    if (inFrameLayer) {
+      // Drawings in a frame-by-frame key stay loose (a key holds drawings, not groups).
+      get().commit(project);
+      set({ selectedObjectId: ids[0], selectedObjectIds: ids, selectedKeyframe: null, selectedNodeIndex: null });
+      return;
+    }
+    const scene = sceneObjectsOf(project, activeId);
+    const group = { ...createGroupObject({ id: newId(), anchorX: (minX + maxX) / 2, anchorY: (minY + maxY) / 2, zOrder: nextZOrder(scene) }), name: groupName };
+    const members = new Set(ids);
+    get().commit(withSceneObjects(project, activeId, [...scene.map((o) => (members.has(o.id) ? { ...o, parentId: group.id } : o)), group]));
+    set({ selectedObjectId: group.id, selectedObjectIds: [group.id], selectedKeyframe: null, selectedNodeIndex: null });
   },
   addVectorOutline(rings, styleSeed) {
     if (rings.length === 0 || rings[0].nodes.length < 2) return;

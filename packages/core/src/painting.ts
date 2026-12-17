@@ -12,9 +12,15 @@ import {
   setBitmapFill,
   strokeToPath,
   swatchColor,
+  isSymmetryMode,
+  symmetryStrokes,
+  SYMMETRY_MAX_COPIES,
+  SYMMETRY_MIN_COPIES,
+  SYMMETRY_MODES,
 } from '@savig/engine';
-import type { BitmapFill, BrushPreset, PathData, Project } from '@savig/engine';
+import type { BitmapFill, BrushPreset, PathData, Project, SymmetryMode } from '@savig/engine';
 import { addPath } from './build';
+import { groupObjects } from './groups';
 
 export interface BrushInput {
   /** The stroke as drawn, artboard coordinates; `pressure` 0..1 per point (default 0.5). */
@@ -37,6 +43,45 @@ export interface BrushInput {
 }
 
 const inRange = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+
+/** Symmetry brush (roadmap 20): mirror or turn the stroke about a centre. `cx` / `cy` default to
+ *  the artboard centre; `copies` (rotate / kaleidoscope, 2..24, default 6) counts the drawn stroke;
+ *  `angle` is the mirror line in degrees (default 90 = vertical). */
+export interface BrushSymmetryInput {
+  mode: SymmetryMode;
+  cx?: number;
+  cy?: number;
+  copies?: number;
+  angle?: number;
+}
+
+/** Paint a brush stroke with every symmetric copy, grouped (named "Symmetry" unless `name` is
+ *  given; `id` names the group). Returns the group id and the stroke ids, drawn copy first. */
+export function brushSymmetric(
+  project: Project,
+  input: BrushInput & { symmetry: BrushSymmetryInput },
+): { project: Project; id: string; ids: string[]; outline: boolean } {
+  const sym = input.symmetry;
+  if (!sym || !isSymmetryMode(sym.mode)) throw new Error(`savig/core: symmetry mode must be one of ${SYMMETRY_MODES.join(', ')}`);
+  for (const k of ['cx', 'cy', 'angle'] as const) {
+    if (sym[k] !== undefined && !Number.isFinite(sym[k])) throw new Error(`savig/core: symmetry ${k} must be a number`);
+  }
+  if (sym.copies !== undefined && !inRange(sym.copies, SYMMETRY_MIN_COPIES, SYMMETRY_MAX_COPIES)) {
+    throw new Error(`savig/core: symmetry copies must be ${SYMMETRY_MIN_COPIES}..${SYMMETRY_MAX_COPIES}`);
+  }
+  if (input.id !== undefined && project.objects.some((o) => o.id === input.id)) throw new Error(`savig/core: id "${input.id}" is taken`);
+  const opts = { mode: sym.mode, cx: sym.cx ?? project.meta.width / 2, cy: sym.cy ?? project.meta.height / 2, copies: sym.copies, angle: sym.angle };
+  const ids: string[] = [];
+  let outline = false;
+  for (const points of symmetryStrokes(input.points, opts)) {
+    const made = brushPath(project, { ...input, points, id: undefined, name: undefined });
+    project = made.project;
+    ids.push(made.id);
+    outline = made.outline;
+  }
+  const grouped = groupObjects(project, ids, { ...(input.id ? { id: input.id } : {}), name: input.name ?? 'Symmetry' });
+  return { project: grouped.project, id: grouped.id, ids, outline };
+}
 
 /** Add a brush stroke; returns its id and whether it baked to a filled outline. */
 export function brushPath(project: Project, input: BrushInput): { project: Project; id: string; outline: boolean } {
