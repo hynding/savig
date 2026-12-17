@@ -52,3 +52,4 @@ export * from './controllers/keymap';
 export * from './controllers/easingCurve';
 export * from './controllers/autosave';
 export * from './controllers/playback';
+export * from './viewmodels/codeSnippets';

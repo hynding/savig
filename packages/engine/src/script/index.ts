@@ -7,5 +7,5 @@ export { evaluate } from './evaluate';
 export type { Token, TokenizeResult } from './tokenize';
 export { tokenize } from './tokenize';
 export type { SessionHost, InteractiveSession } from './session';
-export { createSession } from './session';
+export { createSession, isSafeScriptUrl, isSafeScriptColor } from './session';
 export { resolveAuthoredChain, expandOverrides } from './resolve';

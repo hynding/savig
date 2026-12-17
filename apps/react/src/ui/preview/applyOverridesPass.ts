@@ -4,6 +4,7 @@
 // leave a stale attribute behind, and re-running after a fresh frame write never double-prepends
 // the translate (the frame paint always rewrites `transform` before this pass runs again).
 import type { ObjectOverride } from '@savig/engine';
+import { applyFillOverride, overrideTransformPrefix } from '@savig/runtime/frame';
 
 export function applyOverridesPass(nodes: Map<string, SVGGraphicsElement>, expanded: Map<string, ObjectOverride>): void {
   for (const [renderId, o] of expanded) {
@@ -11,9 +12,10 @@ export function applyOverridesPass(nodes: Map<string, SVGGraphicsElement>, expan
     if (!node) continue;
     if (o.hidden !== undefined) node.setAttribute('display', o.hidden ? 'none' : '');
     if (o.opacity !== undefined) node.setAttribute('opacity', String(o.opacity));
-    if (o.dx !== undefined || o.dy !== undefined) {
-      node.setAttribute('transform', `translate(${o.dx ?? 0} ${o.dy ?? 0}) ${node.getAttribute('transform') ?? ''}`);
-    }
+    // Move, then rotation / scale about the pivot (roadmap 20).
+    const prefix = overrideTransformPrefix(o);
+    if (prefix) node.setAttribute('transform', `${prefix} ${node.getAttribute('transform') ?? ''}`);
+    if (o.fill !== undefined) applyFillOverride(node, o.fill);
     if (o.text !== undefined) {
       // Both the editor Stage and the export markup (renderDocument.ts) register the LEAF
       // WRAPPER — a <g data-savig-object> — whose child is the actual <text> element, never the

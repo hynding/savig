@@ -19,6 +19,8 @@ export interface OverlayApi {
   openShapeDialog?: (kind: ShapeDialogKind) => void;
   /** Paste Properties (roadmap 19). */
   openPasteProperties?: () => void;
+  /** Code Snippets (roadmap 20). */
+  openCodeSnippets?: () => void;
   closeOverlay: () => void;
 }
 
@@ -45,6 +47,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     openAbout: overlay.openAbout,
     ...(overlay.openShapeDialog ? { openShapeDialog: overlay.openShapeDialog } : {}),
     ...(overlay.openPasteProperties ? { openPasteProperties: overlay.openPasteProperties } : {}),
+    ...(overlay.openCodeSnippets ? { openCodeSnippets: overlay.openCodeSnippets } : {}),
     openTemplates: overlay.openTemplates,
     openExportVideo: overlay.openExportVideo,
     openGettingStarted: overlay.openGettingStarted,

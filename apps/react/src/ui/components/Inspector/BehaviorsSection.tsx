@@ -39,7 +39,7 @@ export const POINTER_EVENT_KINDS: readonly PointerEventKind[] = [
 ];
 
 /** Project-level global handlers only (spec §3) — never valid on an object's own behaviors. */
-export const GLOBAL_EVENT_KINDS: readonly GlobalEventKind[] = ['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick'];
+export const GLOBAL_EVENT_KINDS: readonly GlobalEventKind[] = ['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick', 'timer'];
 
 export interface BehaviorsIntents {
   addBehavior: (objectId: string | null, behavior: Omit<Behavior, 'id'>) => void;
@@ -82,6 +82,12 @@ const ACTION_KINDS: BehaviorAction['kind'][] = [
   'clipStep',
   'startDrag',
   'stopDrag',
+  'startTimer',
+  'stopTimer',
+  'openUrl',
+  'setRotation',
+  'setScale',
+  'setFill',
 ];
 
 type ArgKind = 'expr' | 'text' | 'scene' | 'target' | 'sound' | 'flag';
@@ -135,6 +141,30 @@ const ACTION_ARGS: Record<BehaviorAction['kind'], { name: string; kind: ArgKind 
     { name: 'lockCenter', kind: 'flag' },
   ],
   stopDrag: [],
+  // Timers, links and looks (roadmap 20).
+  startTimer: [
+    { name: 'name', kind: 'text' },
+    { name: 'seconds', kind: 'expr' },
+    { name: 'repeat', kind: 'flag' },
+  ],
+  stopTimer: [{ name: 'name', kind: 'text' }],
+  openUrl: [
+    { name: 'url', kind: 'text' },
+    { name: 'newWindow', kind: 'flag' },
+  ],
+  setRotation: [
+    { name: 'targetId', kind: 'target' },
+    { name: 'value', kind: 'expr' },
+  ],
+  setScale: [
+    { name: 'targetId', kind: 'target' },
+    { name: 'x', kind: 'expr' },
+    { name: 'y', kind: 'expr' },
+  ],
+  setFill: [
+    { name: 'targetId', kind: 'target' },
+    { name: 'value', kind: 'expr' },
+  ],
 };
 
 const KEY_EVENTS = new Set(['keydown', 'keyup']);
@@ -454,11 +484,11 @@ export function BehaviorsSection({
             ))}
           </select>
 
-          {KEY_EVENTS.has(b.event) && (
+          {(KEY_EVENTS.has(b.event) || b.event === 'timer') && (
             <CommitField
               ariaLabel={`behavior ${b.id} key`}
               testId={`behavior-key-${b.id}`}
-              placeholder="key (e.g. ArrowLeft)"
+              placeholder={b.event === 'timer' ? 'timer name' : 'key (e.g. ArrowLeft)'}
               value={b.key ?? ''}
               onCommit={(v) => intents.updateBehavior(objectId, b.id, { ...withoutId(b), key: v || undefined })}
             />

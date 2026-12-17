@@ -34,7 +34,7 @@ import { useEffect } from 'react';
 import type { InteractiveSession, PointerEventKind, Project } from '@savig/engine';
 import { createSession, resolveAuthoredChain, textFieldObjects } from '@savig/engine';
 import { createSoundPlayer, type AudioContextLike } from '@savig/services';
-import { applyFrameToNodes, clearTextFields, computeFrame, objectStageBounds, stagePoint } from '@savig/runtime/frame';
+import { applyFrameToNodes, clearTextFields, computeFrame, objectStageBounds, restoreFillOverrides, stagePoint } from '@savig/runtime/frame';
 import { useEditor } from '../store/store';
 import { isEditable } from '../hooks/useKeyboard';
 import { selectEditProject } from '../store/selectors';
@@ -78,6 +78,8 @@ export function usePreviewSession(
       wallNow: () => performance.now() / 1000,
       // Drag and drop (roadmap 20): drawn bounds in stage space, for hitTest and lockCenter.
       bounds: (id: string) => objectStageBounds(selectEditProject(st()), getNodes(), id),
+      // Links (roadmap 20) always open in a new tab, so the editor stays put.
+      openUrl: (url: string) => void window.open(url, '_blank', 'noopener'),
       random: mulberry32(Date.now() >>> 0),
       warn: (m: string) => console.warn('[savig preview]', m),
       playSound: (assetId: string, volume: number) => sounds.play(assetId, volume),
@@ -104,14 +106,17 @@ export function usePreviewSession(
       previewBridge.repaintOverrides(getNodes(), proj);
     };
 
-    // Movie clips a script set playing (roadmap 20) run while the main timeline is stopped: paint
-    // them on our own frames then (the playback loop paints them while it runs).
+    // Movie clips a script set playing and pending timers (roadmap 20) run while the main
+    // timeline is stopped: tick and paint them on our own frames then (the playback loop does it
+    // while it runs).
     let clipFrame: number | null = null;
     const clipLoop = (): void => {
       clipFrame = null;
       if (st().playing || !session.animating()) return;
+      session.tickTo(st().time, false);
       reapplyOverridesOnly();
-      clipFrame = requestAnimationFrame(clipLoop);
+      // A change the tick made may already have scheduled the next frame.
+      if (clipFrame === null) clipFrame = requestAnimationFrame(clipLoop);
     };
     const ensureClipLoop = (): void => {
       if (clipFrame === null && !st().playing && session.animating()) clipFrame = requestAnimationFrame(clipLoop);
@@ -213,6 +218,7 @@ export function usePreviewSession(
       session.reset();
       sounds.stop();
       clearTextFields(getNodes(), textFieldObjects(selectEditProject(st())));
+      if (root) restoreFillOverrides(root);
       // Attribute restore (display/opacity/transform); text nodes restore via the React
       // re-render that exiting preview (selection/tool state reset) already triggers.
       const s = st();

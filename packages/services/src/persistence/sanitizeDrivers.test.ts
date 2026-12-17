@@ -37,6 +37,6 @@ describe('sanitizeDrivers', () => {
   it('runs on load and upgrades 13.0.0 files', () => {
     const p = createProject() as unknown as { meta: Record<string, unknown> };
     p.meta.format = '13.0.0';
-    expect(migrateProjectWithReport(p).report).toMatchObject({ fileFormat: '13.0.0', status: 'upgraded', steps: ['13.1.0', '13.2.0', '13.3.0', '13.4.0', '13.5.0', '13.6.0', '13.7.0', '13.8.0', '13.9.0', '13.10.0', '13.11.0', '13.12.0', '13.13.0', '13.14.0', '13.15.0', '13.16.0'] });
+    expect(migrateProjectWithReport(p).report).toMatchObject({ fileFormat: '13.0.0', status: 'upgraded', steps: ['13.1.0', '13.2.0', '13.3.0', '13.4.0', '13.5.0', '13.6.0', '13.7.0', '13.8.0', '13.9.0', '13.10.0', '13.11.0', '13.12.0', '13.13.0', '13.14.0', '13.15.0', '13.16.0', '13.17.0'] });
   });
 });

@@ -107,6 +107,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   // 13.16.0: drag and drop in behaviors (startDrag / stopDrag actions, the drop event). Older
   // 13.x builds drop what they don't know.
   { to: '13.16.0', note: 'Drag and drop', up: stampOnly },
+  // 13.17.0: timers, links and look actions (startTimer / stopTimer, the timer event, openUrl,
+  // setRotation / setScale / setFill). Older 13.x builds drop what they don't know.
+  { to: '13.17.0', note: 'Timers, links and looks', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

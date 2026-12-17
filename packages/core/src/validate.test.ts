@@ -460,3 +460,20 @@ describe('validate — drag and drop (roadmap 20)', () => {
     expect(codesOf(p)).toContain('script-object-ref');
   });
 });
+
+describe('validate — timers, links and looks (roadmap 20)', () => {
+  const codesOf = (p: Parameters<typeof validateProject>[0]) => validateProject(p).map((i) => i.code);
+  it('flags timers without a name or seconds, unsafe links and a timer handler with no name', () => {
+    let p = addRect(createProject(), { x: 0, y: 0, width: 10, height: 10, id: 'a' }).project;
+    ({ project: p } = addBehavior(p, 'a', { event: 'click', actions: [
+      { kind: 'startTimer', args: { seconds: '1' } },
+      { kind: 'startTimer', args: { name: 't' } },
+      { kind: 'openUrl', args: { url: 'javascript:alert(1)' } },
+      { kind: 'setRotation', args: { value: '45' } },
+      { kind: 'setFill', args: { value: "'#f00'" } },
+    ] }));
+    ({ project: p } = addBehavior(p, null, { event: 'timer', actions: [] }));
+    expect(codesOf(p)).toEqual(expect.arrayContaining(['timer-name-missing', 'timer-seconds-missing', 'unsafe-url', 'behavior-key-missing']));
+    expect(codesOf(p)).not.toContain('behavior-target-missing');
+  });
+});
