@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES, unnamedButtons, clipLabelTime } from '@savig/engine';
+import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES, unnamedButtons, clipLabelTime, isSafeScriptUrl } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -461,10 +461,10 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
 // --- M9 interactivity/scripting validation (spec §8) --------------------------------------------
 
 const POINTER_EVENTS = new Set(['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave', 'drop']);
-const GLOBAL_EVENTS = new Set(['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick']);
+const GLOBAL_EVENTS = new Set(['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick', 'timer']);
 /** Object actions require a target (the behavior's own object when on an object, an explicit
  *  `args.targetId` when on a project handler) — see the `Behavior`/`BehaviorAction` model doc. */
-const OBJECT_ACTION_KINDS = new Set(['show', 'hide', 'setOpacity', 'setPosition', 'setText', 'clipPlay', 'clipStop', 'clipGoto', 'clipStep', 'startDrag']);
+const OBJECT_ACTION_KINDS = new Set(['show', 'hide', 'setOpacity', 'setPosition', 'setText', 'clipPlay', 'clipStop', 'clipGoto', 'clipStep', 'startDrag', 'setRotation', 'setScale', 'setFill']);
 /** Movie-clip actions (roadmap 20): their target must be a symbol instance. */
 const CLIP_ACTION_KINDS = new Set(['clipPlay', 'clipStop', 'clipGoto', 'clipStep']);
 /** Which of an action kind's `args` entries are SavigScript source (vs. a literal id/name) —
@@ -478,6 +478,10 @@ const EXPR_ARG_KEYS: Partial<Record<BehaviorAction['kind'], string[]>> = {
   playSound: ['volume'],
   clipGoto: ['frame'],
   clipStep: ['by'],
+  startTimer: ['seconds'],
+  setRotation: ['value'],
+  setScale: ['x', 'y'],
+  setFill: ['value'],
 };
 /** Read-only built-ins (spec §4) — plain identifiers, not flagged as undeclared. */
 const BUILTIN_NAMES = new Set(['time', 'sceneIndex', 'sceneTime', 'mouseX', 'mouseY']);
@@ -581,8 +585,8 @@ function validateBehavior(
   if (context === 'global' && isPointer) {
     issues.push({ severity: 'error', code: 'behavior-event-placement', message: `${label}: pointer event "${behavior.event}" is not valid on a project handler (belongs on an object)`, ...(objectId ? { objectId } : {}) });
   }
-  if ((behavior.event === 'keydown' || behavior.event === 'keyup') && !behavior.key) {
-    issues.push({ severity: 'error', code: 'behavior-key-missing', message: `${label}: "${behavior.event}" requires a key`, ...(objectId ? { objectId } : {}) });
+  if ((behavior.event === 'keydown' || behavior.event === 'keyup' || behavior.event === 'timer') && !behavior.key) {
+    issues.push({ severity: 'error', code: 'behavior-key-missing', message: `${label}: "${behavior.event}" requires a ${behavior.event === 'timer' ? 'timer name in key' : 'key'}`, ...(objectId ? { objectId } : {}) });
   }
   if (behavior.sceneId !== undefined && !knownSceneIds.has(behavior.sceneId)) {
     issues.push({ severity: 'error', code: 'dangling-behavior-scene', message: `${label}: references missing scene "${behavior.sceneId}"`, ...(objectId ? { objectId } : {}) });
@@ -600,6 +604,15 @@ function validateBehavior(
       if (sceneId !== undefined && !knownSceneIds.has(sceneId)) {
         issues.push({ severity: 'error', code: 'dangling-behavior-scene', message: `${actionLabel}: references missing scene "${sceneId}"`, ...(objectId ? { objectId } : {}) });
       }
+    }
+    if ((action.kind === 'startTimer' || action.kind === 'stopTimer') && !action.args?.name) {
+      issues.push({ severity: 'error', code: 'timer-name-missing', message: `${actionLabel}: requires args.name`, ...(objectId ? { objectId } : {}) });
+    }
+    if (action.kind === 'startTimer' && action.args?.seconds === undefined) {
+      issues.push({ severity: 'error', code: 'timer-seconds-missing', message: `${actionLabel}: requires args.seconds`, ...(objectId ? { objectId } : {}) });
+    }
+    if (action.kind === 'openUrl' && !isSafeScriptUrl(action.args?.url ?? '')) {
+      issues.push({ severity: 'error', code: 'unsafe-url', message: `${actionLabel}: args.url must be an http(s) or mailto link`, ...(objectId ? { objectId } : {}) });
     }
     if (action.kind === 'playSound' || action.kind === 'stopSound') {
       const assetId = action.args?.assetId;

@@ -36,7 +36,7 @@ import {
   widthStrokeD,
   scaledStrokeWidth,
 } from '@savig/engine';
-import type { ButtonState, Camera, FilterPrimitive, Gradient, InstanceLeaf, Project, SceneObject, TextAsset, TextUnitAttrs, Value } from '@savig/engine';
+import type { ButtonState, Camera, ObjectOverride, FilterPrimitive, Gradient, InstanceLeaf, Project, SceneObject, TextAsset, TextUnitAttrs, Value } from '@savig/engine';
 
 /** `CSS.escape` where the platform has it (browsers), else the CSSOM serialization algorithm. Bare
  *  Node (headless renders through jsdom, the MCP server, the CLI) has no global `CSS`, which used
@@ -649,3 +649,47 @@ export function clearTextFields(nodes: Map<string, Element>, fields: Map<string,
 
 // Drag and drop (roadmap 20): pointer position and hit-test bounds, for the player and preview.
 export { drawingRoot, objectStageBounds, stagePoint } from './pointer';
+
+/** A script override's transform prefix (roadmap 20): the move, then a rotation and scale about
+ *  the pivot. '' when the override changes none of them. Shared by the player and the editor's
+ *  preview so both draw overrides identically. */
+export function overrideTransformPrefix(o: ObjectOverride): string {
+  const parts: string[] = [];
+  if (o.dx !== undefined || o.dy !== undefined) parts.push(`translate(${o.dx ?? 0} ${o.dy ?? 0})`);
+  const turns = o.rotation !== undefined && o.rotation !== 0;
+  const scales = (o.scaleX !== undefined && o.scaleX !== 1) || (o.scaleY !== undefined && o.scaleY !== 1);
+  if (turns || scales) {
+    const px = o.pivotX ?? 0;
+    const py = o.pivotY ?? 0;
+    parts.push(`translate(${px} ${py})`);
+    if (turns) parts.push(`rotate(${o.rotation})`);
+    if (scales) parts.push(`scale(${o.scaleX ?? 1} ${o.scaleY ?? 1})`);
+    parts.push(`translate(${-px} ${-py})`);
+  }
+  return parts.join(' ');
+}
+
+const FILL_SHAPES = 'path, rect, ellipse, circle, polygon, polyline, text, tspan, textPath';
+
+/** setFill (roadmap 20): paints every filled shape under a leaf node with `color`, remembering the
+ *  original fill in `data-savig-fill` so `restoreFillOverrides` can put it back. */
+export function applyFillOverride(node: Element, color: string): void {
+  const shapes = [node, ...Array.from(node.querySelectorAll(FILL_SHAPES))];
+  for (const el of shapes) {
+    if (!el.matches?.(FILL_SHAPES)) continue;
+    const fill = el.getAttribute('fill');
+    if (fill === 'none') continue;
+    if (!el.hasAttribute('data-savig-fill')) el.setAttribute('data-savig-fill', fill ?? '');
+    el.setAttribute('fill', color);
+  }
+}
+
+/** Puts back every fill a script replaced (leaving the preview). */
+export function restoreFillOverrides(root: ParentNode): void {
+  root.querySelectorAll('[data-savig-fill]').forEach((el) => {
+    const fill = el.getAttribute('data-savig-fill');
+    if (fill) el.setAttribute('fill', fill);
+    else el.removeAttribute('fill');
+    el.removeAttribute('data-savig-fill');
+  });
+}

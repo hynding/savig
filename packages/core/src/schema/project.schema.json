@@ -2359,7 +2359,7 @@
         },
         "key": {
           "type": "string",
-          "description": "keydown/keyup: exact `KeyboardEvent.key` match ('ArrowLeft', ' ', 'a'). Auto-repeat (`event.repeat`) is ignored."
+          "description": "keydown/keyup: exact `KeyboardEvent.key` match ('ArrowLeft', ' ', 'a'). Auto-repeat (`event.repeat`) is ignored. timer (roadmap 20): the timer's name."
         },
         "sceneId": {
           "type": "string",
@@ -2399,7 +2399,8 @@
         "keyup",
         "sceneStart",
         "sceneEnd",
-        "tick"
+        "tick",
+        "timer"
       ],
       "description": "Events dispatched PROJECT-WIDE (`InteractionModel.handlers`), never on an object."
     },
@@ -2428,7 +2429,13 @@
             "clipGoto",
             "clipStep",
             "startDrag",
-            "stopDrag"
+            "stopDrag",
+            "startTimer",
+            "stopTimer",
+            "openUrl",
+            "setRotation",
+            "setScale",
+            "setFill"
           ]
         },
         "args": {
@@ -2436,7 +2443,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id). Expression args (SavigScript source strings, evaluated at fire time): seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value. Sounds (roadmap 19): playSound.assetId (an audio asset id) + optional playSound.volume (expression, 0..1); stopSound.assetId; stopAllSounds takes none. Movie clips (roadmap 20): clipPlay / clipStop run or hold a symbol instance's own timeline; clipGoto jumps it to clipGoto.frame (expression, 1-based) or clipGoto.label (a frame label inside the symbol), then plays when clipGoto.play is 'true' and stops otherwise; clipStep moves it clipStep.by frames (expression, default 1; negative steps back) and stops. Drag and drop (roadmap 20): startDrag makes the target follow the pointer (startDrag.lockCenter 'true' centres it on the pointer) until the next pointer release or a stopDrag; the dragged object then gets a `drop` event. targetId absent ⇒ the behavior's own object; project-level handlers MUST name one for object actions."
+          "description": "Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id). Expression args (SavigScript source strings, evaluated at fire time): seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value. Sounds (roadmap 19): playSound.assetId (an audio asset id) + optional playSound.volume (expression, 0..1); stopSound.assetId; stopAllSounds takes none. Movie clips (roadmap 20): clipPlay / clipStop run or hold a symbol instance's own timeline; clipGoto jumps it to clipGoto.frame (expression, 1-based) or clipGoto.label (a frame label inside the symbol), then plays when clipGoto.play is 'true' and stops otherwise; clipStep moves it clipStep.by frames (expression, default 1; negative steps back) and stops. Drag and drop (roadmap 20): startDrag makes the target follow the pointer (startDrag.lockCenter 'true' centres it on the pointer) until the next pointer release or a stopDrag; the dragged object then gets a `drop` event. Timers, links and looks (roadmap 20): startTimer.name + startTimer.seconds (expression) fires the `timer` handlers whose `key` is that name once, or every interval when startTimer.repeat is 'true'; stopTimer.name cancels one. openUrl.url (literal http(s) / mailto link) opens in this window, or a new one when openUrl.newWindow is 'true'. setRotation.value (degrees), setScale.x / setScale.y (factors; y defaults to x) and setFill.value (a colour expression) change an object's look on top of its animation, about its centre. targetId absent ⇒ the behavior's own object; project-level handlers MUST name one for object actions."
         },
         "if": {
           "type": "string",

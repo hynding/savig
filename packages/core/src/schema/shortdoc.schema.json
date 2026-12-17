@@ -1279,7 +1279,13 @@
                   "clipGoto",
                   "clipStep",
                   "startDrag",
-                  "stopDrag"
+                  "stopDrag",
+                  "startTimer",
+                  "stopTimer",
+                  "openUrl",
+                  "setRotation",
+                  "setScale",
+                  "setFill"
                 ]
               },
               "args": {
@@ -1325,7 +1331,8 @@
         "keyup",
         "sceneStart",
         "sceneEnd",
-        "tick"
+        "tick",
+        "timer"
       ],
       "description": "Events dispatched PROJECT-WIDE (`InteractionModel.handlers`), never on an object."
     },

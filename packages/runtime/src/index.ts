@@ -26,7 +26,7 @@ import type {
   Project,
   SessionHost,
 } from '@savig/engine';
-import { applyProjectFrame, applyTextFields } from './frame';
+import { applyFillOverride, applyProjectFrame, applyTextFields, overrideTransformPrefix } from './frame';
 import { objectStageBounds, stagePoint } from './pointer';
 import { applyAccessibility, prefersReducedMotion } from './a11y';
 import { createCaptionView } from './captions';
@@ -100,9 +100,10 @@ function applyOverridesPassRuntime(nodes: Map<string, Element>, expanded: Map<st
     if (!node) continue;
     if (o.hidden !== undefined) node.setAttribute('display', o.hidden ? 'none' : '');
     if (o.opacity !== undefined) node.setAttribute('opacity', String(o.opacity));
-    if (o.dx !== undefined || o.dy !== undefined) {
-      node.setAttribute('transform', `translate(${o.dx ?? 0} ${o.dy ?? 0}) ${node.getAttribute('transform') ?? ''}`);
-    }
+    // Move, then rotation / scale about the pivot (roadmap 20).
+    const prefix = overrideTransformPrefix(o);
+    if (prefix) node.setAttribute('transform', `${prefix} ${node.getAttribute('transform') ?? ''}`);
+    if (o.fill !== undefined) applyFillOverride(node, o.fill);
     if (o.text !== undefined) {
       // Text leaves are <g data-savig-object> WRAPPERS around the actual <text> element (never
       // the <text> itself) — a bare `node.tagName === 'text'` check would be a permanent no-op in
@@ -220,6 +221,11 @@ function create(options: CreateOptions): void {
       wallNow: () => performance.now() / 1000,
       // Drag and drop (roadmap 20): drawn bounds in stage space, for hitTest and lockCenter.
       bounds: (id: string) => objectStageBounds(project, nodes, id),
+      // Links (roadmap 20): the session only passes http(s) and mailto links.
+      openUrl: (url: string, newWindow: boolean) => {
+        if (newWindow) window.open(url, '_blank', 'noopener');
+        else window.location.assign(url);
+      },
       random: Math.random,
       warn: (m: string) => console.warn('[savig]', m),
       // Sounds from scripts and buttons (roadmap 19).

@@ -15,7 +15,7 @@ const MAX_ACTIONS_PER_BEHAVIOR = 32; // Behavior.actions
 void MAX_ARG_KEY_LEN; // documented, not separately enforced — see the comment above
 
 const POINTER_EVENTS: readonly PointerEventKind[] = ['click', 'pointerdown', 'pointerup', 'hoverEnter', 'hoverLeave', 'drop'];
-const GLOBAL_EVENTS: readonly GlobalEventKind[] = ['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick'];
+const GLOBAL_EVENTS: readonly GlobalEventKind[] = ['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick', 'timer'];
 // Placement (pointer events belong on an object, global events on `InteractionModel.handlers`)
 // is validate's job (Task 7), NOT the sanitizer's — a behavior's `event` only has to be SOME
 // known kind, wherever it lives. See `createSession` (engine/src/script/session.ts), which reads
@@ -27,6 +27,7 @@ const KNOWN_ACTION_KINDS: ReadonlySet<string> = new Set<string>([
   'playSound', 'stopSound', 'stopAllSounds',
   'clipPlay', 'clipStop', 'clipGoto', 'clipStep',
   'startDrag', 'stopDrag',
+  'startTimer', 'stopTimer', 'openUrl', 'setRotation', 'setScale', 'setFill',
 ]);
 
 // Per-kind known arg keys (BehaviorAction's doc comment, spec §3). An arg key outside its kind's
@@ -53,6 +54,12 @@ const KNOWN_ARG_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   clipStep: new Set(['targetId', 'by']),
   startDrag: new Set(['targetId', 'lockCenter']),
   stopDrag: new Set(),
+  startTimer: new Set(['name', 'seconds', 'repeat']),
+  stopTimer: new Set(['name']),
+  openUrl: new Set(['url', 'newWindow']),
+  setRotation: new Set(['targetId', 'value']),
+  setScale: new Set(['targetId', 'x', 'y']),
+  setFill: new Set(['targetId', 'value']),
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

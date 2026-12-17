@@ -5,7 +5,7 @@ import { strToU8, zipSync } from 'fflate';
  *  and import a symbol with what it needs; My Library keeps items across documents and reloads. */
 function librarySavig(): Buffer {
   const project = {
-    meta: { name: 'Kit', width: 200, height: 200, fps: 24, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.16.0' },
+    meta: { name: 'Kit', width: 200, height: 200, fps: 24, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.17.0' },
     libraryFolders: [{ id: 'fold', name: 'Nature' }],
     assets: [
       { id: 'leafShape', kind: 'vector', name: 'Leaf', shapeType: 'ellipse', style: { fill: '#2a2', stroke: 'none', strokeWidth: 0 } },

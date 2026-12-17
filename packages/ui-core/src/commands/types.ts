@@ -91,6 +91,8 @@ export interface CommandHost {
   /** Paste Properties (roadmap 19): pick which parts of the copied motion to paste. Hosts without
    *  dialogs leave it out and every part is pasted. */
   openPasteProperties?(): void;
+  /** Code Snippets (roadmap 20): ready-made behaviors. Hosts without dialogs leave it out. */
+  openCodeSnippets?(): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;

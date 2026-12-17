@@ -14,7 +14,7 @@ snippets; agents get all of it.
 2. **Drag and drop**: `startDrag` / `stopDrag` actions, a `drop` pointer event on the dragged object,
    `hitTest('a', 'b')`, `mouseX` / `mouseY`. FORMAT 13.16.0.
 3. **Timers, links and more overrides**: `startTimer` / `stopTimer` with a `timer` global event,
-   `openUrl`, `setRotation`, `setScale`, `setFill`; the Code Snippets panel.
+   `openUrl`, `setRotation`, `setScale`, `setFill`; the Code Snippets dialog. FORMAT 13.17.0.
 4. **Agents**: core builders, describe and validate coverage, DSL and MCP.
 
 ## Slice 1: clip timeline control
@@ -109,3 +109,38 @@ the session too. The player sets `touch-action: none` on the stage when a behavi
 
 Drags move in stage space; under an animated camera the object follows the pointer in the
 world, not on screen. hitTest uses bounding boxes, not shapes.
+
+## Slice 3: timers, links, looks and Code Snippets
+
+### Model (FORMAT 13.17.0)
+
+- `GlobalEventKind` gains `timer`; a timer handler names its timer in `Behavior.key`.
+- `startTimer` (`name`, `seconds` expression, `repeat` `'true'`): due on the wall clock, so timers
+  run while the main timeline is stopped. Starting a running timer restarts it. `stopTimer`
+  (`name`). A repeating timer that fell more than one interval behind fires once and resumes from
+  now, rather than bursting. Minimum interval 10 ms.
+- `openUrl` (`url` literal, `newWindow` `'true'`): only `http(s)://` and `mailto:` links reach the
+  host (`isSafeScriptUrl`); validate flags others as `unsafe-url`. The player opens in a new window
+  with `noopener` or navigates this one; the editor preview always uses a new tab.
+- `setRotation` (`value`, degrees), `setScale` (`x`, `y` defaulting to `x`) and `setFill` (`value`,
+  a colour expression; `isSafeScriptColor` accepts hex, `rgb()`/`hsl()` and colour names) are
+  object actions. `ObjectOverride` gains `rotation`, `scaleX`, `scaleY`, `pivotX`, `pivotY` and
+  `fill`. The pivot is the object's drawn centre when a script first turns or scales it (minus any
+  script move, since the pivot sits inside that translate), kept afterwards.
+
+### Players
+
+`overrideTransformPrefix` (runtime `frame.ts`) builds `translate(dx dy) translate(px py)
+rotate(r) scale(sx sy) translate(-px -py)` for both override passes. `applyFillOverride` paints
+every filled shape under a leaf and remembers the authored fill in `data-savig-fill`;
+`restoreFillOverrides` puts them back when the preview ends. The session's `animating()` is true
+while timers are pending, so the player's loop and the preview's paused loop keep ticking.
+
+### Code Snippets
+
+`ui-core/viewmodels/codeSnippets.ts`: `CODE_SNIPPETS` (timeline, movie clips, drag and drop,
+timers, look, links, sound), `snippetBehaviors` (fills `$target` and `$self`), `snippetTargets`
+and `addCodeSnippet` (object snippets go on the selection, global ones become project handlers;
+missing variables are declared). Command `view.codeSnippets` ("Code Snippets…") opens the React
+dialog: a categorized list, a target picker where needed, a readable preview of the behaviors and
+an Add button.

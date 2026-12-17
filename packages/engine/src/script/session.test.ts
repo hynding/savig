@@ -819,3 +819,76 @@ describe('createSession — drag and drop', () => {
     expect(host.calls.some((c) => c.includes('hitTest'))).toBe(true);
   });
 });
+
+// --- Timers, links and looks (roadmap 20) -------------------------------------------------------
+describe('createSession — timers, links and looks', () => {
+  function setup(objBehaviors: Behavior[], handlers: Behavior[] = []) {
+    const project = withBehaviors([behaviorObject('o', objBehaviors)], { variables: [{ name: 'n', initial: 0 }], handlers });
+    let wall = 0;
+    const opened: string[] = [];
+    const host = fakeHost({
+      wallNow: () => wall,
+      bounds: () => ({ x: 10, y: 20, width: 40, height: 60 }),
+      openUrl: (url, nw) => void opened.push(`${url}|${nw}`),
+    });
+    const session = createSession(project, host);
+    return { session, host, opened, setWall: (w: number) => { wall = w; } };
+  }
+
+  it('a one-shot timer fires its timer handlers once; a repeating one keeps firing until stopped', () => {
+    const { session, setWall } = setup(
+      [{ id: 'c', event: 'click', actions: [{ kind: 'startTimer', args: { name: 't', seconds: '0.5', repeat: 'true' } }] }],
+      [
+        { id: 'h', event: 'timer', key: 't', actions: [{ kind: 'setVar', args: { name: 'n', value: 'n + 1' } }, { kind: 'stopTimer', args: { name: 't' }, if: 'n >= 3' }] },
+      ],
+    );
+    session.firePointer('click', ['o']);
+    expect(session.animating()).toBe(true);
+    for (const w of [0.4, 0.5, 1.0, 1.5, 2.0, 2.5]) {
+      setWall(w);
+      session.tickTo(0, false);
+    }
+    expect(session.vars().get('n')).toBe(3);
+    expect(session.animating()).toBe(false);
+  });
+
+  it('a repeating timer that fell far behind fires once, not in a burst', () => {
+    const { session, setWall } = setup(
+      [{ id: 'c', event: 'click', actions: [{ kind: 'startTimer', args: { name: 't', seconds: '1', repeat: 'true' } }] }],
+      [{ id: 'h', event: 'timer', key: 't', actions: [{ kind: 'setVar', args: { name: 'n', value: 'n + 1' } }] }],
+    );
+    session.firePointer('click', ['o']);
+    setWall(10);
+    session.tickTo(0, false);
+    expect(session.vars().get('n')).toBe(1);
+  });
+
+  it('openUrl passes only web and mail links', () => {
+    const { session, opened, host } = setup([{ id: 'c', event: 'click', actions: [
+      { kind: 'openUrl', args: { url: 'https://example.com/a', newWindow: 'true' } },
+      { kind: 'openUrl', args: { url: 'mailto:hi@example.com' } },
+      { kind: 'openUrl', args: { url: 'javascript:alert(1)' } },
+    ] }]);
+    session.firePointer('click', ['o']);
+    expect(opened).toEqual(['https://example.com/a|true', 'mailto:hi@example.com|false']);
+    expect(host.calls.some((c) => c.startsWith('warn:openUrl'))).toBe(true);
+  });
+
+  it('setRotation / setScale turn about the drawn centre; setFill takes colours only', () => {
+    const { session } = setup([{ id: 'c', event: 'click', actions: [
+      { kind: 'setRotation', args: { value: '30' } },
+      { kind: 'setScale', args: { x: '2' } },
+      { kind: 'setFill', args: { value: "'#ff0000'" } },
+      { kind: 'setFill', args: { value: "'url(#x)'" } },
+    ] }]);
+    session.firePointer('click', ['o']);
+    expect(session.overrides().get('o')).toEqual({ pivotX: 30, pivotY: 50, rotation: 30, scaleX: 2, scaleY: 2, fill: '#ff0000' });
+  });
+
+  it('reset clears timers', () => {
+    const { session } = setup([{ id: 'c', event: 'click', actions: [{ kind: 'startTimer', args: { name: 't', seconds: '5' } }] }]);
+    session.firePointer('click', ['o']);
+    session.reset();
+    expect(session.animating()).toBe(false);
+  });
+});

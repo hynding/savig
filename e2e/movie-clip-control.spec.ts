@@ -16,7 +16,7 @@ function clipFile(): number[] {
   const layer = { ...obj('layer', '', { isGroup: true }), frames: { keys: [{ id: 'k1', time: 0 }, { id: 'k2', time: 1, label: 'half' }], end: 2 } };
   const sym = { id: 'sym', kind: 'symbol', name: 'Slider', objects: [mover, layer], width: 240, height: 40, duration: 2 };
   const project = {
-    meta: { name: 'Clips', width: 640, height: 360, fps: 30, duration: 2, durationMode: 'manual', loop: false, version: 13, format: '13.16.0' },
+    meta: { name: 'Clips', width: 640, height: 360, fps: 30, duration: 2, durationMode: 'manual', loop: false, version: 13, format: '13.17.0' },
     assets: [rect, sym],
     objects: [
       obj('inst', 'sym', { base: { x: 40, y: 40, scaleX: 1, scaleY: 1, rotation: 0, opacity: 1 } }),

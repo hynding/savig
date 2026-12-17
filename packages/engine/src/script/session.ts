@@ -37,6 +37,18 @@ export interface SessionHost {
    *  `pointerMove` reports (current overrides included). Absent / undefined = can't measure, so
    *  hitTest errors and lockCenter is ignored. */
   bounds?(objectId: string): { x: number; y: number; width: number; height: number } | undefined;
+  /** Open a link (roadmap 20). Only http(s) and mailto links reach it. Absent = links do nothing. */
+  openUrl?(url: string, newWindow: boolean): void;
+}
+
+/** Links a script may open (roadmap 20): web pages and mail. */
+export function isSafeScriptUrl(url: string): boolean {
+  return /^(https?:\/\/|mailto:)/i.test(url.trim()) && url.length <= 2000 && !/[\s<>"]/.test(url.trim());
+}
+
+/** Fill colours a script may set (roadmap 20): hex, rgb()/hsl() and plain colour names. */
+export function isSafeScriptColor(c: string): boolean {
+  return /^#[0-9a-f]{3,8}$/i.test(c) || /^(rgb|hsl)a?\([\d\s.,%]+\)$/i.test(c) || /^[a-z]{3,20}$/i.test(c);
 }
 
 export interface InteractiveSession {
@@ -116,6 +128,9 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
   let mouse = { x: 0, y: 0 };
   let drag: { id: string; px: number; py: number; dx: number; dy: number; serial: number } | null = null;
   let eventSerial = 0;
+  // Timers (roadmap 20): next due wall time, and the repeat interval when repeating.
+  const timers = new Map<string, { due: number; every?: number }>();
+  const TIMER_MIN = 0.01;
   let lastSceneId: string | null = null;
   let processing = false;
   let pendingTime: number | null = null;
@@ -442,6 +457,68 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       case 'stopDrag':
         endDrag();
         return;
+      case 'startTimer': {
+        const name = action.args?.name;
+        const raw = action.args?.seconds;
+        if (!name || raw === undefined) return;
+        const v = evalArg(raw);
+        if (typeof v !== 'number' || !Number.isFinite(v)) return;
+        const secs = Math.max(TIMER_MIN, v);
+        timers.set(name, { due: wallNow() + secs, ...(action.args?.repeat === 'true' ? { every: secs } : {}) });
+        changed = true;
+        return;
+      }
+      case 'stopTimer': {
+        const name = action.args?.name;
+        if (name && timers.delete(name)) changed = true;
+        return;
+      }
+      case 'openUrl': {
+        const url = action.args?.url;
+        if (!url) return;
+        if (!isSafeScriptUrl(url)) {
+          warnOnce(`openUrl: only http(s) and mailto links open ("${url.slice(0, 80)}")`);
+          return;
+        }
+        host.openUrl?.(url.trim(), action.args?.newWindow === 'true');
+        return;
+      }
+      case 'setRotation': {
+        if (!targetId) return;
+        const raw = action.args?.value;
+        if (raw === undefined) return;
+        const v = evalArg(raw);
+        if (typeof v !== 'number' || !Number.isFinite(v)) return;
+        setOverride(targetId, { ...pivotFor(targetId), rotation: v });
+        return;
+      }
+      case 'setScale': {
+        if (!targetId) return;
+        const rx = action.args?.x;
+        if (rx === undefined) return;
+        const x = evalArg(rx);
+        if (typeof x !== 'number' || !Number.isFinite(x)) return;
+        let y = x;
+        if (action.args?.y !== undefined) {
+          const vy = evalArg(action.args.y);
+          if (typeof vy !== 'number' || !Number.isFinite(vy)) return;
+          y = vy;
+        }
+        setOverride(targetId, { ...pivotFor(targetId), scaleX: x, scaleY: y });
+        return;
+      }
+      case 'setFill': {
+        if (!targetId) return;
+        const raw = action.args?.value;
+        if (raw === undefined) return;
+        const v = evalArg(raw);
+        if (typeof v !== 'string' || !isSafeScriptColor(v)) {
+          warnOnce(`setFill: "${String(v)}" is not a colour`);
+          return;
+        }
+        setOverride(targetId, { fill: v });
+        return;
+      }
       case 'setText': {
         if (!targetId) return;
         if (!isTextObject(targetId)) return; // runtime no-op on a non-text target (defense in depth)
@@ -459,6 +536,36 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     for (const action of behavior.actions) {
       if (action.if !== undefined && !evalGuard(action.if)) continue; // skip THIS action only
       runAction(action, ownerObjectId);
+    }
+  }
+
+  /** The pivot a rotation / scale override turns about: kept once set, else the object's drawn
+   *  centre without the move a drag or setPosition added (the pivot sits inside that translate),
+   *  else its animated position. */
+  function pivotFor(id: string): { pivotX: number; pivotY: number } {
+    const prev = overrides.get(id);
+    if (prev?.pivotX !== undefined && prev.pivotY !== undefined) return { pivotX: prev.pivotX, pivotY: prev.pivotY };
+    const b = host.bounds?.(id);
+    if (b) return { pivotX: b.x + b.width / 2 - (prev?.dx ?? 0), pivotY: b.y + b.height / 2 - (prev?.dy ?? 0) };
+    const entry = objectIndex.get(id);
+    const s = entry ? sampleObject(entry.obj, sceneLocal(id)) : { x: 0, y: 0 };
+    return { pivotX: s.x, pivotY: s.y };
+  }
+
+  /** Fires every timer that is due (roadmap 20). A repeating timer that fell far behind fires
+   *  once and catches up rather than bursting. */
+  function pollTimers(): void {
+    if (timers.size === 0) return;
+    const now = wallNow();
+    for (const [name, t] of [...timers]) {
+      if (now < t.due) continue;
+      if (t.every !== undefined) {
+        t.due = now - t.due > t.every ? now + t.every : t.due + t.every;
+      } else {
+        timers.delete(name);
+      }
+      changed = true;
+      for (const b of globalHandlers) if (b.event === 'timer' && b.key === name) runActions(b, null);
     }
   }
 
@@ -616,6 +723,7 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     withProcessing(() => {
       emitSceneChange(masterTime);
       if (playing) fireGlobal('tick');
+      pollTimers();
     }, masterTime);
   }
 
@@ -628,6 +736,7 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
     buttonStateMap = new Map();
     clips.clear();
     drag = null;
+    timers.clear();
     lastSceneId = null; // the next scene-identity emit is treated as a fresh session start
     notify(); // vars/overrides were just cleared — always a change
     withProcessing(() => emitSceneChange(host.now()));
@@ -662,6 +771,7 @@ export function createSession(project: Project, host: SessionHost): InteractiveS
       return out;
     },
     animating: () => {
+      if (timers.size > 0) return true;
       if (clips.size === 0) return false;
       const now = wallNow();
       for (const [id, state] of clips) {

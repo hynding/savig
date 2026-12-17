@@ -378,3 +378,19 @@ describe('sanitizeInteractionsModel — drag and drop (roadmap 20)', () => {
     ]);
   });
 });
+
+describe('sanitizeInteractionsModel — timers, links and looks (roadmap 20)', () => {
+  it('keeps the timer event and the new actions with their own args', () => {
+    const p = project({ objects: [objectWithBehaviors([behavior({ actions: [
+      action({ kind: 'startTimer', args: { name: 't', seconds: '1', repeat: 'true', x: '1' } }),
+      action({ kind: 'openUrl', args: { url: 'https://example.com', newWindow: 'true' } }),
+      action({ kind: 'setScale', args: { targetId: 'o', x: '2', y: '3', value: '1' } }),
+    ] })])] });
+    const acts = sanitizeInteractionsModel(p).objects[0].behaviors![0].actions;
+    expect(acts.map((a) => [a.kind, a.args])).toEqual([
+      ['startTimer', { name: 't', seconds: '1', repeat: 'true' }],
+      ['openUrl', { url: 'https://example.com', newWindow: 'true' }],
+      ['setScale', { targetId: 'o', x: '2', y: '3' }],
+    ]);
+  });
+});

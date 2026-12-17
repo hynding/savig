@@ -1201,7 +1201,7 @@ export interface LibraryFolder {
 export type PointerEventKind = 'click' | 'pointerdown' | 'pointerup' | 'hoverEnter' | 'hoverLeave' | 'drop';
 
 /** Events dispatched PROJECT-WIDE (`InteractionModel.handlers`), never on an object. */
-export type GlobalEventKind = 'keydown' | 'keyup' | 'sceneStart' | 'sceneEnd' | 'tick';
+export type GlobalEventKind = 'keydown' | 'keyup' | 'sceneStart' | 'sceneEnd' | 'tick' | 'timer';
 
 /** One imperative step inside a `Behavior`. */
 export interface BehaviorAction {
@@ -1209,7 +1209,8 @@ export interface BehaviorAction {
       | 'show' | 'hide' | 'setOpacity' | 'setPosition' | 'setText'
       | 'playSound' | 'stopSound' | 'stopAllSounds'
       | 'clipPlay' | 'clipStop' | 'clipGoto' | 'clipStep'
-      | 'startDrag' | 'stopDrag';
+      | 'startDrag' | 'stopDrag'
+      | 'startTimer' | 'stopTimer' | 'openUrl' | 'setRotation' | 'setScale' | 'setFill';
   /** Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id).
    *  Expression args (SavigScript source strings, evaluated at fire time):
    *  seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value.
@@ -1222,6 +1223,12 @@ export interface BehaviorAction {
    *  Drag and drop (roadmap 20): startDrag makes the target follow the pointer (startDrag.lockCenter
    *  'true' centres it on the pointer) until the next pointer release or a stopDrag; the dragged
    *  object then gets a `drop` event.
+   *  Timers, links and looks (roadmap 20): startTimer.name + startTimer.seconds (expression) fires
+   *  the `timer` handlers whose `key` is that name once, or every interval when startTimer.repeat
+   *  is 'true'; stopTimer.name cancels one. openUrl.url (literal http(s) / mailto link) opens in
+   *  this window, or a new one when openUrl.newWindow is 'true'. setRotation.value (degrees),
+   *  setScale.x / setScale.y (factors; y defaults to x) and setFill.value (a colour expression)
+   *  change an object's look on top of its animation, about its centre.
    *  targetId absent ⇒ the behavior's own object; project-level handlers MUST name one
    *  for object actions. */
   args?: Record<string, string>;
@@ -1236,7 +1243,7 @@ export interface Behavior {
   id: string;
   event: PointerEventKind | GlobalEventKind;
   /** keydown/keyup: exact `KeyboardEvent.key` match ('ArrowLeft', ' ', 'a'). Auto-repeat
-   *  (`event.repeat`) is ignored. */
+   *  (`event.repeat`) is ignored. timer (roadmap 20): the timer's name. */
   key?: string;
   /** sceneStart/sceneEnd: scene id; absent = every scene. */
   sceneId?: string;
@@ -1266,4 +1273,13 @@ export interface ObjectOverride {
   dx?: number;
   dy?: number;
   text?: string;
+  /** Roadmap 20: degrees added to the object's rotation, and factors on its scale, about the
+   *  stage-space pivot (pivotX, pivotY) — its drawn centre when the script first set them. */
+  rotation?: number;
+  scaleX?: number;
+  scaleY?: number;
+  pivotX?: number;
+  pivotY?: number;
+  /** Roadmap 20: a fill colour that replaces the object's painted fills. */
+  fill?: string;
 }

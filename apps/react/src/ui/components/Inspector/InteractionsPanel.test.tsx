@@ -78,7 +78,7 @@ describe('global handlers', () => {
     const handlerId = useEditor.getState().history.present.interactions!.handlers![0].id;
     const select = screen.getByTestId(`behavior-event-${handlerId}`) as HTMLSelectElement;
     const options = Array.from(select.options).map((o) => o.value);
-    expect(options).toEqual(['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick']);
+    expect(options).toEqual(['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick', 'timer']);
   });
 
   it('a keydown global handler shows a key field that commits on blur', async () => {

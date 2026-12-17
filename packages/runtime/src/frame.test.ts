@@ -1252,3 +1252,25 @@ describe('applyFrameToNodes — text-on-path (Task 2)', () => {
     expect(textPath.getAttribute('startOffset')).toBe(fmt(0.3));
   });
 });
+
+describe('script override looks (roadmap 20)', () => {
+  it('builds the move, then rotation and scale about the pivot', async () => {
+    const { overrideTransformPrefix } = await import('./frame');
+    expect(overrideTransformPrefix({})).toBe('');
+    expect(overrideTransformPrefix({ dx: 5, dy: 6 })).toBe('translate(5 6)');
+    expect(overrideTransformPrefix({ dx: 1, rotation: 30, scaleX: 2, scaleY: 2, pivotX: 10, pivotY: 20 })).toBe('translate(1 0) translate(10 20) rotate(30) scale(2 2) translate(-10 -20)');
+    expect(overrideTransformPrefix({ rotation: 0, scaleX: 1, scaleY: 1, pivotX: 10, pivotY: 20 })).toBe('');
+  });
+
+  it('setFill repaints filled shapes and restores them', async () => {
+    const { applyFillOverride, restoreFillOverrides } = await import('./frame');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.innerHTML = '<g data-savig-object="a"><rect fill="#111"/><path fill="none"/><ellipse/></g>';
+    const g = svg.firstElementChild!;
+    applyFillOverride(g, '#f00');
+    applyFillOverride(g, '#0f0');
+    expect([...g.children].map((c) => c.getAttribute('fill'))).toEqual(['#0f0', 'none', '#0f0']);
+    restoreFillOverrides(svg);
+    expect([...g.children].map((c) => c.getAttribute('fill'))).toEqual(['#111', 'none', null]);
+  });
+});

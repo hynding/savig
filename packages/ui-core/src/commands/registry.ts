@@ -258,6 +258,7 @@ export const COMMANDS: Command[] = [
   { id: 'view.timelineZoomIn', title: 'Zoom timeline in', category: 'View', keywords: ['timeline', 'zoom', 'frames', 'wider'], run: (c) => c.state.stepTimelineZoom(1) },
   { id: 'view.timelineZoomOut', title: 'Zoom timeline out', category: 'View', keywords: ['timeline', 'zoom', 'frames', 'narrower'], run: (c) => c.state.stepTimelineZoom(-1) },
   { id: 'view.timelineZoomReset', title: 'Reset timeline zoom', category: 'View', keywords: ['timeline', 'zoom', '100%'], run: (c) => c.state.setTimelineZoom(1) },
+  { id: 'view.codeSnippets', title: 'Code Snippets…', category: 'View', keywords: ['snippets', 'actions', 'behaviors', 'script', 'interactivity', 'drag', 'timer', 'movie clip'], run: (c) => c.host.openCodeSnippets?.() },
   { id: 'view.outline', title: 'Toggle Outline panel', category: 'View', keywords: ['outline', 'explorer', 'movie explorer', 'tree', 'document', 'navigator'], run: (c) => c.state.toggleOutlinePanel() },
   { id: 'view.history', title: 'Toggle History panel', category: 'View', keywords: ['history', 'undo', 'redo', 'steps', 'revert'], run: (c) => c.state.toggleHistoryPanel() },
   { id: 'view.graphEditor', title: 'Toggle motion editor graph', category: 'View', keywords: ['graph', 'curves', 'motion', 'easing', 'bezier', 'value', 'timeline'], run: (c) => c.state.toggleGraphEditor() },
