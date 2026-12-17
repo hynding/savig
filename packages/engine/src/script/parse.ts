@@ -7,7 +7,7 @@ export type Value = number | string | boolean;
 export type Expr =
   | { kind: 'lit'; value: Value }
   | { kind: 'var'; name: string; pos: number }
-  | { kind: 'call'; name: 'random' | 'xOf' | 'yOf'; arg?: string; pos: number }
+  | { kind: 'call'; name: 'random' | 'xOf' | 'yOf' | 'frameOf'; arg?: string; pos: number }
   | { kind: 'unary'; op: '-' | '!'; expr: Expr; pos: number }
   | { kind: 'binary'; op: string; left: Expr; right: Expr; pos: number }
   | { kind: 'ternary'; cond: Expr; then: Expr; else: Expr; pos: number };
@@ -186,7 +186,7 @@ function parsePrimary(p: Parser, depth: number): Expr | null {
         advance(p); // consume )
         return { kind: 'call', name: 'random', pos: namePos };
       }
-      if (name === 'xOf' || name === 'yOf') {
+      if (name === 'xOf' || name === 'yOf' || name === 'frameOf') {
         advance(p); // consume (
         const arg = current(p);
         if (arg.kind !== 'str') {

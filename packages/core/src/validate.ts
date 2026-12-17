@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES, unnamedButtons } from '@savig/engine';
+import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES, unnamedButtons, clipLabelTime } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -464,7 +464,9 @@ const POINTER_EVENTS = new Set(['click', 'pointerdown', 'pointerup', 'hoverEnter
 const GLOBAL_EVENTS = new Set(['keydown', 'keyup', 'sceneStart', 'sceneEnd', 'tick']);
 /** Object actions require a target (the behavior's own object when on an object, an explicit
  *  `args.targetId` when on a project handler) — see the `Behavior`/`BehaviorAction` model doc. */
-const OBJECT_ACTION_KINDS = new Set(['show', 'hide', 'setOpacity', 'setPosition', 'setText']);
+const OBJECT_ACTION_KINDS = new Set(['show', 'hide', 'setOpacity', 'setPosition', 'setText', 'clipPlay', 'clipStop', 'clipGoto', 'clipStep']);
+/** Movie-clip actions (roadmap 20): their target must be a symbol instance. */
+const CLIP_ACTION_KINDS = new Set(['clipPlay', 'clipStop', 'clipGoto', 'clipStep']);
 /** Which of an action kind's `args` entries are SavigScript source (vs. a literal id/name) —
  *  mirrors the `BehaviorAction.args` doc comment exactly. */
 const EXPR_ARG_KEYS: Partial<Record<BehaviorAction['kind'], string[]>> = {
@@ -474,6 +476,8 @@ const EXPR_ARG_KEYS: Partial<Record<BehaviorAction['kind'], string[]>> = {
   setPosition: ['dx', 'dy'],
   setText: ['value'],
   playSound: ['volume'],
+  clipGoto: ['frame'],
+  clipStep: ['by'],
 };
 /** Read-only built-ins (spec §4) — plain identifiers, not flagged as undeclared. */
 const BUILTIN_NAMES = new Set(['time', 'sceneIndex', 'sceneTime']);
@@ -500,7 +504,7 @@ function collectVarNames(expr: Expr, out: Set<string>): void {
   }
 }
 
-/** Collect the object ids referenced by xOf('id')/yOf('id') calls. */
+/** Collect the object ids referenced by xOf('id')/yOf('id')/frameOf('id') calls. */
 function collectObjectRefs(expr: Expr, out: Set<string>): void {
   switch (expr.kind) {
     case 'call':
@@ -617,6 +621,20 @@ function validateBehavior(
         issues.push({ severity: 'error', code: 'dangling-behavior-target', message: `${actionLabel}: references missing object "${effectiveTarget}"`, ...(objectId ? { objectId } : {}) });
       } else if (action.kind === 'setText' && !isTextObject(project, target)) {
         issues.push({ severity: 'error', code: 'settext-target-not-text', message: `${actionLabel}: setText target "${effectiveTarget}" is not a text object`, ...(objectId ? { objectId } : {}) });
+      } else if (CLIP_ACTION_KINDS.has(action.kind)) {
+        const asset = project.assets.find((a) => a.id === target.assetId);
+        if (asset?.kind !== 'symbol') {
+          issues.push({ severity: 'error', code: 'clip-target-not-symbol', message: `${actionLabel}: target "${effectiveTarget}" is not a symbol instance`, ...(objectId ? { objectId } : {}) });
+        } else if (action.kind === 'clipGoto') {
+          const label = action.args?.label;
+          if (label) {
+            if (clipLabelTime(asset, label) === undefined) {
+              issues.push({ severity: 'error', code: 'clip-label-missing', message: `${actionLabel}: symbol "${asset.name}" has no frame label "${label}"`, ...(objectId ? { objectId } : {}) });
+            }
+          } else if (action.args?.frame === undefined) {
+            issues.push({ severity: 'error', code: 'clip-goto-missing', message: `${actionLabel}: needs args.frame or args.label`, ...(objectId ? { objectId } : {}) });
+          }
+        }
       }
     }
   });

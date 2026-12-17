@@ -50,6 +50,7 @@ export * from './textPath';
 export * from './richText';
 export * from './textFields';
 export * from './symbol';
+export * from './clipControl';
 export * from './button';
 export * from './a11y';
 export * from './captions';

@@ -132,7 +132,8 @@ function create(options: CreateOptions): void {
   const captions = createCaptionView(svg, project);
   const apply = (time: number): void => {
     // Button symbols: hovered/pressed instances paint their Over/Down state.
-    applyProjectFrame(svg, nodes, project, time, interactiveSession ? { buttonStates: interactiveSession.buttonStates() } : undefined);
+    // Movie clips a script controls run their own clocks (roadmap 20).
+    applyProjectFrame(svg, nodes, project, time, interactiveSession ? { buttonStates: interactiveSession.buttonStates(), clipTimes: interactiveSession.clipTimes() } : undefined);
     captions?.update(time);
   };
   // Autoplay intent (review fix — Important): `createSession` fires the initial `sceneStart`
@@ -180,7 +181,9 @@ function create(options: CreateOptions): void {
       interactiveSession.tickTo(clock.time, clock.playing);
       repaintOverridesOnly();
     }
-    if (clock.playing) scheduleLoop();
+    // A movie clip a script set playing keeps the frames coming while the main timeline is
+    // stopped (roadmap 20).
+    if (clock.playing || interactiveSession?.animating()) scheduleLoop();
   }
 
   if (hasInteractivity(project)) {
@@ -206,6 +209,7 @@ function create(options: CreateOptions): void {
         repaintOverridesOnly();
       },
       now: () => clock.time,
+      wallNow: () => performance.now() / 1000,
       random: Math.random,
       warn: (m: string) => console.warn('[savig]', m),
       // Sounds from scripts and buttons (roadmap 19).
@@ -223,6 +227,8 @@ function create(options: CreateOptions): void {
       if (!clock.playing) {
         apply(clock.time);
         repaintOverridesOnly();
+        // A clip that just started playing needs frames while the main timeline is stopped.
+        if (session.animating()) scheduleLoop();
       }
     });
 

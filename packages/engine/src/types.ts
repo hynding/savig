@@ -1207,12 +1207,17 @@ export type GlobalEventKind = 'keydown' | 'keyup' | 'sceneStart' | 'sceneEnd' | 
 export interface BehaviorAction {
   kind: 'play' | 'pause' | 'stop' | 'seek' | 'gotoScene' | 'setVar'
       | 'show' | 'hide' | 'setOpacity' | 'setPosition' | 'setText'
-      | 'playSound' | 'stopSound' | 'stopAllSounds';
+      | 'playSound' | 'stopSound' | 'stopAllSounds'
+      | 'clipPlay' | 'clipStop' | 'clipGoto' | 'clipStep';
   /** Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id).
    *  Expression args (SavigScript source strings, evaluated at fire time):
    *  seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value.
    *  Sounds (roadmap 19): playSound.assetId (an audio asset id) + optional playSound.volume
    *  (expression, 0..1); stopSound.assetId; stopAllSounds takes none.
+   *  Movie clips (roadmap 20): clipPlay / clipStop run or hold a symbol instance's own timeline;
+   *  clipGoto jumps it to clipGoto.frame (expression, 1-based) or clipGoto.label (a frame label
+   *  inside the symbol), then plays when clipGoto.play is 'true' and stops otherwise; clipStep
+   *  moves it clipStep.by frames (expression, default 1; negative steps back) and stops.
    *  targetId absent ⇒ the behavior's own object; project-level handlers MUST name one
    *  for object actions. */
   args?: Record<string, string>;

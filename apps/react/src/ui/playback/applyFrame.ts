@@ -23,7 +23,9 @@ export function applyFrame(
   // Stage looks through the camera (its group then carries data-savig-camera); otherwise the
   // Stage shows the authored, world-space layout.
   const lookingThrough = !!svg && typeof svg.querySelector === 'function' && svg.querySelector('[data-savig-camera]') !== null;
-  const opts: FrameOptions = session || rootButtonState ? { buttonStates: session?.buttonStates(), rootButtonState } : {};
+  const opts: FrameOptions = session || rootButtonState
+    ? { buttonStates: session?.buttonStates(), rootButtonState, ...(session ? { clipTimes: session.clipTimes() } : {}) }
+    : {};
   applyFrameToNodes(nodes, computeFrame(project, time, { ...opts, cameraDepth: lookingThrough }));
   // Edit Multiple Frames (roadmap 16): editing only, never while previewing.
   if (!session) revealMultiFrame(nodes, project, s.multiFrame);

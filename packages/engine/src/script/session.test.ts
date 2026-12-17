@@ -5,6 +5,7 @@ import {
   createSceneObject,
   createVectorAsset,
   createTextAsset,
+  createSymbolAsset,
 } from '../project';
 import type { Behavior, InteractionModel, Project, Scene, SceneObject } from '../types';
 
@@ -648,5 +649,100 @@ describe('sounds from scripts and buttons (roadmap 19)', () => {
     session.firePointer('pointerup', ['i']);
     session.pointerAt(null);
     expect(sounds).toEqual(['play:hover:1', 'play:click:1', 'play:hover:1']);
+  });
+});
+
+// --- Movie-clip control (roadmap 20) ------------------------------------------------------------
+describe('createSession — movie clips', () => {
+  function clipSetup(actions: Behavior['actions'], timing?: SceneObject['symbolTime']) {
+    const inner = createSceneObject(rect.id, { id: 'r' });
+    const layer = createSceneObject(rect.id, {
+      id: 'layer', isGroup: true,
+      frames: { keys: [{ id: 'k1', time: 0 }, { id: 'k2', time: 1, label: 'walk' }], end: 2 },
+    });
+    const sym = createSymbolAsset({ id: 'sym', name: 'Walker', objects: [inner, layer], width: 10, height: 10, duration: 2 });
+    const inst = createSceneObject('sym', { id: 'inst', ...(timing ? { symbolTime: timing } : {}) });
+    const button = behaviorObject('btn', [{ id: 'b', event: 'click', actions }]);
+    const project = withBehaviors([inst, button], undefined, [rect, sym]);
+    let wall = 100;
+    const host = fakeHost({ wallNow: () => wall });
+    const session = createSession(project, host);
+    return { session, host, setWall: (w: number) => { wall = w; } };
+  }
+
+  it('is empty and idle until a clip action runs', () => {
+    const { session } = clipSetup([{ kind: 'clipStop', args: { targetId: 'inst' } }]);
+    expect(session.clipTimes().size).toBe(0);
+    expect(session.animating()).toBe(false);
+  });
+
+  it('clipStop holds the frame it was on; clipPlay runs on the wall clock while the main timeline is stopped', () => {
+    const { session, host, setWall } = clipSetup([{ kind: 'clipStop', args: { targetId: 'inst' } }]);
+    host.time = 0.5; // authored internal time = 0.5
+    session.firePointer('click', ['btn']);
+    expect(session.clipTimes().get('inst')).toBeCloseTo(0.5);
+    expect(session.animating()).toBe(false);
+    setWall(150);
+    expect(session.clipTimes().get('inst')).toBeCloseTo(0.5);
+
+    const play = clipSetup([{ kind: 'clipPlay', args: { targetId: 'inst' } }]);
+    play.session.firePointer('click', ['btn']);
+    expect(play.session.animating()).toBe(true);
+    play.setWall(100.75);
+    expect(play.session.clipTimes().get('inst')).toBeCloseTo(0.75);
+    play.setWall(102.25); // wraps the 2 s clip
+    expect(play.session.clipTimes().get('inst')).toBeCloseTo(0.25);
+  });
+
+  it('a play-once instance holds its last frame and stops animating', () => {
+    const { session, setWall } = clipSetup([{ kind: 'clipPlay', args: { targetId: 'inst' } }], { startOffset: 0, loop: false, speed: 1 });
+    session.firePointer('click', ['btn']);
+    setWall(105);
+    expect(session.clipTimes().get('inst')).toBe(2);
+    expect(session.animating()).toBe(false);
+  });
+
+  it('clipGoto jumps to a frame or a label, then plays or stops', () => {
+    const byFrame = clipSetup([{ kind: 'clipGoto', args: { targetId: 'inst', frame: '16' } }]);
+    byFrame.session.firePointer('click', ['btn']);
+    expect(byFrame.session.clipTimes().get('inst')).toBeCloseTo(0.5); // frame 16 at 30 fps
+    expect(byFrame.session.animating()).toBe(false);
+
+    const byLabel = clipSetup([{ kind: 'clipGoto', args: { targetId: 'inst', label: 'walk', play: 'true' } }]);
+    byLabel.session.firePointer('click', ['btn']);
+    expect(byLabel.session.clipTimes().get('inst')).toBeCloseTo(1);
+    expect(byLabel.session.animating()).toBe(true);
+
+    const missing = clipSetup([{ kind: 'clipGoto', args: { targetId: 'inst', label: 'nope' } }]);
+    missing.session.firePointer('click', ['btn']);
+    expect(missing.session.clipTimes().size).toBe(0);
+    expect(missing.host.calls).toContain('warn:clipGoto: no frame label "nope" in "inst"');
+  });
+
+  it('clipStep moves frames and wraps on a looping clip', () => {
+    const { session } = clipSetup([{ kind: 'clipStep', args: { targetId: 'inst', by: '-1' } }]);
+    session.firePointer('click', ['btn']);
+    expect(session.clipTimes().get('inst')).toBeCloseTo(59 / 30); // frame 1 back to the last (60)
+    session.firePointer('click', ['btn']);
+    expect(session.clipTimes().get('inst')).toBeCloseTo(58 / 30);
+  });
+
+  it('frameOf reads a clip’s current frame; non-instances warn and do nothing', () => {
+    const { session } = clipSetup([
+      { kind: 'clipGoto', args: { targetId: 'inst', frame: '10' } },
+      { kind: 'setVar', args: { name: 'f', value: "frameOf('inst')" } },
+      { kind: 'clipPlay', args: { targetId: 'btn' } },
+    ]);
+    session.firePointer('click', ['btn']);
+    expect(session.vars().get('f')).toBe(10);
+    expect(session.clipTimes().has('btn')).toBe(false);
+  });
+
+  it('reset hands every clip back to its authored timing', () => {
+    const { session } = clipSetup([{ kind: 'clipPlay', args: { targetId: 'inst' } }]);
+    session.firePointer('click', ['btn']);
+    session.reset();
+    expect(session.clipTimes().size).toBe(0);
+    expect(session.animating()).toBe(false);
   });
 });

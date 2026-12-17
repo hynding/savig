@@ -13,6 +13,9 @@ export interface EvalEnv {
    *  can't sample (e.g. a bare test env) may omit them — the built-ins then eval-error. */
   objectX?(id: string): number | undefined;
   objectY?(id: string): number | undefined;
+  /** The 1-based frame a symbol instance's own timeline shows (movie-clip control, roadmap 20),
+   *  for the frameOf('id') built-in. `undefined` = not a symbol instance. */
+  clipFrame?(id: string): number | undefined;
 }
 
 export type EvalResult = { ok: true; value: Value } | { ok: false; message: string };
@@ -46,7 +49,7 @@ function evalNode(n: Expr, env: EvalEnv): Value {
 
     case 'call': {
       if (n.name === 'random') return env.random();
-      const lookup = n.name === 'xOf' ? env.objectX : env.objectY;
+      const lookup = n.name === 'xOf' ? env.objectX : n.name === 'yOf' ? env.objectY : env.clipFrame;
       const v = lookup?.(n.arg ?? '');
       if (v === undefined) throw new Error(`${n.name}: unknown object "${n.arg ?? ''}"`);
       return v;

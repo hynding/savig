@@ -101,6 +101,9 @@ export const formatMigrations: readonly FormatMigration[] = [
   { to: '13.13.0', note: 'Accessible published HTML', up: stampOnly },
   // 13.14.0: caption tracks (Project.captions). Older 13.x builds ignore them.
   { to: '13.14.0', note: 'Captions', up: stampOnly },
+  // 13.15.0: movie-clip actions in behaviors (clipPlay / clipStop / clipGoto / clipStep). Older
+  // 13.x builds drop the actions they don't know.
+  { to: '13.15.0', note: 'Movie-clip control', up: stampOnly },
 ];
 
 /** What a load found and did, so every caller (editor, desktop, CLI, MCP) reports the same. */

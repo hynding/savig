@@ -75,6 +75,7 @@ export function usePreviewSession(
       pause: () => st().setPlaying(false),
       seek: (t: number) => st().seek(t),
       now: () => st().time,
+      wallNow: () => performance.now() / 1000,
       random: mulberry32(Date.now() >>> 0),
       warn: (m: string) => console.warn('[savig preview]', m),
       playSound: (assetId: string, volume: number) => sounds.play(assetId, volume),
@@ -97,8 +98,21 @@ export function usePreviewSession(
     const reapplyOverridesOnly = (): void => {
       const s = st();
       const proj = selectEditProject(s);
-      applyFrameToNodes(getNodes(), computeFrame(proj, s.time, { buttonStates: session.buttonStates() }));
+      applyFrameToNodes(getNodes(), computeFrame(proj, s.time, { buttonStates: session.buttonStates(), clipTimes: session.clipTimes() }));
       previewBridge.repaintOverrides(getNodes(), proj);
+    };
+
+    // Movie clips a script set playing (roadmap 20) run while the main timeline is stopped: paint
+    // them on our own frames then (the playback loop paints them while it runs).
+    let clipFrame: number | null = null;
+    const clipLoop = (): void => {
+      clipFrame = null;
+      if (st().playing || !session.animating()) return;
+      reapplyOverridesOnly();
+      clipFrame = requestAnimationFrame(clipLoop);
+    };
+    const ensureClipLoop = (): void => {
+      if (clipFrame === null && !st().playing && session.animating()) clipFrame = requestAnimationFrame(clipLoop);
     };
 
     const root = getSvgRoot();
@@ -155,7 +169,10 @@ export function usePreviewSession(
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('pointerup', onWindowPointerUp);
 
-    const unsubChange = session.onChange(() => reapplyOverridesOnly());
+    const unsubChange = session.onChange(() => {
+      reapplyOverridesOnly();
+      ensureClipLoop();
+    });
     // Seeks made WHILE PAUSED don't otherwise reach the session (the RAF loop, which already
     // drives applyFrame/tickTo every tick, isn't running) — mirror them in explicitly.
     const unsubTime = useEditor.subscribe((s, prev) => {
@@ -163,6 +180,8 @@ export function usePreviewSession(
         session.tickTo(s.time, s.playing);
         reapply();
       }
+      // Pausing hands controlled clips back to our own frame loop.
+      if (s.playing !== prev.playing) ensureClipLoop();
     });
 
     return () => {
@@ -176,6 +195,7 @@ export function usePreviewSession(
       window.removeEventListener('keyup', onKeyUp);
       unsubChange();
       unsubTime();
+      if (clipFrame !== null) cancelAnimationFrame(clipFrame);
       previewBridge.setSession(null);
       session.reset();
       sounds.stop();
