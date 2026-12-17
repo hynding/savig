@@ -25,4 +25,27 @@ as a mode of the existing Brush, so smoothing, tapers, pressure and brush preset
 
 ## Deco fills (slice 2)
 
-See the slice-2 plan.
+Animate's Deco tool fills an area with a pattern of a drawing. Savig keeps three patterns:
+
+- **Grid**: copies in rows and columns at `spacingX` × `spacingY` (default 24 px).
+- **Brick**: a grid with every other row shifted half a step.
+- **Vine**: stems grow up from the bottom middle of the area (or `startX` / `startY`), turning a
+  little each segment and sprouting side branches (`branchChance`, `branchAngle`); a leaf sits at
+  each segment (`leafEvery`), a flower at each stem's tip (`flowers`). Stems are smoothed paths.
+
+All three are seeded (`seed`), so the same options give the same fill. Grid options also take
+`scale`, `rotation` and `jitter` (0..1 random scatter of position, turn and size). At most 2,000
+copies and 200 stems.
+
+- **Engine** (`deco.ts`): `decoGrid`, `decoVine` (pure placement generators), `buildDecoFill` (turns
+  placements into symbol instances in one group "Deco grid" / "Deco vine"). The tile, leaf or
+  flower is a library symbol the user picks, or a built-in drawing ("Deco tile", "Deco leaf",
+  "Deco flower") added once to the library and shared by every copy. `insidePairRings` keeps only
+  copies inside a drawing's outline.
+- **Editor:** Shape › Deco Fill… (command palette; no toolbar button, the toolbar is full) opens a
+  dialog: pattern, area (artboard or the one selected object), symbol, flower symbol, colour, and
+  the pattern's options. Fill makes one undo step and selects the group.
+- **Agents:** core `decoFill(project, { kind, area | inObject, grid, vine, symbolId,
+  flowerSymbolId, color, id, name })`; MCP `deco_fill`. Errors fail loud.
+- No file-format change: the result is ordinary symbols, instances, paths and a group, so every
+  renderer already draws it.

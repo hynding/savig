@@ -33,6 +33,9 @@ import {
   removeGradientKeyframeAt,
   newId,
   createGroupObject,
+  buildDecoFill,
+  insidePairRings,
+  objectToWorldPolygon,
   undo as undoHistory,
   redo as redoHistory,
   jumpHistory,
@@ -60,7 +63,7 @@ import type {
   VectorStyle,
 } from '@savig/engine';
 import { deleteNodeAt, insertNodeAt, toggleSmooth, joinHandle, spliceNodeEasings, spliceCorrespondence } from '@savig/interaction';
-import { objectAABB, groupBBox, isSymbolInstance, sceneContentAABB, type AABB } from '@savig/interaction';
+import { entityAABB, objectAABB, groupBBox, isSymbolInstance, sceneContentAABB, type AABB } from '@savig/interaction';
 import { getStageCursor } from '@savig/interaction';
 import { breakApart as breakApartObjects, distributeToLayers as distributeObjects, textOutlineKey } from '@savig/interaction';
 import { computeAlign, computeAlignToFrame, computeDistribute, computeDistributeSpacing, computeDistributeCenters, computeCenterOnFrame } from '@savig/interaction';
@@ -1402,6 +1405,44 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     const members = new Set(ids);
     get().commit(withSceneObjects(project, activeId, [...scene.map((o) => (members.has(o.id) ? { ...o, parentId: group.id } : o)), group]));
     set({ selectedObjectId: group.id, selectedObjectIds: [group.id], selectedKeyframe: null, selectedNodeIndex: null });
+  },
+  decoFill(req) {
+    const s = get();
+    const project = s.history.present;
+    const objects = selectActiveObjects(s);
+    const scope = selectActiveScope(s);
+    const time = snapToFrame(s.time, project.meta.fps);
+    let area = { x: 0, y: 0, width: project.meta.width, height: project.meta.height };
+    let keep: ((x: number, y: number) => boolean) | undefined;
+    if (req.inSelection) {
+      const sel = s.selectedObjectIds.length === 1 ? objects.find((o) => o.id === s.selectedObjectIds[0]) : undefined;
+      const box = sel ? entityAABB(sel, objects, project.assets, time) : null;
+      if (!sel || !box) {
+        get().pushToast('error', 'Select one object to fill.');
+        return 0;
+      }
+      area = { x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY };
+      // A drawing fills its own outline, not just its box.
+      const asset = project.assets.find((a) => a.id === sel.assetId);
+      if (asset?.kind === 'vector') {
+        const rings = objectToWorldPolygon({ ...project, objects }, sel, time);
+        if (rings.length && rings[0].length > 3) keep = (x, y) => insidePairRings(rings, x, y);
+      }
+    }
+    let result;
+    try {
+      result = buildDecoFill(project, { ...req, area, ...(keep ? { keep } : {}), ids: newId, zOrder: nextZOrder(objects) });
+    } catch (e) {
+      get().pushToast('error', e instanceof Error ? e.message : String(e));
+      return 0;
+    }
+    if (result.count === 0) {
+      get().pushToast('error', 'Nothing fits there: try a smaller spacing or a bigger area.');
+      return 0;
+    }
+    get().commit(withSceneObjects({ ...project, assets: [...project.assets, ...result.assets] }, scope, [...objects, ...result.objects]));
+    set({ selectedObjectId: result.groupId, selectedObjectIds: [result.groupId], selectedKeyframe: null, selectedNodeIndex: null });
+    return result.count;
   },
   addVectorOutline(rings, styleSeed) {
     if (rings.length === 0 || rings[0].nodes.length < 2) return;

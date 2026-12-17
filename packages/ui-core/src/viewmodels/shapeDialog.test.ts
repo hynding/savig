@@ -13,6 +13,6 @@ describe('shape dialogs', () => {
 
   it('registers the Modify › Shape commands', () => {
     const ids = COMMANDS.filter((c) => c.category === 'Shape').map((c) => c.id);
-    expect(ids).toEqual(['shape.smooth', 'shape.straighten', 'shape.optimize', 'shape.expand', 'shape.soften']);
+    expect(ids).toEqual(['shape.smooth', 'shape.straighten', 'shape.optimize', 'shape.expand', 'shape.soften', 'shape.decoFill']);
   });
 });

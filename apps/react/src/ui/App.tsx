@@ -46,6 +46,7 @@ import { ExportVideoDialog, type ExportFormat } from './components/ExportVideoDi
 import { CloudDialog } from './components/CloudDialog/CloudDialog';
 import { ShapeDialog } from './components/ShapeDialog/ShapeDialog';
 import { PastePropertiesDialog } from './components/PastePropertiesDialog/PastePropertiesDialog';
+import { DecoFillDialog } from './components/DecoFillDialog/DecoFillDialog';
 import { CodeSnippetsDialog } from './components/CodeSnippetsDialog/CodeSnippetsDialog';
 import type { ShapeDialogKind } from '@savig/ui-core';
 import { makeCommandHost } from './commandHost';
@@ -53,7 +54,7 @@ import { cloudConfig } from './cloud/env';
 import { useCloudSession } from './cloud/useCloudSession';
 import { setCommandCapabilities } from '@savig/ui-core';
 
-type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | 'pasteProperties' | 'codeSnippets' | null;
+type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | 'pasteProperties' | 'codeSnippets' | 'decoFill' | null;
 
 // Env-derived and static for the session's lifetime (module scope, not per-render) — registers
 // the capability the `file.saveToCloud` / `file.openFromCloud` / `account.signInOut` commands
@@ -98,6 +99,7 @@ export function App() {
         openShapeDialog: (kind) => setOverlay(`shape:${kind}`),
         openPasteProperties: () => setOverlay('pasteProperties'),
         openCodeSnippets: () => setOverlay('codeSnippets'),
+        openDecoFill: () => setOverlay('decoFill'),
         openTemplates: () => setOverlay('templates'),
         openExportVideo: (opts) => {
           setExportFormat(opts?.format ?? 'mp4');
@@ -195,6 +197,7 @@ export function App() {
       {overlay === 'cloud' && <CloudDialog onClose={() => setOverlay(null)} />}
       {overlay === 'pasteProperties' && <PastePropertiesDialog onClose={() => setOverlay(null)} />}
       {overlay === 'codeSnippets' && <CodeSnippetsDialog onClose={() => setOverlay(null)} />}
+      {overlay === 'decoFill' && <DecoFillDialog onClose={() => setOverlay(null)} />}
       {overlay?.startsWith('shape:') && <ShapeDialog kind={overlay.slice(6) as ShapeDialogKind} onClose={() => setOverlay(null)} />}
     </div>
   );

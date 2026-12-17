@@ -32,6 +32,8 @@ import {
   setDepth,
   setParentLayer,
   brushSymmetric,
+  decoFill,
+  type DecoFillInput,
   type BrushSymmetryInput,
   setPublishSettings,
   listLibrary,
@@ -1551,6 +1553,35 @@ export const tools: ToolDef[] = [
       });
       if (copies) return edited(session, `Painted ${copies} symmetric brush strokes, grouped as "${r.id}"${r.where}${outline ? ' (filled outlines)' : ''}.`);
       return edited(session, `Painted brush stroke "${r.id}"${r.where}${outline ? ' (filled outline)' : ''}.`);
+    },
+  },
+  {
+    name: 'deco_fill',
+    description:
+      'Deco fill (like the editor\'s Shape > Deco Fill…): fill an area with copies of a drawing, grouped as one object ("Deco grid" / "Deco vine"). ' +
+      '`kind`: grid (rows and columns), brick (every other row shifted half a step) or vine (branching stems with leaves and flowers). ' +
+      'Area: `area` { x, y, width, height }, or `inObject` (an object id: its box, and a vector drawing keeps only copies inside its outline); absent = the artboard. ' +
+      '`grid` { spacingX, spacingY (px, default 24), rotation (degrees), scale, jitter (0..1 scatter), seed }. ' +
+      '`vine` { startX, startY (default bottom middle), segment (px, default 24), branchAngle (degrees, 35), branchChance (0..1, 0.3), length (segments per stem, 24), leafEvery, scale, flowers (bool, default true), seed }. ' +
+      '`symbolId` repeats a library symbol (the tile, or the vine\'s leaf), `flowerSymbolId` the vine\'s flower; absent = built-in drawings in `color`. ' +
+      'The same seed gives the same fill. Returns the group id and how many copies.' + KEY_TARGET_DOC,
+    inputSchema: obj({
+      kind: str,
+      area: obj({ x: num, y: num, width: num, height: num }, ['x', 'y', 'width', 'height']),
+      inObject: str,
+      grid: obj({ spacingX: num, spacingY: num, rotation: num, scale: num, jitter: num, seed: num }),
+      vine: obj({ startX: num, startY: num, segment: num, branchAngle: num, branchChance: num, length: num, leafEvery: num, scale: num, flowers: bool, seed: num }),
+      symbolId: str, flowerSymbolId: str, color: str, id: str, name: str,
+      ...KEY_TARGET,
+    }, ['kind']),
+    run(session, a) {
+      let count = 0;
+      const r = addInScene(session, a, (p) => {
+        const out = decoFill(p, a as unknown as DecoFillInput);
+        count = out.count;
+        return out;
+      });
+      return edited(session, `Deco fill "${r.id}": ${count} copies${r.where}.`);
     },
   },
   {
