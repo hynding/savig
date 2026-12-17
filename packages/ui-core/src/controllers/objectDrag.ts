@@ -9,8 +9,8 @@
 // NOTE the deliberate single-vs-multi asymmetry preserved from the original: the SINGLE branch
 // only previews a leaf node or a symbol instance (a single group gets no live subtree preview —
 // its node lookup missed and it isn't an instance); the MULTI branch also previews groups.
-import { buildTransform, normalizeRepeat, sampleObject } from '@savig/engine';
-import type { Transform2D } from '@savig/engine';
+import { ancestorLinks, buildTransform, followsInChain, normalizeRepeat, sampleObject, stageDeltaToParentSpace } from '@savig/engine';
+import type { Transform2D, WorldChainLink } from '@savig/engine';
 import {
   computeSnap,
   computeSpacingSnap,
@@ -44,6 +44,12 @@ export interface DragState {
    *  scale times the store zoom). Client deltas divide by this so the object tracks the pointer.
    *  Absent → falls back to the store zoom (assumes a 1:1 viewBox fit). */
   scale?: number;
+  /** Layer parenting (roadmap 20): the dragged object's ancestor links when it follows another
+   *  object. Its x / y live in that parent's space, so the stage move is turned into it. */
+  parentLinks?: WorldChainLink[];
+  /** Repaint by recomputing the frame (a follower, or an object others follow) instead of
+   *  writing one node's transform. */
+  previewAsContainer?: boolean;
 }
 
 export interface ObjectDragPreview {
@@ -134,11 +140,15 @@ export function makeObjectDragController(store: ControllerStore) {
         const resolved = resolveObjectAnchor(obj, asset, sampled);
         const ax = resolved ? resolved.anchorX : obj.anchorX;
         const ay = resolved ? resolved.anchorY : obj.anchorY;
-        const nx = it.ox + dx;
-        const ny = it.oy + dy;
+        // Layer parenting (roadmap 20): a follower's x / y live in its parent's space.
+        const local = obj.followId && followsInChain(proj.objects, obj)
+          ? stageDeltaToParentSpace(ancestorLinks(proj.objects, obj, time, proj.assets), dx, dy)
+          : { x: dx, y: dy };
+        const nx = it.ox + local.x;
+        const ny = it.oy + local.y;
         const xf = buildTransform({ ...sampled, x: nx, y: ny }, ax, ay);
         const base: Transform2D = { x: nx, y: ny, scaleX: sampled.scaleX, scaleY: sampled.scaleY, rotation: sampled.rotation, opacity: sampled.opacity, ...skewOf(sampled) };
-        pushPreview(obj, proj.assets, it.id, xf, base, nodeTransforms, containerPreviews);
+        pushPreview(obj, proj.assets, it.id, xf, base, nodeTransforms, containerPreviews, proj.objects);
       }
       return {
         consumed: true,
@@ -197,8 +207,14 @@ export function makeObjectDragController(store: ControllerStore) {
       if (!claimX) adjX += gs.dx; // grid fills axes object/spacing snap didn't claim
       if (!claimY) adjY += gs.dy;
     }
-    d.curX = rawX + adjX;
-    d.curY = rawY + adjY;
+    if (d.parentLinks?.length) {
+      const local = stageDeltaToParentSpace(d.parentLinks, rawX - d.originX + adjX, rawY - d.originY + adjY);
+      d.curX = d.originX + local.x;
+      d.curY = d.originY + local.y;
+    } else {
+      d.curX = rawX + adjX;
+      d.curY = rawY + adjY;
+    }
     d.moved = true;
     // Live preview only: emit the transform to the node, without committing — the single history
     // entry is pushed once on pointer-up so a whole drag is one undo step.
@@ -216,7 +232,9 @@ export function makeObjectDragController(store: ControllerStore) {
       // Single-branch asymmetry (see header): leaf node OR instance only — NOT group. A repeated
       // leaf (review fix) is routed through the group container bucket too — see pushPreview's
       // header comment — so its `@k` copies preview live instead of freezing mid-drag.
-      if (isSymbolInstance(obj, proj.assets)) {
+      if (d.previewAsContainer) {
+        containerPreviews.push({ kind: 'group', objId: d.id, base });
+      } else if (isSymbolInstance(obj, proj.assets)) {
         containerPreviews.push({ kind: 'instance', objId: d.id, base });
       } else if (obj.repeat && normalizeRepeat(obj.repeat)) {
         containerPreviews.push({ kind: 'group', objId: d.id, base });
@@ -226,7 +244,7 @@ export function makeObjectDragController(store: ControllerStore) {
     }
     return {
       consumed: true,
-      preview: { nodeTransforms, containerPreviews, snapGuides, spacingGuides, dragOffset: { dx: d.curX - d.originX, dy: d.curY - d.originY } },
+      preview: { nodeTransforms, containerPreviews, snapGuides, spacingGuides, dragOffset: { dx: rawX + adjX - d.originX, dy: rawY + adjY - d.originY } },
     };
   };
 

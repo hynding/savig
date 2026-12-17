@@ -1,7 +1,7 @@
 import * as polygonClippingNs from 'polygon-clipping';
 import type { Project, SceneObject, VectorAsset, SvgAsset, PathData, PathPoint, PathNode, BoolOp } from '../types';
 import { sampleObject, resolveAnchor } from '../sample';
-import { parentGroupOf, mapPoint } from '../groupTransform';
+import { ancestorLinks, mapPoint } from '../groupTransform';
 import { samplePath, pathBounds } from '../path';
 import { flattenPath } from './arcLength';
 import { cubicsToRing, reconstructRing, type Cubic, type OperandCubics } from './boolean-curves';
@@ -103,13 +103,8 @@ export function vectorLocalOutline(obj: SceneObject, asset: VectorAsset, time: n
 /** Map a local point through the object's transform then up its group-ancestor chain. */
 export function objectPointToWorld(project: Project, obj: SceneObject, ax: number, ay: number, p: PathPoint, time: number): PathPoint {
   let q = mapPoint(sampleObject(obj, time), ax, ay, p.x, p.y);
-  let cur = parentGroupOf(project.objects, obj);
-  const seen = new Set<string>();
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    q = mapPoint(sampleObject(cur, time), cur.anchorX, cur.anchorY, q.x, q.y);
-    cur = parentGroupOf(project.objects, cur);
-  }
+  // Group ancestors, then whatever it follows (layer parenting, roadmap 20).
+  for (const l of ancestorLinks(project.objects, obj, time, project.assets)) q = mapPoint(l.state, l.ax, l.ay, q.x, q.y);
   return q;
 }
 

@@ -268,7 +268,7 @@ export function flattenInstances(project: Project, time: number, opts?: FlattenO
       const exposed = buttonVis === 'hide' ? false : buttonCtx ? (frameExposed ?? true) : frameExposed;
       const layerOpacity = groupOpacityFactor(objects, o, localTime);
       const ownOpacity = buttonVis === 'hit' ? 0 : layerOpacity === 1 ? opacity : opacity * layerOpacity;
-      const groupPrefix = groupTransformPrefix(objects, o, localTime);
+      const groupPrefix = groupTransformPrefix(objects, o, localTime, assetsById);
       // Root timeline only: a depth / attached layer's camera correction goes outermost.
       const camPrefix = objects === project.objects ? depthPrefix(o) : '';
       const fullPrefix = [camPrefix, basePrefix, groupPrefix].filter(Boolean).join(' ');

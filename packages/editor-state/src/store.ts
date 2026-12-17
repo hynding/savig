@@ -10,6 +10,11 @@ import {
   createVectorAsset,
   createTextAsset,
   duplicateObject,
+  releaseFollows,
+  followsAnyOf,
+  followsInChain,
+  stageDeltaToParentSpace,
+  ancestorLinks,
   collectReferencedAssetIds,
   reorderObjects,
   moveObjectToTarget as moveObjectToTargetPure,
@@ -411,6 +416,8 @@ export const store = createStore<EditorState>((set, get) => labelActions({
       // leaves its group (existing behaviour) and so must not keep a stale frameKeyId.
       const inFrameLayer = isRoot && !!obj.parentId && !!byId.get(obj.parentId)?.frames;
       let withParent: SceneObject = newParentId !== undefined ? { ...object, parentId: newParentId } : object;
+      // Layer parenting: a copy follows the copy of its parent when both were duplicated.
+      if (obj.followId && idMap.has(obj.followId)) withParent = { ...withParent, followId: idMap.get(obj.followId)! };
       if (inFrameLayer) withParent = { ...withParent, parentId: obj.parentId };
       else if (isRoot) withParent = withoutFrameKey(withParent);
       const placed = { ...withParent, zOrder: nextZOrder(objects) };
@@ -499,7 +506,9 @@ export const store = createStore<EditorState>((set, get) => labelActions({
       const { object, clonedAsset } = duplicateObject(entry.object, entry.asset, { objectId: idMap.get(entry.object.id)!, assetId: newId() }, offset);
       // Re-attach to the freshly-pasted group; a root stays parent-less (duplicateObject deleted
       // parentId, so leave the property ABSENT rather than setting `undefined`).
-      const withParent = newParentId !== undefined ? { ...object, parentId: newParentId } : object;
+      let withParent: SceneObject = newParentId !== undefined ? { ...object, parentId: newParentId } : object;
+      // Layer parenting: a pasted follower follows the pasted copy of its parent when both came.
+      if (entry.object.followId && idMap.has(entry.object.followId)) withParent = { ...withParent, followId: idMap.get(entry.object.followId)! };
       const placed = delta && isRoot
         ? { ...withParent, zOrder: nextZOrder(sceneObjectsOf(project, scope)), base: { ...withParent.base, x: withParent.base.x + delta.x, y: withParent.base.y + delta.y } }
         : { ...withParent, zOrder: nextZOrder(sceneObjectsOf(project, scope)) };
@@ -961,9 +970,11 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     }
     const candidateAssetIds = new Set<string>();
     for (const o of objects) if (toDelete.has(o.id) && o.assetId) candidateAssetIds.add(o.assetId);
+    // Layer parenting (roadmap 20): followers of a deleted object stop following, in place.
+    const kept = releaseFollows(objects, toDelete, snapToFrame(s.time, project.meta.fps), project.assets);
     // Mask layers: deleting a mask unlinks the objects it masked (they render unmasked anyway;
     // this keeps the file free of dangling links validate would warn about).
-    const nextObjects = objects
+    const nextObjects = kept
       .filter((o) => !toDelete.has(o.id))
       .map((o) => {
         if (o.maskedBy === undefined || !toDelete.has(o.maskedBy)) return o;
@@ -2614,14 +2625,21 @@ export const store = createStore<EditorState>((set, get) => labelActions({
     let objects = selectActiveObjects(s);
     const nudgeLockById = new Map(objects.map((o) => [o.id, o])); // lock topology is loop-invariant
     let changed = false;
+    const selectedSet = new Set(s.selectedObjectIds);
     for (const id of s.selectedObjectIds) {
       const obj = objects.find((o) => o.id === id);
       if (!obj || isLockedInTree(obj, nudgeLockById)) continue; // lock cascades from a parent group
       if (!obj.isGroup && !s.autoKey) continue;
+      // Layer parenting (roadmap 20): a follower moving with its selected parent moves once, and a
+      // follower's x / y live in its parent's space, so the stage move is turned into it.
+      if (obj.followId && followsAnyOf(objects, obj, selectedSet)) continue;
+      const local = obj.followId && followsInChain(objects, obj)
+        ? stageDeltaToParentSpace(ancestorLinks(objects, obj, time, s.history.present.assets), dx, dy)
+        : { x: dx, y: dy };
       const state = sampleObject(obj, time);
       const partial: Partial<Record<AnimatableProperty, number>> = {};
-      if (dx) partial.x = state.x + dx;
-      if (dy) partial.y = state.y + dy;
+      if (local.x) partial.x = state.x + local.x;
+      if (local.y) partial.y = state.y + local.y;
       objects = objects.map((o) => (o.id === id ? applyObjectTransform(obj, partial, time, s.autoKey) : o));
       changed = true;
     }

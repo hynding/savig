@@ -5,6 +5,7 @@ export * from './color';
 export * from './interpolate';
 export * from './transform';
 export * from './groupTransform';
+export * from './layerParent';
 export * from './frameLayer';
 export * from './frameTween';
 export * from './frameByFrame';

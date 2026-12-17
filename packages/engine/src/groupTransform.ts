@@ -3,7 +3,8 @@
 // string — no DOM nesting. Editor-only/engine math; shared by computeFrame + renderDocument.
 
 import { buildTransform, skewOffset, tiltOffset, untiltOffset } from './transform';
-import { sampleObject, type RenderState } from './sample';
+import { resolveAnchor, sampleObject, type RenderState } from './sample';
+import { pathBounds } from './path';
 import type { Asset, BoxAsset, PathNode, PathPoint, Project, SceneObject } from './types';
 
 /** The group container that `obj` belongs to (via `parentId`), or null. Resolves within the
@@ -12,6 +13,98 @@ export function parentGroupOf(objects: SceneObject[], obj: SceneObject): SceneOb
   if (!obj.parentId) return null;
   const g = objects.find((o) => o.id === obj.parentId && o.isGroup);
   return g ?? null;
+}
+
+/** Layer parenting (roadmap 20): the object `obj` follows through `followId`, or null. Honoured
+ *  only for an object with no `parentId` (a grouped object composes through its group instead),
+ *  and only when the target is another object in the same `objects` list. Loops are cut by the
+ *  chain walkers' `seen` guards. */
+export function followTargetOf(objects: readonly SceneObject[], obj: SceneObject): SceneObject | null {
+  if (!obj.followId || obj.parentId || obj.followId === obj.id) return null;
+  return objects.find((o) => o.id === obj.followId) ?? null;
+}
+
+/** The next link up `obj`'s transform chain: its group container, else the object it follows
+ *  (layer parenting), else null. Without any `followId` this is exactly `parentGroupOf`. */
+export function transformParentOf(objects: readonly SceneObject[], obj: SceneObject): SceneObject | null {
+  return parentGroupOf(objects as SceneObject[], obj) ?? followTargetOf(objects, obj);
+}
+
+/** True when `obj`'s transform chain passes through a layer-parenting link (its own `followId`
+ *  or one further up). False for every object of a project without `followId` (parity). */
+export function followsInChain(objects: readonly SceneObject[], obj: SceneObject): boolean {
+  const seen = new Set<string>();
+  let cur: SceneObject | null = obj;
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    if (followTargetOf(objects, cur)) return true;
+    cur = parentGroupOf(objects as SceneObject[], cur);
+  }
+  return false;
+}
+
+/** Looks up an asset by id: a Map, a list or a function. Only needed to find the pivot of a
+ *  followed drawing whose anchor is a fraction of its box. */
+export type AssetLookup = ReadonlyMap<string, Asset> | readonly Asset[] | ((id: string) => Asset | undefined);
+
+function lookupAsset(assets: AssetLookup | undefined, id: string): Asset | undefined {
+  if (!assets) return undefined;
+  if (typeof assets === 'function') return assets(id);
+  if (Array.isArray(assets)) return (assets as readonly Asset[]).find((a) => a.id === id);
+  return (assets as ReadonlyMap<string, Asset>).get(id);
+}
+
+/** One link of a transform chain at `time`: the sampled state and the absolute pivot, exactly as
+ *  the renderers build that object's own transform. A group or symbol instance pivots on its
+ *  stored anchor; a drawing with a fractional anchor resolves it against its box (the runtime's
+ *  `computeFrame` rule), which needs its asset. */
+export function chainLink(o: SceneObject, time: number, assets?: AssetLookup): WorldChainLink {
+  if (o.isGroup || o.anchorMode !== 'fraction') return { state: sampleObject(o, time), ax: o.anchorX, ay: o.anchorY };
+  const asset = lookupAsset(assets, o.assetId);
+  if (asset?.kind === 'vector') {
+    const state = sampleObject(o, time, asset.primitive);
+    const box = asset.shapeType === 'path' ? pathBounds(state.path ?? asset.path ?? { nodes: [], closed: false }) : undefined;
+    const { anchorX, anchorY } = resolveAnchor(o, state, asset.shapeType, box);
+    return { state, ax: anchorX, ay: anchorY };
+  }
+  const state = sampleObject(o, time);
+  const { anchorX, anchorY } = resolveAnchor(o, state, undefined);
+  return { state, ax: anchorX, ay: anchorY };
+}
+
+/** Every link ABOVE `obj` in its transform chain (groups and followed objects), innermost first
+ *  (mapPoint order). Cycle-guarded. */
+export function ancestorLinks(objects: readonly SceneObject[], obj: SceneObject, time: number, assets?: AssetLookup): WorldChainLink[] {
+  const out: WorldChainLink[] = [];
+  const seen = new Set<string>([obj.id]);
+  let cur = transformParentOf(objects, obj);
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    out.push(chainLink(cur, time, assets));
+    cur = transformParentOf(objects, cur);
+  }
+  return out;
+}
+
+/** Map a stage point into the space `obj`'s own transform lives in (undo every ancestor link,
+ *  outermost first). */
+export function stageToParentSpace(links: readonly WorldChainLink[], x: number, y: number): { x: number; y: number } {
+  let p = { x, y };
+  for (let i = links.length - 1; i >= 0; i--) {
+    const l = links[i];
+    const st = { ...l.state, scaleX: l.state.scaleX || 1e-9, scaleY: l.state.scaleY || 1e-9 };
+    p = invMapPoint(st, l.ax, l.ay, p.x, p.y);
+  }
+  return p;
+}
+
+/** A stage-space move (dx, dy) expressed in the space `obj`'s own x / y live in, so a dragged
+ *  follower tracks the pointer under a rotated or scaled parent. Identity with no ancestors. */
+export function stageDeltaToParentSpace(links: readonly WorldChainLink[], dx: number, dy: number): { x: number; y: number } {
+  if (links.length === 0) return { x: dx, y: dy };
+  const a = stageToParentSpace(links, 0, 0);
+  const b = stageToParentSpace(links, dx, dy);
+  return { x: b.x - a.x, y: b.y - a.y };
 }
 
 /** Every object whose parentId chain reaches `groupId` (leaves, instances, nested groups
@@ -88,14 +181,17 @@ export function isLockedInTree(obj: SceneObject, objectsById: Map<string, SceneO
  *  container(s). `''` when the object has no group ancestor. Composes EVERY ancestor group
  *  outermost-first (SVG applies left→right, so `transform="<GP> <P> <childTransform>"` =
  *  `GP ∘ P ∘ child` — nested groups, slice 45e). */
-export function groupTransformPrefix(objects: SceneObject[], obj: SceneObject, time: number): string {
+export function groupTransformPrefix(objects: SceneObject[], obj: SceneObject, time: number, assets?: AssetLookup): string {
   const parts: string[] = [];
-  const seen = new Set<string>();
-  let cur = parentGroupOf(objects, obj);
+  const seen = new Set<string>([obj.id]);
+  let cur = transformParentOf(objects, obj);
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id); // cycle guard
-    parts.push(buildTransform(sampleObject(cur, time), cur.anchorX, cur.anchorY));
-    cur = parentGroupOf(objects, cur); // walk up the chain
+    // A group pivots on its stored anchor exactly as before (parity); a followed object (layer
+    // parenting) contributes its own full transform the way its renderer builds it.
+    const link = cur.isGroup ? { state: sampleObject(cur, time), ax: cur.anchorX, ay: cur.anchorY } : chainLink(cur, time, assets);
+    parts.push(buildTransform(link.state, link.ax, link.ay));
+    cur = transformParentOf(objects, cur); // walk up the chain
   }
   return parts.reverse().join(' '); // outermost ancestor first
 }
@@ -192,15 +288,7 @@ export interface WorldChainLink {
  *  mirror rather than importing across the geom/ boundary (deliberate precedent, see its own
  *  comment) — this export is for the non-geom/ callers. */
 export function worldChain(project: Project, obj: SceneObject, ax: number, ay: number, time: number): WorldChainLink[] {
-  const chain: WorldChainLink[] = [{ state: sampleObject(obj, time), ax, ay }];
-  let cur = parentGroupOf(project.objects, obj);
-  const seen = new Set<string>();
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    chain.push({ state: sampleObject(cur, time), ax: cur.anchorX, ay: cur.anchorY });
-    cur = parentGroupOf(project.objects, cur);
-  }
-  return chain;
+  return [{ state: sampleObject(obj, time), ax, ay }, ...ancestorLinks(project.objects, obj, time, project.assets)];
 }
 
 function applyWorldChain(chain: WorldChainLink[], p: PathPoint): PathPoint {

@@ -18,6 +18,7 @@ import { FilterPresets } from './FilterPresets';
 import { TraceBitmapSection } from './TraceBitmapSection';
 import { LipSyncSection } from './LipSyncSection';
 import { DriversSection } from './DriversSection';
+import { LayerParentSection } from './LayerParentSection';
 import { CameraDepthSection } from './CameraDepthSection';
 import { AccessibilitySection } from './AccessibilitySection';
 import { DocumentNotesSection, NotesFields } from './NotesSection';
@@ -1107,6 +1108,7 @@ export function Inspector() {
         <FiltersSection filters={vm.filters} intents={intents} />
         <ModifiersSection modifiers={vm.modifiers} intents={intents} />
         <DriversSection objectId={vm.id} />
+        <LayerParentSection objectId={vm.id} />
         <CameraDepthSection objectId={vm.id} />
         <AccessibilitySection objectId={vm.id} />
         <NotesFields id={`object-${vm.id}`} value={vm.notes} onCommit={(p) => intents.setObjectNotes(p)} />
@@ -2279,6 +2281,7 @@ export function Inspector() {
       <FiltersSection filters={filters} intents={intents} />
       <ModifiersSection modifiers={modifiers} intents={intents} />
       <DriversSection objectId={obj.id} />
+      <LayerParentSection objectId={obj.id} />
       <CameraDepthSection objectId={obj.id} />
       <AccessibilitySection objectId={obj.id} />
       <BehaviorsSection

@@ -14,7 +14,7 @@
 //   patch: no model change (a sanitizer fix, a stamp-only step).
 
 export const SAVIG_VERSION = '1.0.0';
-export const FORMAT_VERSION = '13.17.0';
+export const FORMAT_VERSION = '13.18.0';
 /** FORMAT_VERSION's major as a whole number: what `meta.version` holds in every saved file. A
  *  literal (a unit test keeps it equal to FORMAT_VERSION) so the runtime bundle tree-shakes it. */
 export const FORMAT_MAJOR = 13;

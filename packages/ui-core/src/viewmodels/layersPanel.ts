@@ -45,6 +45,8 @@ export interface LayersPanelRowVM {
   /** On a 'mask' row (spec 2026-11-14-mask-modes): the badge text — "Mask", "Inverted mask",
    *  "Luma mask" or "Inverted luma mask". */
   maskLabel?: string;
+  /** Layer parenting (roadmap 20): the name of the object this row follows (absent = none). */
+  followsName?: string;
   /** Guides (spec 2026-11-15-bitmap-import): present (true) on a guide row (own flag). */
   guide?: true;
   /** Bones (spec 2026-11-13-bone-tool): present (true) on a bone row. */
@@ -93,6 +95,7 @@ export function layersPanelViewModel(s: EditorState): LayersPanelVM {
       selected: selectedIds.includes(o.id),
       ...(frameCaption !== undefined ? { frameCaption } : {}),
       ...maskFields(o, objectsById),
+      ...followField(o, objectsById),
       ...(o.isGroup && o.bone ? { bone: true as const } : {}),
       ...(o.skin ? { skin: true as const } : {}),
       ...(o.guide ? { guide: true as const } : {}),
@@ -108,6 +111,11 @@ export function layersPanelViewModel(s: EditorState): LayersPanelVM {
   for (const o of objects.filter((x) => !x.parentId).sort(byZ)) pushSubtree(o, 0);
 
   return { rows };
+}
+
+function followField(o: SceneObject, byId: Map<string, SceneObject>): Pick<LayersPanelRowVM, 'followsName'> {
+  const p = o.followId && !o.parentId ? byId.get(o.followId) : undefined;
+  return p ? { followsName: p.name || p.id } : {};
 }
 
 function maskFields(o: SceneObject, byId: Map<string, SceneObject>): Pick<LayersPanelRowVM, 'maskRole' | 'maskName' | 'maskLabel'> {

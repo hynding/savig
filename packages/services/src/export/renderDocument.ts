@@ -22,6 +22,7 @@ import {
   resolveBitmapFill,
   warpedPath,
   groupTransformPrefix,
+  followsInChain,
   isExposedAt,
   isRenderHidden,
   isStaticInstance,
@@ -365,8 +366,10 @@ function buildStaticOptimizableMap(
     if (isExposedAt(obj, objectsById, 0) !== undefined) continue;
     // Camera depth (roadmap 16): a depth / attached layer's transform follows the camera per frame.
     if (project.camera && cameraLayerOf(obj, objectsById)) continue;
+    // Layer parenting (roadmap 20): a follower moves with its parent per frame.
+    if (followsInChain(project.objects, obj)) continue;
     // Compute the instance's world transform (same as instTransform in flattenInstances)
-    const groupPrefix = groupTransformPrefix(project.objects, obj, 0);
+    const groupPrefix = groupTransformPrefix(project.objects, obj, 0, assetsById);
     const st = sampleObject(obj, 0);
     const instTransform = [groupPrefix, buildTransform(st, obj.anchorX, obj.anchorY)]
       .filter(Boolean)
@@ -436,7 +439,7 @@ function renderSymbolObjects(
   for (const { o } of ordered) {
     if (o.isGroup) continue; // group transforms compose via groupTransformPrefix
     if (isRenderHidden(o, objectsById)) continue;
-    const gPrefix = groupTransformPrefix(objects, o, 0);
+    const gPrefix = groupTransformPrefix(objects, o, 0, assetsById);
     const fullPrefix = [basePrefix, gPrefix].filter(Boolean).join(' ');
     const renderId = idPrefix ? `${idPrefix}/${o.id}` : o.id;
     const asset = assetsById.get(o.assetId);

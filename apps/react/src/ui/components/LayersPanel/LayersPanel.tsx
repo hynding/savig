@@ -181,6 +181,11 @@ export function LayersPanel() {
                 ↳ {o.maskName}
               </span>
             )}
+            {o.followsName && (
+              <span className={styles.maskedBadge} data-testid={`follows-badge-${o.id}`} title={`Follows ${o.followsName}`} aria-label={`Follows ${o.followsName}`}>
+                ⤷ {o.followsName}
+              </span>
+            )}
             <button
               data-testid={`lock-${o.id}`}
               aria-label={`${o.name} lock`}

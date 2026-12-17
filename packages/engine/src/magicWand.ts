@@ -2,7 +2,7 @@
 // the region of similar color as a new shape, laid exactly over the picture. The shape takes the
 // picture's place in the layer stack (just above it), its transform and animation, and is filled
 // with the picture itself (a bitmap fill, so it shows the same pixels) or the region's average color.
-import { isLockedInTree, mapPoint, parentGroupOf } from './groupTransform';
+import { ancestorLinks, isLockedInTree, mapPoint } from './groupTransform';
 import { sampleObject } from './sample';
 import type { TracedRegion } from './geom/trace';
 import type { Asset, ImageAsset, PathPoint, Project, SceneObject, VectorAsset } from './types';
@@ -18,15 +18,11 @@ function imageAnchor(obj: SceneObject, img: ImageAsset): { ax: number; ay: numbe
 /** Map a point in `objects`' space (the Stage / scope coordinates) into `obj`'s own local space at
  *  `time`, through its group ancestors. Null when the transform is degenerate. */
 export function pointToObjectLocal(objects: readonly SceneObject[], obj: SceneObject, ax: number, ay: number, p: PathPoint, time: number): PathPoint | null {
+  const links = ancestorLinks(objects, obj, time);
   const toWorld = (q: PathPoint) => {
     let r = mapPoint(sampleObject(obj, time), ax, ay, q.x, q.y);
-    let cur = parentGroupOf(objects as SceneObject[], obj);
-    const seen = new Set<string>();
-    while (cur && !seen.has(cur.id)) {
-      seen.add(cur.id);
-      r = mapPoint(sampleObject(cur, time), cur.anchorX, cur.anchorY, r.x, r.y);
-      cur = parentGroupOf(objects as SceneObject[], cur);
-    }
+    // Group ancestors, then whatever it follows (layer parenting).
+    for (const l of links) r = mapPoint(l.state, l.ax, l.ay, r.x, r.y);
     return r;
   };
   // The chain is affine: recover A·q + b from three points and invert it.

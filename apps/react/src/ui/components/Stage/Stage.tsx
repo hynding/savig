@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
+import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, followsAnyOf, followsInChain, followerTreeIds, ancestorLinks, groupTransformPrefix, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
 import { selectMasterTime } from '@savig/editor-state';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
-import type { BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
+import type { Asset, BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
 import { guideSnapTargets, groupBBox, groupAABB, instanceAABB, entityAABB, isSymbolInstance, multiSelectionAABB, objectAABB, resolveObjectAnchor, nodeSnapVertices, type AABB } from '@savig/interaction';
 import { rotateHandleLocal } from '@savig/interaction';
 import { TextEditOverlay } from './TextEditOverlay';
@@ -68,6 +68,12 @@ const ROTATE_STALK = 24;
 const SKEW_OFFSET = 12;
 const ONION_COUNT = 2;
 const ONION_OPACITY = [0.55, 0.3];
+
+/** Layer parenting (roadmap 20): the transform a follower's on-canvas handles sit in before its
+ *  own, so they line up with where it draws. '' for everything that follows nothing (parity). */
+function followPrefix(objects: SceneObject[], obj: SceneObject, time: number, assets: ReadonlyMap<string, Asset>): string {
+  return followsInChain(objects, obj) ? `${groupTransformPrefix(objects, obj, time, assets)} ` : '';
+}
 
 // A leaf's renderId is "<segment>[/<segment>...]", where each segment may carry a repeater
 // "@k" copy suffix (e.g. 'a@2', 'inst/child@1'). The SOURCE object — the one that actually
@@ -386,7 +392,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const width = asset.shapeType === 'ellipse' ? 2 * (g.radiusX ?? 0) : g.width ?? 0;
     const height = asset.shapeType === 'ellipse' ? 2 * (g.radiusY ?? 0) : g.height ?? 0;
     const anchor = resolveAnchor(obj, state, asset.shapeType);
-    return { obj, shapeType: asset.shapeType, state, width, height, transform: buildTransform(state, anchor.anchorX, anchor.anchorY) };
+    return { obj, shapeType: asset.shapeType, state, width, height, transform: followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchor.anchorX, anchor.anchorY) };
   }, [activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
   // The selected vector object's gradient + the bbox/transform needed to draw the
@@ -407,7 +413,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       asset.shapeType === 'path' ? state.path ?? asset.path ?? { nodes: [], closed: false } : undefined;
     const bbox: LocalRect = shapeLocalBBox(asset.shapeType, state.geometry ?? {}, sampledPath);
     const anchor = resolveAnchor(obj, state, asset.shapeType, sampledPath ? pathBounds(sampledPath) : undefined);
-    const transform = buildTransform(state, anchor.anchorX, anchor.anchorY);
+    const transform = followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchor.anchorX, anchor.anchorY);
     return { obj, property, gradient, bbox, transform };
   }, [activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
@@ -449,7 +455,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     } else {
       return null; // audio etc. — no rotate handle
     }
-    const transform = buildTransform(state, anchorX, anchorY);
+    const transform = followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchorX, anchorY);
     return { obj, state, bbox, anchorX, anchorY, transform };
   }, [activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
@@ -465,7 +471,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const state = sampleObject(obj, time, asset.primitive);
     const pathBox = asset.shapeType === 'path' ? src.box : undefined;
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
-    return { mode: warpMode, obj, src, transform: buildTransform(state, anchorX, anchorY) };
+    return { mode: warpMode, obj, src, transform: followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchorX, anchorY) };
   }, [warpMode, activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
   // Painted weights (roadmap 18): the selected skinned drawing's rest outline, transform and bone.
@@ -478,7 +484,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     if (boneIndex < 0) return null;
     const state = sampleObject(obj, time, asset.primitive);
     const { anchorX, anchorY } = resolveAnchor(obj, state, 'path', pathBounds(asset.path));
-    return { obj, path: asset.path, boneIndex, transform: buildTransform(state, anchorX, anchorY) };
+    return { obj, path: asset.path, boneIndex, transform: followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchorX, anchorY) };
   }, [weightPaint, activeTool, selectedId, selectedIds, project.objects, assetsById, time]);
 
   // Width tool (spec 2026-11-18-variable-width): the selected stroked drawing's centreline (rect /
@@ -494,7 +500,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const state = sampleObject(obj, time, asset.primitive);
     const pathBox = asset.shapeType === 'path' ? src.box : undefined;
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
-    return { path: src.path, style: asset.style, transform: buildTransform(state, anchorX, anchorY) };
+    return { path: src.path, style: asset.style, transform: followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchorX, anchorY) };
   }, [activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
   // Path & imported-SVG objects get on-canvas SCALE handles (Transform2D.scaleX/scaleY).
@@ -530,7 +536,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     } else {
       return null; // rect/ellipse (resize) and audio
     }
-    const transform = buildTransform(state, anchorX, anchorY);
+    const transform = followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchorX, anchorY);
     return { obj, state, bbox, anchorX, anchorY, transform };
   }, [activeTool, selectedId, selectedIds, project.objects, assetsById, lockById, time]);
 
@@ -607,7 +613,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
     const path = rings[0] ?? base; // rings[0] always defined here (committed >= 1 when base non-null)
     const state = sampleObject(obj, time);
     const anchor = resolveAnchor(obj, state, 'path', pathBounds(base));
-    return { obj, path, rings, transform: buildTransform(state, anchor.anchorX, anchor.anchorY) };
+    return { obj, path, rings, transform: followPrefix(project.objects, obj, time, assetsById) + buildTransform(state, anchor.anchorX, anchor.anchorY) };
   }, [shapeBuilder, activeTool, selectedId, project.objects, assetsById, lockById, time, pathTools.working]);
 
   // Per-node easings of the keyframe at the playhead — drives the node-overlay markers.
@@ -1324,9 +1330,11 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       // (a group has no node — it previews via its children; the commit moves the group's
       // base because nudgeSelected reads selectedObjectIds, which still holds the group id).
       const movingLockById = new Map(proj.objects.map((o) => [o.id, o]));
+      const dragSet = new Set(dragIds);
       const moving = dragIds.flatMap((sid) => {
         const o = proj.objects.find((ob) => ob.id === sid);
         if (!o || isLockedInTree(o, movingLockById)) return []; // skip locked (incl. via parent group)
+        if (o.followId && followsAnyOf(proj.objects, o, dragSet)) return []; // moves with its selected parent
         return o.isGroup ? proj.objects.filter((c) => c.parentId === o.id) : [o];
       });
       const items = moving.map((o) => {
@@ -1368,11 +1376,17 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
       if (a) targets.push(a);
     }
     targets.push(...stageFrameTargets(proj));
+    // Layer parenting (roadmap 20): a follower moves in its parent's space, and it or anything
+    // following it repaints through the frame so the whole chain tracks the drag.
+    const follows = followsInChain(proj.objects, obj);
+    const followed = follows || followerTreeIds(proj.objects, obj.id).size > 0;
     objectDrag.begin({
       id, startX: e.clientX, startY: e.clientY, scale: clientScale() ?? undefined,
       originX: origin.x, originY: origin.y, curX: origin.x, curY: origin.y, moved: false,
       // entityAABB so a symbol instance (objectAABB is null for it) snaps by its scene bbox (47b).
       baseAABB: entityAABB(obj, proj.objects, proj.assets, dragTime), targets,
+      ...(follows ? { parentLinks: ancestorLinks(proj.objects, obj, dragTime, proj.assets) } : {}),
+      ...(followed ? { previewAsContainer: true } : {}),
     });
   };
 
@@ -1425,6 +1439,8 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
   // skips `isGroup` objects), so the two cases can't collide.
   const previewGroupChildren = (proj: Project, group: SceneObject, time: number, base: Transform2D) => {
     const descendants = groupDescendantIds(proj.objects, group.id);
+    // Layer parenting (roadmap 20): whatever follows the container moves with it too.
+    for (const f of followerTreeIds(proj.objects, group.id)) descendants.add(f);
     previewSubtree(proj, group.id, base, time, (id) => sourceObjectId(id) === group.id || descendants.has(sourceObjectId(id)));
   };
 
