@@ -575,6 +575,10 @@
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -1880,6 +1884,10 @@
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -2306,6 +2314,10 @@
         "attachToCamera": {
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
         },
         "modifiers": {
           "type": "object",
@@ -2774,6 +2786,10 @@
         "attachToCamera": {
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
         },
         "modifiers": {
           "type": "object",
@@ -3401,6 +3417,10 @@
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -3691,6 +3711,10 @@
         },
         "attachToCamera": {
           "type": "boolean"
+        },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20): the whole layer follows this object's transform."
         },
         "notes": {
           "type": "string",
@@ -4117,6 +4141,10 @@
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
         },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
+        },
         "modifiers": {
           "type": "object",
           "properties": {
@@ -4535,6 +4563,10 @@
         "attachToCamera": {
           "type": "boolean",
           "description": "Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption)."
+        },
+        "follows": {
+          "type": "string",
+          "description": "Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another object in the same list whose move, turn and scale this one follows without being grouped. This object's own x / y / rotation / scale are then in that object's space. Top-level objects only (a grouped object follows its group)."
         },
         "modifiers": {
           "type": "object",

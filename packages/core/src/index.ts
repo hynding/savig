@@ -45,6 +45,7 @@ export { addFilter, setFilter, removeFilter, setFilterKeyframe, animateFilter, l
 export { addImage, addImageSequence, addVideoReference, setGuide, type ImageOpts, type ImageSequenceInput, type VideoReferenceInput } from './images';
 export { setBlendMode } from './blend';
 export { setDepth, type DepthInput } from './cameraDepth';
+export { setParentLayer, parentLayers, type ParentLayerOptions } from './layerParent';
 export { listLibrary, deleteUnusedItems, duplicateSymbol, newSymbol, replaceBitmap, setBitmapSmoothing, swapBitmap, importLibraryFrom, type LibraryItemInfo, type ListLibraryOpts } from './library';
 export { convertToFrames, resolveEasing, saveEase, deleteEase, listEases } from './timelineAgents';
 export { setPublishSettings, publishSettingsOf, describePublish, type HtmlPublishPatch } from './publish';
