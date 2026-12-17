@@ -101,3 +101,4 @@ export {
   type NotesPatch,
 } from './notes';
 export { stripAuthoringNotes, type TimeMarker } from '@savig/engine';
+export { addCodeSnippet, codeSnippetList, symbolFrameLabels } from './snippets';

@@ -1,10 +1,10 @@
 /** A compact, token-cheap textual summary of a Project, for an agent to reason over instead of
  *  parsing raw JSON. Pure; root + symbol assets covered. */
 import { WIDTH_PRESETS, WIDTH_PRESET_IDS, computeProjectDuration, frameKeySpans, projectScenes, isSwatchLinked, scale9Of, describeDriverSource, CAMERA_FOCAL } from '@savig/engine';
-import { textFieldPlaceholders } from '@savig/engine';
+import { textFieldPlaceholders, clipLabels } from '@savig/engine';
 import { describePublish } from './publish';
 import { unusedLibraryItems } from '@savig/engine';
-import type { Asset, AudioClip, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
+import type { Asset, AudioClip, Behavior, TextAsset, Project, PropertyModifier, SceneObject, TimeMarker } from '@savig/engine';
 
 function assetKind(project: Project, o: SceneObject): string {
   if (o.isGroup) return o.frames ? 'frames' : o.bone ? 'bone' : 'group';
@@ -75,6 +75,9 @@ function describeObject(project: Project, o: SceneObject): string {
   }
   // 9-slice scaling: "9-SLICE insets l/t/r/b=10/10/10/10 in 120x40".
   if (sym?.kind === 'symbol') {
+    // Movie-clip control (roadmap 20): the frame labels clipGoto can jump to.
+    const labels = clipLabels(sym);
+    if (labels.length) parts.push(`labels=[${labels.join(', ')}]`);
     const g = scale9Of(sym);
     if (g) parts.push(`9-SLICE insets l/t/r/b=${[g.left, g.top, g.right, g.bottom].map((v) => +v.toFixed(2)).join('/')} in ${+g.width.toFixed(2)}x${+g.height.toFixed(2)}`);
   }
@@ -200,6 +203,12 @@ function assetCounts(assets: Asset[]): string {
     .join(', ') || 'none';
 }
 
+/** ": setVar, clipPlay(inst)" — each action's kind and its target (roadmap 20). */
+function actionKinds(actions: Behavior['actions']): string {
+  if (!actions.length) return '';
+  return `: ${actions.map((a) => `${a.kind}${a.args?.targetId ? `(${a.args.targetId})` : a.args?.name ? `(${a.args.name})` : ''}`).join(', ')}`;
+}
+
 /** Interactions block (M9): variable list, then a summary line per object behavior and per global
  *  handler. Cross-scene (behaviors are project-wide, not per-scene) via `projectScenes`, which also
  *  covers the no-`scenes` single-scene case uniformly. Omitted entirely when there is no
@@ -215,7 +224,7 @@ function describeInteractions(project: Project): string[] {
   for (const scene of projectScenes(project)) {
     for (const o of scene.objects) {
       for (const b of o.behaviors ?? []) {
-        objectLines.push(`  - "${o.name}": ${b.event} → ${b.actions.length} action(s)`);
+        objectLines.push(`  - "${o.name}": ${b.event} → ${b.actions.length} action(s)${actionKinds(b.actions)}`);
       }
     }
   }
@@ -225,7 +234,7 @@ function describeInteractions(project: Project): string[] {
   lines.push(...objectLines);
   for (const b of handlers) {
     const qualifier = b.key ?? b.sceneId;
-    lines.push(`  - ${b.event}${qualifier ? `[${qualifier}]` : ''} → ${b.actions.length} action(s)`);
+    lines.push(`  - ${b.event}${qualifier ? `[${qualifier}]` : ''} → ${b.actions.length} action(s)${actionKinds(b.actions)}`);
   }
   return lines;
 }

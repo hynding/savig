@@ -209,6 +209,8 @@ import {
   addCaptions,
   removeCaptions,
   type ShortDoc,
+  addCodeSnippet,
+  codeSnippetList,
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
@@ -367,9 +369,10 @@ const EASING_NAMES: EasingName[] = ['linear', 'easeIn', 'easeOut', 'easeInOut'];
 /** SavigScript language cheat-sheet — embedded verbatim in every M9 interactivity tool's
  *  description (tool descriptions are the agent's manual; there is no other doc surface it sees). */
 const SCRIPT_CHEATSHEET =
-  'Expressions: numbers/strings/booleans, vars, time/sceneIndex/sceneTime/random(), ' +
+  'Expressions: numbers/strings/booleans, vars, time/sceneIndex/sceneTime/random(), mouseX/mouseY (pointer on the stage), ' +
   "xOf('objectId')/yOf('objectId') (sampled animated position — collision guards can read " +
-  'keyframed objects directly), ' +
+  "keyframed objects directly), frameOf('instanceId') (the 1-based frame a symbol instance shows), " +
+  "hitTest('a', 'b') (do two objects' drawn bounds overlap), " +
   '+ - * / % == != < <= > >= && || ?: — no loops/functions/member access; ≤500 chars.';
 
 /** Optional frame-by-frame target on the add_* tools: with `layerId` + `time`, the new object is
@@ -4001,14 +4004,22 @@ export const tools: ToolDef[] = [
     name: 'add_behavior',
     description:
       'Attach a behavior (event → actions) to an object, or add a project-level global handler when objectId is omitted. ' +
-      'Pointer events (click/pointerdown/pointerup/hoverEnter/hoverLeave) go on an object; global events ' +
-      '(keydown/keyup/sceneStart/sceneEnd/tick) are project handlers — validate flags a mismatched placement. ' +
-      'key is required for keydown/keyup (exact KeyboardEvent.key, e.g. "ArrowLeft"). sceneId (sceneStart/sceneEnd) ' +
+      'Pointer events (click/pointerdown/pointerup/hoverEnter/hoverLeave/drop) go on an object; global events ' +
+      '(keydown/keyup/sceneStart/sceneEnd/tick/timer) are project handlers — validate flags a mismatched placement. ' +
+      'key is required for keydown/keyup (exact KeyboardEvent.key, e.g. "ArrowLeft") and timer (the timer name). sceneId (sceneStart/sceneEnd) ' +
       'restricts to one scene; absent = every scene. actions: an array of { kind, args?, if? } — kind one of ' +
-      'play/pause/stop/seek/gotoScene/setVar/show/hide/setOpacity/setPosition/setText/playSound/stopSound/stopAllSounds. ' +
+      'play/pause/stop/seek/gotoScene/setVar/show/hide/setOpacity/setPosition/setText/playSound/stopSound/stopAllSounds/' +
+      'clipPlay/clipStop/clipGoto/clipStep/startDrag/stopDrag/startTimer/stopTimer/openUrl/setRotation/setScale/setFill. ' +
       'playSound takes args.assetId (an audio asset) and an optional args.volume expression (0..1); stopSound takes ' +
-      'args.assetId; stopAllSounds stops every sound scripts and buttons started. Object actions ' +
-      '(show/hide/setOpacity/setPosition/setText) default to the behavior\'s own object; on a project handler they ' +
+      'args.assetId; stopAllSounds stops every sound scripts and buttons started. ' +
+      'Movie clips (args.targetId = a top-level symbol instance): clipPlay / clipStop run or hold its own timeline (on real time, ' +
+      'even while the main timeline is stopped); clipGoto jumps to args.frame (expression, 1-based) or args.label (a frame label ' +
+      'inside the symbol; describe lists labels=[...]) and plays when args.play is "true", else stops; clipStep moves args.by frames (default 1). ' +
+      'startDrag makes the object follow the pointer (args.lockCenter "true" centres it) until the next release or stopDrag, then fires its drop event. ' +
+      'startTimer: args.name, args.seconds (expression), args.repeat "true"; the project\'s timer handlers with key = name run when it fires; stopTimer: args.name. ' +
+      'openUrl: args.url (http(s) or mailto only), args.newWindow "true". setRotation args.value (degrees), setScale args.x / args.y (factors), ' +
+      'setFill args.value (a colour expression such as \'#ff0000\') change the object\'s look about its centre. Object actions ' +
+      '(show/hide/setOpacity/setPosition/setText/clip*/startDrag/setRotation/setScale/setFill) default to the behavior\'s own object; on a project handler they ' +
       'REQUIRE an explicit args.targetId. objectId is looked up across every scene, not just the one you\'re editing. ' +
       SCRIPT_CHEATSHEET,
     inputSchema: obj(
@@ -4059,6 +4070,32 @@ export const tools: ToolDef[] = [
       const behaviorId = a.behaviorId as string;
       session.project = removeBehavior(session.project, objectId, behaviorId);
       return edited(session, `Behavior "${behaviorId}" removed.`);
+    },
+  },
+  {
+    name: 'list_code_snippets',
+    description:
+      'The Code Snippets catalog (ready-made behaviors, as in the editor\'s Code Snippets dialog): one line per snippet with its id, ' +
+      'what it does, and whether it goes on an object (objectId) or is a project handler, and what targetId it needs. Add one with add_code_snippet.',
+    inputSchema: obj({}),
+    run() {
+      return { content: [text(codeSnippetList())] };
+    },
+  },
+  {
+    name: 'add_code_snippet',
+    description:
+      'Add a Code Snippet by id (see list_code_snippets): object snippets go on objectId, global ones become project handlers; ' +
+      'targetId names the object it acts on when the snippet needs one (a symbol instance for movie-clip snippets). ' +
+      'Variables the snippet reads are declared when missing. One undo step.',
+    inputSchema: obj({ snippetId: str, objectId: str, targetId: str }, ['snippetId']),
+    run(session, a) {
+      const r = addCodeSnippet(session.project, a.snippetId as string, {
+        ...(typeof a.objectId === 'string' ? { objectId: a.objectId } : {}),
+        ...(typeof a.targetId === 'string' ? { targetId: a.targetId } : {}),
+      });
+      session.project = r.project;
+      return edited(session, `Snippet "${a.snippetId}" added (${r.ids.length} behavior${r.ids.length === 1 ? '' : 's'}: ${r.ids.join(', ')}).`);
     },
   },
   {

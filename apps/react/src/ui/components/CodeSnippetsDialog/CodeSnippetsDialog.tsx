@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CODE_SNIPPETS, addCodeSnippet, snippetBehaviors, snippetTargets, type CodeSnippet } from '@savig/ui-core';
+import { CODE_SNIPPETS, snippetBehaviors, type CodeSnippet } from '@savig/engine';
+import { addCodeSnippet, snippetTargets } from '@savig/ui-core';
 import { useEditor } from '../../store/store';
 import styles from '../AboutDialog/AboutDialog.module.css';
 import own from './CodeSnippetsDialog.module.css';

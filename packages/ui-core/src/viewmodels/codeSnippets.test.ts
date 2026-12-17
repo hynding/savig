@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createProject, createSceneObject, createSymbolAsset, createVectorAsset } from '@savig/engine';
-import { CODE_SNIPPETS, addCodeSnippet, snippetBehaviors, snippetTargets } from './codeSnippets';
+import { CODE_SNIPPETS, snippetBehaviors } from '@savig/engine';
+import { addCodeSnippet, snippetTargets } from './codeSnippets';
 import type { Behavior } from '@savig/engine';
 
 const rect = createVectorAsset('rect', { id: 'rect' });
