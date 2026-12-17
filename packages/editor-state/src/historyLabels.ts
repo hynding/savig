@@ -140,6 +140,7 @@ const ACTION_LABELS: Record<string, string | ((...args: unknown[]) => string)> =
   duplicateSelected: 'Duplicate',
   groupSelected: 'Group',
   ungroupSelected: 'Ungroup',
+  setObjectFollow: (_id, target) => (target ? 'Set parent' : 'Clear parent'),
   booleanOp: (op) => (typeof op === 'string' ? humanizeWords(op) : 'Combine shapes'),
   paintBucketAt: 'Paint bucket',
   eraseAlong: 'Erase',

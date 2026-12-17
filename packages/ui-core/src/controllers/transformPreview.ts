@@ -10,7 +10,7 @@
 // has a DOM node, a group/instance does not (`ctx.nodes.get(id)` was undefined for them, so the
 // `else if isGroup / else if isInstance` branches ran). `isSymbolInstance` needs the asset list.
 import { isSymbolInstance } from '@savig/interaction';
-import { normalizeRepeat } from '@savig/engine';
+import { followerTreeIds, followsInChain, normalizeRepeat } from '@savig/engine';
 import type { Asset, SceneObject, Transform2D } from '@savig/engine';
 
 /** A leaf object's node to write `transform=` onto (the adapter no-ops if the node isn't mounted). */
@@ -57,8 +57,12 @@ export function pushPreview(
   base: Transform2D,
   nodeTransforms: NodeTransform[],
   containerPreviews: ContainerPreview[],
+  objects?: readonly SceneObject[],
 ): void {
-  if (obj.isGroup) {
+  // Layer parenting (roadmap 20): a follower draws inside its parent's transform and its own
+  // followers move with it, so both repaint through the frame (the group bucket does that).
+  const linked = !!objects && objects.some((o) => o.followId) && (followsInChain(objects, obj) || followerTreeIds(objects, obj.id).size > 0);
+  if (obj.isGroup || linked) {
     containerPreviews.push({ kind: 'group', objId: id, base });
   } else if (isSymbolInstance(obj, assets)) {
     containerPreviews.push({ kind: 'instance', objId: id, base });

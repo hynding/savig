@@ -714,6 +714,10 @@ export interface EditorState {
   /** Group containers (slice 45): a group is a real container object; children via parentId. */
   groupSelected(): void;
   ungroupSelected(): void;
+  /** Layer parenting (roadmap 20): make `childId` follow `targetId`'s whole transform (null stops
+   *  following), keeping it in place on screen at the playhead. Refused with a toast for a grouped
+   *  object, itself, or a loop. */
+  setObjectFollow(childId: string, targetId: string | null): void;
   /** Nested symbols (slice 47a): move the selected top-level objects into a new reusable
    *  SymbolAsset and replace them with one instance referencing it (visually identical). */
   createSymbol(opts?: { button?: boolean }): void;

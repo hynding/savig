@@ -345,6 +345,13 @@ export interface SceneObject {
   assetId: string;
   zOrder: number;
   parentId?: string;
+  /** Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another
+   *  object in the same objects list whose whole transform (its own plus every group or parent it
+   *  sits in) this object follows, without being regrouped. The object's own transform is then
+   *  read in that parent's space. Honoured only when the object has no `parentId`; a missing
+   *  target, itself, or a loop is ignored. Opacity, visibility and lock are not inherited.
+   *  Absent = follows nothing (parity). */
+  followId?: string;
   /** True for a group CONTAINER object (slice 45): no asset, its own STATIC transform;
    *  children reference it via `parentId`. Skipped by shape rendering — its transform
    *  composes onto its children at compute time (a group has no DOM node). */

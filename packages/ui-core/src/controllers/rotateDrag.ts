@@ -97,7 +97,7 @@ export function makeRotateDragController(store: ControllerStore) {
         const sampled = sampleObject(obj, time);
         const xf = buildTransform({ ...sampled, x: nx, y: ny, rotation: it.orot + theta }, it.ax, it.ay);
         const base = { x: nx, y: ny, scaleX: sampled.scaleX, scaleY: sampled.scaleY, rotation: it.orot + theta, opacity: sampled.opacity, ...skewOf(sampled) };
-        pushPreview(obj, proj.assets, it.id, xf, base, nodeTransforms, containerPreviews);
+        pushPreview(obj, proj.assets, it.id, xf, base, nodeTransforms, containerPreviews, proj.objects);
       }
       return { consumed: true, preview: { nodeTransforms, containerPreviews, hud } };
     }

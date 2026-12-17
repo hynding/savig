@@ -171,7 +171,7 @@ export function makeScaleDragController(store: ControllerStore) {
         const sampled = sampleObject(obj, time);
         const xf = buildTransform({ ...sampled, x: nx, y: ny, scaleX: it.osx * sx, scaleY: it.osy * sy }, it.ax, it.ay);
         const base = { x: nx, y: ny, scaleX: it.osx * sx, scaleY: it.osy * sy, rotation: sampled.rotation, opacity: sampled.opacity, ...skewOf(sampled) };
-        pushPreview(obj, proj.assets, it.id, xf, base, nodeTransforms, containerPreviews);
+        pushPreview(obj, proj.assets, it.id, xf, base, nodeTransforms, containerPreviews, proj.objects);
       }
       return { consumed: true, preview: { nodeTransforms, containerPreviews, snapGuides } };
     }

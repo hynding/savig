@@ -48,6 +48,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   copy / paste), zoomable frames, onion skinning.
 - Custom Bézier easing and a motion editor (value-over-time graph with draggable handles).
 - Motion paths, path morphing, shape tweens between frame-by-frame keys with shape hints.
+- Layer parenting: an object follows another's move, turn and scale without being grouped
+  (Inspector › Parent), so a hand can ride a forearm that rides an upper arm.
 - Frame-by-frame layers (F5 / F6 / F7) with whole-drawing onion skin, and Edit Multiple Frames
   (show, select and move or scale the drawings of a range of frames together).
 - Nested symbols with independent timelines, time remapping, loop / play-once, swap symbol,

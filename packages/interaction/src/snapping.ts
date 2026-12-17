@@ -1,7 +1,7 @@
 // Pure object-snapping for the select-tool move drag (editor-only chrome; never
 // touches geometry data, export, the runtime, or persistence). See spec slice 33.
 
-import { isRichText, measureTextRun, richTextBox, pathBounds, resolveAnchor, sampleObject, shapeLocalBBox, parentGroupOf, mapPoint, skewOffset, tiltOffset } from '@savig/engine';
+import { isRichText, measureTextRun, richTextBox, pathBounds, resolveAnchor, sampleObject, shapeLocalBBox, ancestorLinks, followsInChain, mapPoint, skewOffset, tiltOffset } from '@savig/engine';
 import type { Asset, LocalRect, RenderState, SceneObject } from '@savig/engine';
 import { getTextMeasurer } from './textMeasure';
 
@@ -308,9 +308,32 @@ export function sceneContentAABB(
 // Dispatch: the stage AABB of ANY entity — group container, symbol instance, or plain object.
 // The single entry point Stage uses for selection bbox / snapping so all three kinds compose.
 export function entityAABB(obj: SceneObject, objects: SceneObject[], assets: Asset[], time: number): AABB | null {
-  if (obj.isGroup) return groupAABB(obj, objects, assets, time);
-  if (isSymbolInstance(obj, assets)) return instanceAABB(obj, assets, time);
-  return objectAABB(obj, assets.find((a) => a.id === obj.assetId), time);
+  const own = obj.isGroup
+    ? groupAABB(obj, objects, assets, time)
+    : isSymbolInstance(obj, assets)
+      ? instanceAABB(obj, assets, time)
+      : objectAABB(obj, assets.find((a) => a.id === obj.assetId), time);
+  // Layer parenting (roadmap 20): a follower's box lives in its parent's space; carry it to the
+  // stage. Objects that follow nothing keep their box unchanged (parity).
+  if (!own || !followsInChain(objects, obj)) return own;
+  return mapAABB(own, ancestorLinks(objects, obj, time, assets));
+}
+
+/** The stage AABB of a box drawn in the space at the bottom of `links` (innermost link first). */
+export function mapAABB(box: AABB, links: readonly { state: Parameters<typeof mapPoint>[0]; ax: number; ay: number }[]): AABB {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [px, py] of [[box.minX, box.minY], [box.maxX, box.minY], [box.maxX, box.maxY], [box.minX, box.maxY]] as const) {
+    let p = { x: px, y: py };
+    for (const l of links) p = mapPoint(l.state, l.ax, l.ay, p.x, p.y);
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { minX, minY, maxX, maxY };
 }
 
 // The union AABB of a MULTI-selection (slice 47b polish): each selected object contributes its
@@ -357,15 +380,8 @@ export function pathContentVertices(
   // When `objects` is supplied, compose the parent-group chain so a path inside a transformed group
   // yields correct WORLD content coords (mirrors toWorld's parent-chain walk; group anchors are absolute).
   if (objects) {
-    let cur = parentGroupOf(objects, obj);
-    const seen = new Set<string>();
-    while (cur && !seen.has(cur.id)) {
-      seen.add(cur.id);
-      const gs = sampleObject(cur, time);
-      const g = cur;
-      out = out.map((p) => mapPoint(gs, g.anchorX, g.anchorY, p.x, p.y));
-      cur = parentGroupOf(objects, cur);
-    }
+    // Group ancestors, then whatever it follows (layer parenting, roadmap 20).
+    for (const l of ancestorLinks(objects, obj, time)) out = out.map((p) => mapPoint(l.state, l.ax, l.ay, p.x, p.y));
   }
   return out;
 }

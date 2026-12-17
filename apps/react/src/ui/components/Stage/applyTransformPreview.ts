@@ -1,3 +1,4 @@
+import { followsInChain, groupTransformPrefix } from '@savig/engine';
 import type { Project, SceneObject, Transform2D } from '@savig/engine';
 import type { ContainerPreview, NodeTransform } from '@savig/ui-core';
 import { selectEditProject } from '../../store/selectors';
@@ -20,10 +21,15 @@ export function applyTransformPreview(
   containerPreviews: ContainerPreview[],
   ctx: PreviewClosures,
 ): void {
-  for (const nt of nodeTransforms) ctx.nodes.get(nt.id)?.setAttribute('transform', nt.transform);
+  const proj = selectEditProject(useEditor.getState());
+  const time = useEditor.getState().time;
+  for (const nt of nodeTransforms) {
+    // Layer parenting (roadmap 20): a follower's node draws inside its parent's transform.
+    const obj = proj.objects.some((o) => o.followId) ? proj.objects.find((o) => o.id === nt.id) : undefined;
+    const prefix = obj && followsInChain(proj.objects, obj) ? `${groupTransformPrefix(proj.objects, obj, time, proj.assets)} ` : '';
+    ctx.nodes.get(nt.id)?.setAttribute('transform', prefix + nt.transform);
+  }
   if (containerPreviews.length) {
-    const proj = selectEditProject(useEditor.getState());
-    const time = useEditor.getState().time;
     for (const cp of containerPreviews) {
       const obj = proj.objects.find((o) => o.id === cp.objId);
       if (!obj) continue;

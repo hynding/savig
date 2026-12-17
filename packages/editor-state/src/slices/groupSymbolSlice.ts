@@ -22,7 +22,11 @@ import {
   DEFAULT_VECTOR_STYLE,
   objectToWorldPolygon,
   pc,
-  parentGroupOf,
+  ancestorLinks,
+  followRefusal,
+  setFollow,
+  unfollow,
+  unfollowAcross,
   resolveAnchor,
   exposedFrameKeyId,
   insertFrameKey,
@@ -48,7 +52,7 @@ import {
 import { placeInTargetFrameKey } from './frameLayerSlice';
 
 type GroupSymbolKeys =
-  | 'groupSelected' | 'ungroupSelected' | 'createSymbol' | 'placeSymbolInstance'
+  | 'groupSelected' | 'ungroupSelected' | 'setObjectFollow' | 'createSymbol' | 'placeSymbolInstance'
   | 'placeSymbolInstanceAt' | 'importSymbol' | 'swapSymbol' | 'renameAsset' | 'deleteSymbol' | 'deleteAsset'
   | 'booleanOp' | 'reparentObject' | 'setGroupTransform' | 'selectObjectOrGroup'
   | 'toggleObjectOrGroup' | 'selectObjectsExpandingGroups'
@@ -218,15 +222,11 @@ function worldPointToLocal(
   ay: number,
   w: PathPoint,
   time: number,
+  assets?: Asset[],
 ): PathPoint {
   const chain: { t: ReturnType<typeof sampleObject>; ax: number; ay: number }[] = [{ t: sampleObject(obj, time), ax, ay }];
-  let cur = parentGroupOf(scopeObjects, obj);
-  const seen = new Set<string>();
-  while (cur && !seen.has(cur.id)) {
-    seen.add(cur.id);
-    chain.push({ t: sampleObject(cur, time), ax: cur.anchorX, ay: cur.anchorY });
-    cur = parentGroupOf(scopeObjects, cur);
-  }
+  // Group ancestors, then whatever the object follows (layer parenting, roadmap 20).
+  for (const l of ancestorLinks(scopeObjects, obj, time, assets)) chain.push({ t: l.state, ax: l.ax, ay: l.ay });
   let p = w;
   for (let i = chain.length - 1; i >= 0; i--) {
     p = invMapPoint(chain[i].t, chain[i].ax, chain[i].ay, p.x, p.y);
@@ -247,10 +247,17 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
       .map((id) => activeObjects.find((o) => o.id === id))
       .filter((o): o is SceneObject => !!o && !o.locked && !o.parentId);
     if (targets.length < 2) return;
+    // Layer parenting (roadmap 20): a member stops following (a grouped object composes through
+    // its group), keeping its place on screen.
+    const released = unfollow(activeObjects, targets.map((o) => o.id), time, project.assets);
+    if (released !== activeObjects) {
+      const byId = new Map(released.map((o) => [o.id, o] as const));
+      for (let i = 0; i < targets.length; i++) targets[i] = byId.get(targets[i].id) ?? targets[i];
+    }
     const boxes = targets
       .map((o) =>
         o.isGroup
-          ? groupAABB(o, activeObjects, project.assets, time)
+          ? groupAABB(o, released, project.assets, time)
           : objectAABB(o, project.assets.find((a) => a.id === o.assetId), time),
       )
       .filter((b): b is NonNullable<typeof b> => !!b);
@@ -260,7 +267,7 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
     const gid = newId();
     const group = createGroupObject({ id: gid, anchorX: cx, anchorY: cy, zOrder: Math.max(...targets.map((o) => o.zOrder)) + 1 });
     const ids = new Set(targets.map((o) => o.id));
-    const objects = [...activeObjects.map((o) => (ids.has(o.id) ? { ...o, parentId: gid } : o)), group];
+    const objects = [...released.map((o) => (ids.has(o.id) ? { ...o, parentId: gid } : o)), group];
     get().commitActiveScene(objects);
     get().selectObject(gid);
   },
@@ -280,7 +287,14 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
     if (groups.length === 0) return;
     const groupIds = new Set(groups.map((g) => g.id));
     const freed: string[] = [];
-    const objects = activeObjects
+    // Layer parenting (roadmap 20): a dissolved group stops following first, so its children
+    // bake the group's on-screen pose rather than its pose in the parent's space.
+    const unfollowed = unfollow(activeObjects, groupIds, time, project.assets);
+    if (unfollowed !== activeObjects) {
+      const byId = new Map(unfollowed.map((o) => [o.id, o] as const));
+      for (let i = 0; i < groups.length; i++) groups[i] = byId.get(groups[i].id) ?? groups[i];
+    }
+    const objects = unfollowed
       .map((o) => {
         if (!o.parentId || !groupIds.has(o.parentId)) return o;
         const group = groups.find((g) => g.id === o.parentId)!;
@@ -306,11 +320,43 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
     get().commitActiveScene(objects);
     get().selectObjects(freed);
   },
+  setObjectFollow(childId, targetId) {
+    const s = get();
+    const project = s.history.present;
+    const objects = selectActiveObjects(s);
+    const time = snapToFrame(s.time, project.meta.fps);
+    if (targetId !== null) {
+      const refusal = followRefusal(objects, childId, targetId);
+      if (refusal) {
+        const why =
+          refusal === 'grouped' ? 'An object inside a group follows its group.'
+            : refusal === 'loop' ? 'That object already follows this one.'
+            : refusal === 'self' ? "An object can't follow itself."
+            : 'That object is not in this scene.';
+        get().pushToast('error', why);
+        return;
+      }
+    }
+    const next = setFollow(objects, childId, targetId, time, project.assets);
+    if (next) get().commitActiveScene(next);
+  },
   createSymbol(opts) {
     const s = get();
     const project = s.history.present;
     const time = snapToFrame(s.time, project.meta.fps);
-    const sceneObjects = selectActiveObjects(s);
+    const scopeObjects = selectActiveObjects(s);
+    // Layer parenting (roadmap 20): links between the members and what stays behind can't cross
+    // into the symbol, so they unfollow first (nothing moves on screen).
+    const memberIds = new Set<string>();
+    for (const id of s.selectedObjectIds) {
+      const o = scopeObjects.find((x) => x.id === id);
+      if (o && !o.locked && !o.parentId) memberIds.add(id);
+    }
+    for (let grown = true; grown; ) {
+      grown = false;
+      for (const o of scopeObjects) if (o.parentId && memberIds.has(o.parentId) && !memberIds.has(o.id)) { memberIds.add(o.id); grown = true; }
+    }
+    const sceneObjects = unfollowAcross(scopeObjects, memberIds, time, project.assets);
     // Selected top-level, non-locked objects (groups allowed as members, like grouping).
     const targets = s.selectedObjectIds
       .map((id) => sceneObjects.find((o) => o.id === id))
@@ -790,7 +836,7 @@ export const createGroupSymbolSlice: SliceCreator<GroupSymbolKeys> = (set, get) 
       const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, box);
       const localRings = diffRings.map((r) => ({
         closed: true,
-        nodes: r.nodes.map((n) => ({ anchor: worldPointToLocal(scopeObjects, obj, anchorX, anchorY, n.anchor, time) })),
+        nodes: r.nodes.map((n) => ({ anchor: worldPointToLocal(scopeObjects, obj, anchorX, anchorY, n.anchor, time, project.assets) })),
       }));
       const sorted = localRings
         .slice()

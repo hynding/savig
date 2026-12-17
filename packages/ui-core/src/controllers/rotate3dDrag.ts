@@ -77,7 +77,7 @@ export function makeRotate3DDragController(store: ControllerStore) {
     const containerPreviews: ContainerPreview[] = [];
     if (obj) {
       const base = { x: st.x, y: st.y, scaleX: st.scaleX, scaleY: st.scaleY, rotation: st.rotation, opacity: st.opacity, ...skewOf(next) };
-      pushPreview(obj, proj.assets, sn.objId, transform, base, nodeTransforms, containerPreviews);
+      pushPreview(obj, proj.assets, sn.objId, transform, base, nodeTransforms, containerPreviews, proj.objects);
     }
     return {
       consumed: true,
