@@ -29,6 +29,8 @@ export interface PrimitiveOptionsVM {
   brushTaperIn: number;
   brushTaperOut: number;
   brushUsePressure: boolean;
+  /** Symmetry brush (roadmap 20): mode, copies round the centre, and the mirror line angle. */
+  brushSymmetry: { mode: 'off' | 'mirror' | 'rotate' | 'kaleidoscope'; copies: number; angle: number; customCentre: boolean };
   /** Brush library (roadmap 18): pen-pressure sensitivity 0..1, every brush (built-ins first,
    *  then the user's own) and the one the current options match ('' = custom settings). */
   brushPressureSensitivity: number;
@@ -73,6 +75,7 @@ export function primitiveOptionsViewModel(s: EditorState): PrimitiveOptionsVM {
     brushTaperIn: s.brushTaperIn,
     brushTaperOut: s.brushTaperOut,
     brushUsePressure: s.brushUsePressure,
+    brushSymmetry: { mode: s.brushSymmetry.mode, copies: s.brushSymmetry.copies, angle: s.brushSymmetry.angle, customCentre: s.brushSymmetry.cx !== null },
     brushPressureSensitivity: s.brushPressureSensitivity,
     brushes: [...BUILTIN_BRUSHES, ...s.brushLibrary].map((b) => ({ id: b.id, name: b.name, builtin: b.builtin === true })),
     currentBrushId:
@@ -122,6 +125,7 @@ export function primitiveOptionsIntents(store: PrimitiveOptionsStore) {
     setBrushTaperIn: (n: number) => s().setBrushTaperIn(n),
     setBrushTaperOut: (n: number) => s().setBrushTaperOut(n),
     setBrushUsePressure: (b: boolean) => s().setBrushUsePressure(b),
+    setBrushSymmetry: (patch: { mode?: 'off' | 'mirror' | 'rotate' | 'kaleidoscope'; copies?: number; angle?: number; cx?: number | null; cy?: number | null }) => s().setBrushSymmetry(patch),
     setBrushPressureSensitivity: (n: number) => s().setBrushPressureSensitivity(n),
     pickBrush: (id: string) => s().pickBrush(id),
     saveBrush: (name: string) => s().saveBrush(name),

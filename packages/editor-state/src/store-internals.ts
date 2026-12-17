@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -279,6 +279,17 @@ export const DOCUMENT_KEYS = [
   'selectedCameraKeyframe', 'keySelection', 'multiFrame', 'playRange', 'time', 'zoom', 'pan', 'viewRotation',
 ] as const;
 
+/** Symmetry brush settings (roadmap 20). */
+export interface BrushSymmetry {
+  mode: 'off' | SymmetryMode;
+  /** Rotate / kaleidoscope copies round the centre (2..24). */
+  copies: number;
+  /** Mirror line direction in degrees (90 = vertical). */
+  angle: number;
+  cx: number | null;
+  cy: number | null;
+}
+
 export interface EditorState {
   // --- undoable document ---
   history: History<Project>;
@@ -414,6 +425,9 @@ export interface EditorState {
   brushTaperIn: number;
   brushTaperOut: number;
   brushUsePressure: boolean;
+  /** Symmetry brush (roadmap 20): mirror or turn every Brush stroke about a centre. `cx` / `cy`
+   *  null = the artboard centre. Editor-only, never saved. */
+  brushSymmetry: BrushSymmetry;
   /** Pencil tool (roadmap 16): how a freehand line is cleaned up, and the stroke it draws. */
   pencilMode: PencilMode;
   pencilWidth: number;
@@ -1227,6 +1241,11 @@ export interface EditorState {
   setBrushSize(n: number): void;
   setBrushSmoothing(r: number): void;
   setBrushTaperIn(n: number): void;
+  /** Symmetry brush (roadmap 20): change the mode, copies, mirror angle or centre. */
+  setBrushSymmetry(patch: Partial<BrushSymmetry>): void;
+  /** Add several brush strokes (stage-space outlines + style) in ONE commit, grouped as
+   *  `groupName` when there is more than one (the Symmetry brush's copies). Selects the result. */
+  addBrushStrokes(strokes: { rings: PathData[]; style: Partial<VectorStyle> }[], groupName?: string): void;
   setBrushTaperOut(n: number): void;
   setBrushUsePressure(b: boolean): void;
   /** Brush library (roadmap 18). */
@@ -1452,6 +1471,7 @@ export const TRANSIENT_DEFAULTS = {
   brushTaperIn: 0,
   brushTaperOut: 0,
   brushUsePressure: false,
+  brushSymmetry: { mode: 'off', copies: 6, angle: 90, cx: null, cy: null } as BrushSymmetry,
   brushPressureSensitivity: 1,
   pencilMode: 'smooth' as PencilMode,
   pencilWidth: 2,
