@@ -746,3 +746,76 @@ describe('createSession — movie clips', () => {
     expect(session.animating()).toBe(false);
   });
 });
+
+// --- Drag and drop (roadmap 20) -----------------------------------------------------------------
+describe('createSession — drag and drop', () => {
+  function dragSetup(behaviors: Behavior[], extra: SceneObject[] = []) {
+    const piece = behaviorObject('piece', behaviors);
+    const project = withBehaviors([piece, ...extra]);
+    const boxes: Record<string, { x: number; y: number; width: number; height: number }> = {
+      piece: { x: 0, y: 0, width: 20, height: 20 },
+      slot: { x: 100, y: 100, width: 40, height: 40 },
+    };
+    const host = fakeHost({
+      bounds: (id) => {
+        const b = boxes[id];
+        if (!b) return undefined;
+        const o = session.overrides().get(id);
+        return { ...b, x: b.x + (o?.dx ?? 0), y: b.y + (o?.dy ?? 0) };
+      },
+    });
+    const session = createSession(project, host);
+    return { session, host };
+  }
+
+  it('startDrag on press follows the pointer; the release drops it and fires drop', () => {
+    const { session } = dragSetup([
+      { id: 'd', event: 'pointerdown', actions: [{ kind: 'startDrag' }] },
+      { id: 'p', event: 'drop', actions: [{ kind: 'setVar', args: { name: 'onSlot', value: "hitTest('piece', 'slot')" } }] },
+    ], [behaviorObject('slot', [])]);
+    session.pointerMove(10, 10);
+    session.firePointer('pointerdown', ['piece']);
+    expect(session.dragging()).toBe('piece');
+    session.pointerMove(120, 115);
+    expect(session.overrides().get('piece')).toMatchObject({ dx: 110, dy: 105 });
+    session.firePointer('pointerup', []);
+    expect(session.dragging()).toBeNull();
+    expect(session.vars().get('onSlot')).toBe(true);
+    // Moving after the drop no longer moves it.
+    session.pointerMove(0, 0);
+    expect(session.overrides().get('piece')).toMatchObject({ dx: 110, dy: 105 });
+  });
+
+  it('a drag started by a click runs until the next release; lockCenter centres it on the pointer', () => {
+    const { session } = dragSetup([{ id: 'c', event: 'click', actions: [{ kind: 'startDrag', args: { lockCenter: 'true' } }] }]);
+    session.pointerMove(50, 60);
+    session.firePointer('pointerup', ['piece']);
+    session.firePointer('click', ['piece']);
+    expect(session.dragging()).toBe('piece');
+    expect(session.overrides().get('piece')).toMatchObject({ dx: 40, dy: 50 }); // centre (10,10) -> (50,60)
+    session.pointerMove(60, 60);
+    expect(session.overrides().get('piece')).toMatchObject({ dx: 50, dy: 50 });
+    session.firePointer('pointerup', []);
+    expect(session.dragging()).toBeNull();
+  });
+
+  it('stopDrag ends a drag from a handler; mouseX / mouseY read the pointer', () => {
+    const { session } = dragSetup([
+      { id: 'd', event: 'pointerdown', actions: [{ kind: 'startDrag' }, { kind: 'setVar', args: { name: 'mx', value: 'mouseX + mouseY' } }] },
+      { id: 'h', event: 'hoverLeave', actions: [{ kind: 'stopDrag' }] },
+    ]);
+    session.pointerMove(3, 4);
+    session.firePointer('pointerdown', ['piece']);
+    expect(session.vars().get('mx')).toBe(7);
+    session.pointerAt(['piece']);
+    session.pointerAt(null);
+    expect(session.dragging()).toBeNull();
+  });
+
+  it('hitTest errors on an object the host cannot measure', () => {
+    const { session, host } = dragSetup([{ id: 'c', event: 'click', actions: [{ kind: 'setVar', args: { name: 'h', value: "hitTest('piece', 'ghost')" } }] }]);
+    session.firePointer('click', ['piece']);
+    expect(session.vars().has('h')).toBe(false);
+    expect(host.calls.some((c) => c.includes('hitTest'))).toBe(true);
+  });
+});

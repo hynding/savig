@@ -16,6 +16,12 @@ export interface EvalEnv {
   /** The 1-based frame a symbol instance's own timeline shows (movie-clip control, roadmap 20),
    *  for the frameOf('id') built-in. `undefined` = not a symbol instance. */
   clipFrame?(id: string): number | undefined;
+  /** The pointer on the stage (roadmap 20), for the mouseX / mouseY built-ins. Absent = 0. */
+  mouseX?: number;
+  mouseY?: number;
+  /** Do two objects' drawn bounds overlap now (roadmap 20), for hitTest('a', 'b')? `undefined` =
+   *  an object the host can't measure. */
+  hitTest?(a: string, b: string): boolean | undefined;
 }
 
 export type EvalResult = { ok: true; value: Value } | { ok: false; message: string };
@@ -42,6 +48,8 @@ function evalNode(n: Expr, env: EvalEnv): Value {
       if (n.name === 'time') return env.time;
       if (n.name === 'sceneIndex') return env.sceneIndex;
       if (n.name === 'sceneTime') return env.sceneTime;
+      if (n.name === 'mouseX') return env.mouseX ?? 0;
+      if (n.name === 'mouseY') return env.mouseY ?? 0;
       const v = env.vars.get(n.name);
       if (v === undefined) throw new Error(`unknown variable "${n.name}"`);
       return v;
@@ -49,6 +57,11 @@ function evalNode(n: Expr, env: EvalEnv): Value {
 
     case 'call': {
       if (n.name === 'random') return env.random();
+      if (n.name === 'hitTest') {
+        const hit = env.hitTest?.(n.arg ?? '', n.arg2 ?? '');
+        if (hit === undefined) throw new Error(`hitTest: can't measure "${n.arg ?? ''}" or "${n.arg2 ?? ''}"`);
+        return hit;
+      }
       const lookup = n.name === 'xOf' ? env.objectX : n.name === 'yOf' ? env.objectY : env.clipFrame;
       const v = lookup?.(n.arg ?? '');
       if (v === undefined) throw new Error(`${n.name}: unknown object "${n.arg ?? ''}"`);

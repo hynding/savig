@@ -446,3 +446,17 @@ describe('validate — movie-clip actions (roadmap 20)', () => {
     expect(codesOf(p)).toEqual(expect.arrayContaining(['clip-target-not-symbol', 'clip-label-missing', 'clip-goto-missing']));
   });
 });
+
+describe('validate — drag and drop (roadmap 20)', () => {
+  const codesOf = (p: Parameters<typeof validateProject>[0]) => validateProject(p).map((i) => i.code);
+  it('accepts drop on an object and mouseX / hitTest in expressions; a project startDrag needs a target', () => {
+    let p = addRect(createProject(), { x: 0, y: 0, width: 10, height: 10, id: 'a' }).project;
+    p = addRect(p, { x: 0, y: 0, width: 10, height: 10, id: 'b' }).project;
+    ({ project: p } = addBehavior(p, 'a', { event: 'drop', actions: [{ kind: 'setOpacity', args: { value: "hitTest('a', 'b') ? 1 : mouseX / 100" } }] }));
+    expect(codesOf(p)).not.toEqual(expect.arrayContaining(['behavior-event-placement', 'undeclared-variable', 'script-object-ref']));
+    ({ project: p } = addBehavior(p, null, { event: 'keydown', key: 'd', actions: [{ kind: 'startDrag' }] }));
+    expect(codesOf(p)).toContain('behavior-target-missing');
+    ({ project: p } = addBehavior(p, 'a', { event: 'click', actions: [{ kind: 'setVar', args: { name: 'x', value: "hitTest('a', 'ghost')" } }] }));
+    expect(codesOf(p)).toContain('script-object-ref');
+  });
+});

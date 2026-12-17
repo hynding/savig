@@ -1198,7 +1198,7 @@ export interface LibraryFolder {
 
 /** Events dispatched on an authored OBJECT (via the interactive session's chain resolution).
  *  `hoverEnter`/`hoverLeave` are driven by `pointerAt` chain-diffing, never fired directly. */
-export type PointerEventKind = 'click' | 'pointerdown' | 'pointerup' | 'hoverEnter' | 'hoverLeave';
+export type PointerEventKind = 'click' | 'pointerdown' | 'pointerup' | 'hoverEnter' | 'hoverLeave' | 'drop';
 
 /** Events dispatched PROJECT-WIDE (`InteractionModel.handlers`), never on an object. */
 export type GlobalEventKind = 'keydown' | 'keyup' | 'sceneStart' | 'sceneEnd' | 'tick';
@@ -1208,7 +1208,8 @@ export interface BehaviorAction {
   kind: 'play' | 'pause' | 'stop' | 'seek' | 'gotoScene' | 'setVar'
       | 'show' | 'hide' | 'setOpacity' | 'setPosition' | 'setText'
       | 'playSound' | 'stopSound' | 'stopAllSounds'
-      | 'clipPlay' | 'clipStop' | 'clipGoto' | 'clipStep';
+      | 'clipPlay' | 'clipStop' | 'clipGoto' | 'clipStep'
+      | 'startDrag' | 'stopDrag';
   /** Literal args: gotoScene.sceneId (scene id), setVar.name, targetId (object id).
    *  Expression args (SavigScript source strings, evaluated at fire time):
    *  seek.time, setVar.value, setOpacity.value, setPosition.dx/.dy, setText.value.
@@ -1218,6 +1219,9 @@ export interface BehaviorAction {
    *  clipGoto jumps it to clipGoto.frame (expression, 1-based) or clipGoto.label (a frame label
    *  inside the symbol), then plays when clipGoto.play is 'true' and stops otherwise; clipStep
    *  moves it clipStep.by frames (expression, default 1; negative steps back) and stops.
+   *  Drag and drop (roadmap 20): startDrag makes the target follow the pointer (startDrag.lockCenter
+   *  'true' centres it on the pointer) until the next pointer release or a stopDrag; the dragged
+   *  object then gets a `drop` event.
    *  targetId absent ⇒ the behavior's own object; project-level handlers MUST name one
    *  for object actions. */
   args?: Record<string, string>;

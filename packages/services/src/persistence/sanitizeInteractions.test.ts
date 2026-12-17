@@ -363,3 +363,18 @@ describe('sanitizeInteractionsModel — movie-clip actions (roadmap 20)', () => 
     ]);
   });
 });
+
+describe('sanitizeInteractionsModel — drag and drop (roadmap 20)', () => {
+  it('keeps the drop event and startDrag / stopDrag with their own args', () => {
+    const p = project({ objects: [objectWithBehaviors([behavior({ event: 'drop', actions: [
+      action({ kind: 'startDrag', args: { targetId: 'i', lockCenter: 'true', by: '1' } }),
+      action({ kind: 'stopDrag', args: { targetId: 'i' } }),
+    ] })])] });
+    const b = sanitizeInteractionsModel(p).objects[0].behaviors![0];
+    expect(b.event).toBe('drop');
+    expect(b.actions.map((a) => [a.kind, a.args])).toEqual([
+      ['startDrag', { targetId: 'i', lockCenter: 'true' }],
+      ['stopDrag', {}],
+    ]);
+  });
+});

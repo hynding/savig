@@ -1277,7 +1277,9 @@
                   "clipPlay",
                   "clipStop",
                   "clipGoto",
-                  "clipStep"
+                  "clipStep",
+                  "startDrag",
+                  "stopDrag"
                 ]
               },
               "args": {
@@ -1311,7 +1313,8 @@
         "pointerdown",
         "pointerup",
         "hoverEnter",
-        "hoverLeave"
+        "hoverLeave",
+        "drop"
       ],
       "description": "Events dispatched on an authored OBJECT (via the interactive session's chain resolution). `hoverEnter`/`hoverLeave` are driven by `pointerAt` chain-diffing, never fired directly."
     },

@@ -27,6 +27,7 @@ import type {
   SessionHost,
 } from '@savig/engine';
 import { applyProjectFrame, applyTextFields } from './frame';
+import { objectStageBounds, stagePoint } from './pointer';
 import { applyAccessibility, prefersReducedMotion } from './a11y';
 import { createCaptionView } from './captions';
 
@@ -78,6 +79,13 @@ function hasInteractivity(project: Project): boolean {
     }
   }
   return false;
+}
+
+/** Drag and drop (roadmap 20): does any behavior start a drag? */
+function usesDrag(project: Project): boolean {
+  const hasDrag = (bs: { actions: { kind: string }[] }[] | undefined) => !!bs?.some((b) => b.actions.some((a) => a.kind === 'startDrag'));
+  if (hasDrag(project.interactions?.handlers)) return true;
+  return projectScenes(project).some((s) => s.objects.some((o) => hasDrag(o.behaviors)));
 }
 
 // M9 interactivity/scripting: the runtime's own copy of the editor's DOM override post-pass
@@ -210,6 +218,8 @@ function create(options: CreateOptions): void {
       },
       now: () => clock.time,
       wallNow: () => performance.now() / 1000,
+      // Drag and drop (roadmap 20): drawn bounds in stage space, for hitTest and lockCenter.
+      bounds: (id: string) => objectStageBounds(project, nodes, id),
       random: Math.random,
       warn: (m: string) => console.warn('[savig]', m),
       // Sounds from scripts and buttons (roadmap 19).
@@ -240,8 +250,14 @@ function create(options: CreateOptions): void {
 
     for (const kind of POINTER_KINDS) {
       svg.addEventListener(kind, (e: Event) => {
+        // The press point feeds mouseX / mouseY and a drag's start (roadmap 20).
+        if (e instanceof MouseEvent) {
+          const p = stagePoint(nodes, e.clientX, e.clientY);
+          if (p) session.pointerMove(p.x, p.y);
+        }
         const chain = chainFromTarget(e.target);
-        if (chain.length > 0) session.firePointer(kind, chain);
+        // A release over empty stage still ends a drag and every button's Down state.
+        if (chain.length > 0 || kind === 'pointerup') session.firePointer(kind, chain);
       });
     }
     // A press released anywhere (even off the stage) ends every button's Down state.
@@ -267,6 +283,13 @@ function create(options: CreateOptions): void {
         for (const kind of ['pointerdown', 'pointerup', 'click'] as const) session.firePointer(kind, [objectId]);
       });
     }
+    // Drag and drop (roadmap 20): the pointer in stage space feeds mouseX / mouseY and moves a
+    // dragged object. Touch drags must not scroll the page.
+    svg.ownerDocument.addEventListener('pointermove', (e: PointerEvent) => {
+      const p = stagePoint(nodes, e.clientX, e.clientY);
+      if (p) session.pointerMove(p.x, p.y);
+    });
+    if (usesDrag(project) && svg instanceof SVGElement) svg.style.touchAction = 'none';
     svg.addEventListener('pointerover', (e: Event) => {
       const chain = chainFromTarget(e.target);
       session.pointerAt(chain.length > 0 ? chain : null);
