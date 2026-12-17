@@ -30,6 +30,7 @@ import {
   erase,
   setBlendMode,
   setDepth,
+  setParentLayer,
   setPublishSettings,
   listLibrary,
   deleteUnusedItems,
@@ -2578,6 +2579,27 @@ export const tools: ToolDef[] = [
         a.attach === true ? 'attached to camera' : a.attach === false ? 'detached from camera' : '',
       ].filter(Boolean).join(', ');
       return edited(session, `${what[0].toUpperCase()}${what.slice(1)} on ${ids.join(', ')}.`);
+    },
+  },
+  {
+    name: 'set_parent_layer',
+    description:
+      'Layer parenting: object `id` follows `parent`\'s move, turn and scale (and whatever group `parent` sits in) without being ' +
+      'grouped with it, like a hand riding a forearm. Each keeps its own keys, opacity and stacking. `parent: null` stops following. ' +
+      'By default it stays where it is on screen at `time` (default 0): its x / y / rotation / scale and their keys are re-expressed ' +
+      'in the parent\'s space. `keepPlace: false` writes the link as-is, so its own values are read in the parent\'s space ' +
+      '(use that when you author child coordinates relative to the parent). Top-level objects only (a grouped object follows its ' +
+      'group; make the group follow instead); loops are refused. Works in the current scene or symbol.',
+    inputSchema: obj({ id: str, parent: { type: ['string', 'null'] }, keepPlace: { type: 'boolean' }, time: num }, ['id', 'parent']),
+    run(session, a) {
+      const parent = a.parent === null ? null : (a.parent as string);
+      session.project = scoped(session, (p) => ({
+        project: setParentLayer(p, a.id as string, parent, {
+          ...(a.keepPlace !== undefined ? { keepPlace: a.keepPlace as boolean } : {}),
+          ...(a.time !== undefined ? { time: a.time as number } : {}),
+        }),
+      })).project;
+      return edited(session, parent ? `"${a.id}" now follows "${parent}".` : `"${a.id}" follows nothing now.`);
     },
   },
   {

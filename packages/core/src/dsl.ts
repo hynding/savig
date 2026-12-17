@@ -111,6 +111,11 @@ interface ShortObjectCommon {
   depth?: number;
   /** Attach to camera: stays fixed on the artboard while the camera moves (HUD, caption). */
   attachToCamera?: boolean;
+  /** Layer parenting (roadmap 20, spec 2026-12-17-layer-parenting-design): the id of another
+   *  object in the same list whose move, turn and scale this one follows without being grouped.
+   *  This object's own x / y / rotation / scale are then in that object's space. Top-level objects
+   *  only (a grouped object follows its group). */
+  follows?: string;
   /** Property modifiers (spec 2026-11-16-property-modifiers): procedural motion per property with
    *  no hand-placed keys, e.g. `{ rotation: { wiggle: { amplitude: 10, frequency: 2 } }, x: { loop: 'pingpong' } }`.
    *  Loop repeats the property's keys after the last one (`cycle`) or back and forth (`pingpong`). */
@@ -256,6 +261,8 @@ export interface ShortFrames {
   /** Camera depth / attach to camera for the whole layer (roadmap 16). */
   depth?: number;
   attachToCamera?: boolean;
+  /** Layer parenting (roadmap 20): the whole layer follows this object's transform. */
+  follows?: string;
   /** Notes and tags (roadmap 15 slice 7): authoring metadata, never drawn or exported. */
   notes?: string;
   tags?: string[];
@@ -317,6 +324,11 @@ function applyMaskFields(project: Project, id: string, o: MaskFields): Project {
     if (o.attachToCamera !== undefined && typeof o.attachToCamera !== 'boolean') throw new Error('compileShort: attachToCamera must be a boolean');
     project = setDepth(project, [id], { ...(o.depth !== undefined ? { depth: o.depth } : {}), ...(o.attachToCamera ? { attachToCamera: true } : {}) });
   }
+  if (o.follows !== undefined) {
+    if (typeof o.follows !== 'string' || !o.follows) throw new Error('compileShort: follows must be an object id');
+    // Written as-is (the parent may come later in the doc); validateProject reports a bad link.
+    project = { ...project, objects: project.objects.map((x) => (x.id === id ? { ...x, followId: o.follows } : x)) };
+  }
   if (!o.mask && o.maskedBy === undefined) return project;
   if (o.maskType !== undefined && o.maskType !== 'luminance') throw new Error(`compileShort: maskType must be 'luminance' (got ${JSON.stringify(o.maskType)})`);
   const style = o.mask ? { ...(o.maskType === 'luminance' ? { maskType: 'luminance' as const } : {}), ...(o.maskInvert ? { maskInvert: true } : {}) } : {};
@@ -341,7 +353,7 @@ function notesFieldsOf(o: { notes?: string; tags?: string[] }): { notes?: string
 }
 
 /** Mask fields, plus the guide flag and blend mode (they ride the same per-object apply/emit seam). */
-type MaskFields = { a11y?: ObjectAccessibility; mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; depth?: number; attachToCamera?: boolean; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
+type MaskFields = { a11y?: ObjectAccessibility; mask?: boolean; maskType?: 'luminance'; maskInvert?: boolean; maskedBy?: string; guide?: boolean; blend?: BlendMode | 'normal'; depth?: number; attachToCamera?: boolean; follows?: string; modifiers?: Partial<Record<ModifierTarget, PropertyModifier>>; drivers?: Partial<Record<AnimatableProperty, ShortDriver>>; notes?: string; tags?: string[] };
 
 /** Set a compiled object's modifiers (after its filters, which filter-param modifiers name). */
 function applyModifierFields(project: Project, id: string, modifiers: MaskFields['modifiers']): Project {
@@ -439,6 +451,7 @@ function maskFieldsOf(o: SceneObject): MaskFields {
     ...(o.a11y ? { a11y: structuredClone(o.a11y) } : {}),
     ...(typeof o.depth === 'number' ? { depth: o.depth } : {}),
     ...(o.attachToCamera ? { attachToCamera: true } : {}),
+    ...(o.followId ? { follows: o.followId } : {}),
     ...(o.modifiers ? { modifiers: structuredClone(o.modifiers) } : {}),
     ...(o.drivers
       ? { drivers: Object.fromEntries(Object.entries(o.drivers).filter(([, d]) => d).map(([p, d]) => [p, shortDriverOf(d!)])) as MaskFields['drivers'] }

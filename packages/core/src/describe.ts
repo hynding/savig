@@ -90,6 +90,8 @@ function describeObject(project: Project, o: SceneObject): string {
   // Accessibility (roadmap 19): a11y="Play" tab=1, or a11y=hidden.
   if (o.a11y?.hidden) parts.push('a11y=hidden');
   else if (o.a11y) parts.push([o.a11y.name ? `a11y=${JSON.stringify(o.a11y.name)}` : 'a11y', o.a11y.tabIndex ? `tab=${o.a11y.tabIndex}` : '', o.a11y.description ? 'described' : ''].filter(Boolean).join(' '));
+  // Layer parenting (roadmap 20): "follows=arm" (its x / y / rotation / scale are in arm's space).
+  if (o.followId && !o.parentId) parts.push(`follows=${o.followId}`);
   if (o.attachToCamera) parts.push('ATTACHED to camera');
   else if (typeof o.depth === 'number') parts.push(`depth=${o.depth} (pans ${Math.round((CAMERA_FOCAL / (CAMERA_FOCAL + o.depth)) * 100)}%)`);
   if (o.tags?.length) parts.push(`tags=[${o.tags.join(', ')}]`);

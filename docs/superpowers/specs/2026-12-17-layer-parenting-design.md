@@ -56,8 +56,10 @@ keep walking groups only. The static `<use>` optimisation skips followers.
 
 ## Agents (slice 8)
 
-Core builder `setFollow` / `clearFollow`, describe (`follows=<id>`), validate (missing target,
-grouped follower, loop), DSL field `follows`, and an MCP tool `set_parent_layer`.
+Core builder `setParentLayer(project, id, parent | null, { keepPlace = true, time = 0 })` and
+`parentLayers`; describe (`follows=<id>`); validate (`follow-missing`, `follow-grouped`,
+`follow-loop`); DSL field `follows` (written as-is: the object's own values are in the parent's
+space); MCP tool `set_parent_layer` (`keepPlace: false` writes the link as-is).
 
 ## Out of scope
 

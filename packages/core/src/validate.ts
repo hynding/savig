@@ -1,6 +1,6 @@
 /** Machine-checkable "is this short sane?" pass — the failure modes an agent hits while authoring.
  *  Pure; returns issues rather than throwing, so an agent can render the list and self-correct. */
-import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES, unnamedButtons, clipLabelTime, isSafeScriptUrl } from '@savig/engine';
+import { FILTER_PARAMS, RAMP_FILTER_KINDS, filterTrackKey, isFilterKind, CAMERA_DEPTH_MAX, CAMERA_DEPTH_MIN, MAX_SKEW, canWiggle, isButtonState, isBlendMode, isTextAnimator, isModifierTarget, isPropertyModifier, modifierTrack, parseFilterModifierKey, isGuideInTree, maskContentRoot, isRenderHidden, parse, projectScenes, computeProjectDuration, resolveMaskTarget, symbolContains, isTextField, textFieldPlaceholders, validTextBreaks, TEXT_ALIGNS, STROKE_SCALE_MODES, unnamedButtons, clipLabelTime, isSafeScriptUrl, transformParentOf } from '@savig/engine';
 import { isSafeImageDataUrl } from '@savig/services';
 import type { Behavior, BehaviorAction, DataAsset, Camera, CameraAxis, Expr, Project, Scene, SceneObject, Transform2D, TimeMarker } from '@savig/engine';
 
@@ -32,6 +32,28 @@ function validateObjectIdentity(objects: SceneObject[], issues: ValidationIssue[
         break;
       }
       seen.add(p);
+    }
+  }
+  // Layer parenting (roadmap 20): a follow names another object here, on a top-level object, and
+  // never loops back through the follower.
+  const ids = new Set(objects.map((o) => o.id));
+  for (const o of objects) {
+    if (o.followId === undefined) continue;
+    if (o.followId === o.id || !ids.has(o.followId)) {
+      issues.push({ severity: 'error', code: 'follow-missing', message: `object "${o.id}"${where} follows "${o.followId}", which is ${o.followId === o.id ? 'itself' : 'not in this list'} (ignored)`, objectId: o.id });
+      continue;
+    }
+    if (o.parentId) {
+      issues.push({ severity: 'warn', code: 'follow-grouped', message: `object "${o.id}"${where} is in a group, so its follow of "${o.followId}" is ignored (make the group follow instead)`, objectId: o.id });
+      continue;
+    }
+    const seen = new Set<string>();
+    for (let cur = transformParentOf(objects, o); cur && !seen.has(cur.id); cur = transformParentOf(objects, cur)) {
+      if (cur.id === o.id) {
+        issues.push({ severity: 'error', code: 'follow-loop', message: `object "${o.id}"${where} follows "${o.followId}", which leads back to it (the loop is cut)`, objectId: o.id });
+        break;
+      }
+      seen.add(cur.id);
     }
   }
 }
