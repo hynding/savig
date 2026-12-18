@@ -175,6 +175,11 @@ export function renderCssSvgDocument(project: Project, env?: DomEnv, binaries?: 
         const vals = series((it) => it[attr]);
         if (vals[0] !== undefined && !isConstant(vals)) sheet.animate(shape, attr, vals as string[], 'linear');
       }
+      // Art / pattern brush (roadmap 20): each piece's `d` follows the path.
+      wrapper.querySelectorAll('[data-savig-brush] > path').forEach((piece, i) => {
+        const bVals = series((it) => it.brushD?.[i]);
+        if (bVals[0] !== undefined && !isConstant(bVals)) sheet.animate(piece, 'd', (bVals as string[]).map(cssPath), 'linear');
+      });
       // Variable-width stroke outline (spec 2026-11-18-variable-width).
       const outline = wrapper.querySelector('[data-savig-width]');
       if (outline) {

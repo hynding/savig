@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, symmetryGuideLines, followsAnyOf, followsInChain, followerTreeIds, ancestorLinks, groupTransformPrefix, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
+import { bitmapFillTransform, resolveBitmapFill, isRichText, richTextElement, measureTextRun, buildTransform, cameraFrameCorners, cameraTransform, defaultCameraPose, sampleCamera, isBoxAsset, decomposeRegions, filterPrimitives, FILTER_ELEMENT_ATTRS, flattenInstances, fmt, geometryToSvgAttrs, gradientHandlePositions, groupDescendantIds, symmetryGuideLines, followsAnyOf, followsInChain, followerTreeIds, ancestorLinks, groupTransformPrefix, identityCorrespondence, isLockedInTree, isRenderHidden, leafWrapChain, MASK_REGION, maskDefParts, objectKeyframeTimes, objectToWorldPolygon, onionSkinTimes, operandWorldRings, paintRef, pathBounds, pathToD, pathToDRings, resolveAnchor, resolveBooleanRings, resolveTextPath, sampleFilters, sampleObject, sampleTextAnimator, textUnitAttrs, textUnits, sameWrapChain, segmentCubic, shapeLocalBBox, trimToDashAttrs, warpSource, hasWidthProfile, widthStrokeD, hasStrokeBrush, brushSource, brushStrokeDs, stripScale9Cell, scale9Of, scaledStrokeWidth, captionTextAt, defaultCaptionTrack } from '@savig/engine';
 import { selectMasterTime } from '@savig/editor-state';
 import { projectToCubic } from '@savig/engine/geom/boolean-curves';
 import type { Asset, BitmapFill, ImageAsset, CameraPose, FilterPrimitive, Gradient, GradientHandleId, LocalRect, WrapRef, PathData, Project, SceneObject, Transform2D } from '@savig/engine';
@@ -1885,8 +1885,24 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                   const boolRings = o.boolean ? resolveBooleanRings(project, o, time) : null;
                   // Variable-width stroke (spec 2026-11-18-variable-width): the stroke draws as a
                   // filled outline after the shape (applyFrame re-drives its `d` when the path moves).
+                  // Art / pattern brush (roadmap 20): the drawing bent along the path, in its own
+                  // colours (applyFrame re-drives each piece's `d` when the path moves).
+                  const brushSrc = !o.boolean && hasStrokeBrush(asset.style) ? brushSource(project.assets, asset.style.strokeBrush.assetId) : null;
+                  const brushDs = brushSrc && asset.style.strokeBrush
+                    ? (() => {
+                        const own = brushStrokeDs(sampledObj.path ?? asset.path ?? { nodes: [], closed: false }, asset.style.strokeBrush, brushSrc);
+                        if (sampledObj.path) return own;
+                        for (const ring of asset.compoundRings ?? []) {
+                          brushStrokeDs(ring, asset.style.strokeBrush, brushSrc).forEach((d, i) => {
+                            if (d) own[i] = own[i] ? `${own[i]} ${d}` : d;
+                          });
+                        }
+                        return own;
+                      })()
+                    : null;
+                  const brushScale = asset.style.strokeBrush?.scale && asset.style.strokeBrush.scale > 0 ? asset.style.strokeBrush.scale : 1;
                   const widthD =
-                    !o.boolean && hasWidthProfile(asset.style)
+                    !brushDs && !o.boolean && hasWidthProfile(asset.style)
                       ? sampledObj.path
                         ? widthStrokeD(sampledObj.path, asset.style)
                         : widthStrokeD(asset.path, asset.style, asset.compoundRings)
@@ -1917,7 +1933,7 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                           boolRings ? 'evenodd' : asset.compoundRings && asset.compoundRings.length > 0 ? 'evenodd' : undefined
                         }
                         fill={fillGrad || bitmap ? paintRef(`savig-grad-${renderId}-fill`) : asset.style.fill}
-                        {...(widthD !== null
+                        {...(widthD !== null || brushDs
                           ? { stroke: 'none' }
                           : {
                               stroke: strokePaint,
@@ -1928,6 +1944,20 @@ export function Stage({ nodes }: { nodes: Map<string, SVGGraphicsElement> }) {
                             })}
                       />
                       {widthD !== null && <path data-savig-width="" d={widthD} fill={strokePaint} />}
+                      {brushDs && brushSrc && (
+                        <g data-savig-brush="">
+                          {brushSrc.pieces.map((piece, i) => (
+                            <path
+                              key={i}
+                              d={brushDs[i]}
+                              fill={piece.fill}
+                              {...(piece.stroke !== 'none'
+                                ? { stroke: piece.stroke, strokeWidth: piece.strokeWidth * brushScale, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }
+                                : { stroke: 'none' })}
+                            />
+                          ))}
+                        </g>
+                      )}
                       {fillGrad && <GradientEl id={`savig-grad-${renderId}-fill`} g={fillGrad} />}
                       {bitmap && <BitmapPatternEl id={`savig-grad-${renderId}-fill`} fill={bitmap.fill} image={bitmap.image} />}
                       {strokeGrad && <GradientEl id={`savig-grad-${renderId}-stroke`} g={strokeGrad} />}

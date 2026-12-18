@@ -790,6 +790,10 @@ export interface VectorStyle {
    *  axis, 'hairline' is always 1 Stage pixel. Absent = normal, scales with the object (parity).
    *  A variable-width stroke (`widthProfile`) ignores it. */
   strokeScale?: 'none' | 'horizontal' | 'vertical' | 'hairline';
+  /** Art / pattern brush (roadmap 20, spec 2026-12-17-art-pattern-brushes-design), path shapes
+   *  only: the stroke draws library drawing `assetId` bent along the path instead of a line.
+   *  Absent = a plain stroke (parity). A missing drawing falls back to the plain stroke. */
+  strokeBrush?: StrokeBrush;
   /** Global swatch link (roadmap 12): the id of the project swatch this fill was painted from.
    *  The link is LIVE only while `fill` still equals that swatch's color; editing a global swatch
    *  recolors every live link. Editor/agent bookkeeping only, never rendered. */
@@ -807,6 +811,18 @@ export interface BitmapFill {
   y?: number;
   rotation?: number;
   scale?: number;
+}
+
+/** An art or pattern brush on a stroke (roadmap 20). 'art' stretches one copy of the drawing
+ *  over the whole path; 'pattern' repeats copies end to end, `spacing` px apart, each stretched
+ *  a little so whole copies fit. `scale` sizes the drawing (default 1, its own size); `flip`
+ *  mirrors it across the path. The drawing keeps its own colours. */
+export interface StrokeBrush {
+  assetId: string;
+  mode: 'art' | 'pattern';
+  scale?: number;
+  spacing?: number;
+  flip?: boolean;
 }
 
 /** One station of a variable-width stroke: `t` is the arc-length fraction 0..1 along the path,

@@ -5,11 +5,11 @@ import {
   angleToLinearCoords,
   linearCoordsToAngle,
 } from '@savig/engine';
-import type { BitmapFill, ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset, StrokeScaleMode } from '@savig/engine';
+import type { BitmapFill, ModifierTarget, TextAnimator, BlendMode, ButtonState, EasingName, LoopMode, GradientStop, MorphMode, RotationMode, VectorAsset, WidthPreset, StrokeScaleMode, StrokeBrush } from '@savig/engine';
 import { store } from '@savig/editor-state';
 import { useEditorVM } from '../../store/store';
 import { inspectorViewModel, inspectorIntents, soundViewModel, soundIntents, SOUND_SYNC_OPTIONS, swatchesViewModel, STAGE_PRESETS, FILTER_KIND_OPTIONS, BLEND_MODE_OPTIONS, defaultWiggle } from '@savig/ui-core';
-import type { InspectorBoneVM, InspectorCameraVM, InspectorFilterVM, InspectorMaskVM, InspectorModifiersVM, InspectorShapeTweenVM, InspectorTextAnimationVM } from '@savig/ui-core';
+import type { InspectorBoneVM, InspectorCameraVM, InspectorFilterVM, InspectorMaskVM, InspectorModifiersVM, InspectorShapeTweenVM, InspectorTextAnimationVM, InspectorSingleVM } from '@savig/ui-core';
 import { EasingEditor } from '../EasingEditor/EasingEditor';
 import { BehaviorsSection, POINTER_EVENT_KINDS } from './BehaviorsSection';
 import { InteractionsPanel } from './InteractionsPanel';
@@ -228,6 +228,60 @@ function FilterRampEditor({ label, ramp, onChange }: { label: string; ramp: { of
 /** Filters & color effects (spec 2026-11-13-filters): an "Add filter" menu and one card per
  *  filter in stack order — enable toggle, params (keyframed at the playhead when auto-key is on),
  *  color, reorder and remove. Shared by the single-object and group panels. */
+/** Art / pattern brush (roadmap 20): draw the stroke with a library symbol bent along the path
+ *  (Art stretches one copy, Pattern repeats copies). */
+function StrokeBrushSection({ vm, intents }: { vm: NonNullable<InspectorSingleVM['strokeBrush']>; intents: ReturnType<typeof inspectorIntents> }) {
+  const b = vm.brush;
+  const put = (patch: Partial<StrokeBrush>) => b && intents.setStrokeBrush({ ...b, ...patch });
+  return (
+    <>
+      <div className={styles.row}>
+        <label htmlFor="insp-strokeBrush">brush</label>
+        <select
+          id="insp-strokeBrush"
+          aria-label="stroke brush"
+          title="Draw the stroke with a library symbol bent along the path"
+          value={b?.assetId ?? ''}
+          onChange={(e) => intents.setStrokeBrush(e.target.value ? { ...(b ?? { mode: 'art' as const }), assetId: e.target.value } : null)}
+        >
+          <option value="">plain stroke</option>
+          {vm.choices.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+          {b && !vm.choices.some((c) => c.id === b.assetId) && <option value={b.assetId}>(missing symbol)</option>}
+        </select>
+      </div>
+      {b && (
+        <>
+          <div className={styles.row}>
+            <label htmlFor="insp-brushMode">brush mode</label>
+            <select id="insp-brushMode" aria-label="brush mode" value={b.mode} onChange={(e) => put({ mode: e.target.value as StrokeBrush['mode'] })}>
+              <option value="art">art (stretch)</option>
+              <option value="pattern">pattern (repeat)</option>
+            </select>
+          </div>
+          <div className={styles.row}>
+            <label htmlFor="insp-brush scale">brush scale</label>
+            <NumberField label="brush scale" value={b.scale ?? 1} min={0.01} max={100} step={0.1} onCommit={(n) => put({ scale: n })} />
+          </div>
+          {b.mode === 'pattern' && (
+            <div className={styles.row}>
+              <label htmlFor="insp-brush spacing">brush spacing</label>
+              <NumberField label="brush spacing" value={b.spacing ?? 0} min={0} max={10000} onCommit={(n) => put({ spacing: n })} />
+            </div>
+          )}
+          <div className={styles.row}>
+            <label htmlFor="insp-brushFlip">flip brush</label>
+            <input id="insp-brushFlip" type="checkbox" aria-label="flip brush" checked={!!b.flip} onChange={(e) => put({ flip: e.target.checked })} />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function FiltersSection({ filters, intents }: { filters: InspectorFilterVM[]; intents: ReturnType<typeof inspectorIntents> }) {
   return (
     <>
@@ -1119,7 +1173,7 @@ export function Inspector() {
   const { obj, sampled, vector, isInstance, canCreateSymbol, transform, anchor, geometry, pathNodeCount,
     canRemoveShapeKeyframe, canOutlineStroke, primitive, strokeWidth, dashOffset, dashed, trimStart, trimEnd, trimOffset,
     trimActive, motionPath, text, textPath, textAnimation, keyframe, nodeEasing, symbol, repeat, autoKey, showNodeEditButtons,
-    behaviors, scenes, behaviorTargets, mask, filters, modifiers, warp, widthPreset, buttonStates } = vm;
+    behaviors, scenes, behaviorTargets, mask, filters, modifiers, warp, widthPreset, strokeBrush, buttonStates } = vm;
 
   // --- Fill/stroke paint: solid color (optionally animated) XOR a gradient. ---
   // Prefer the playhead-sampled gradient (when an animated track exists) so the
@@ -1852,7 +1906,8 @@ export function Inspector() {
               <option value="bevel">bevel</option>
             </select>
           </div>
-          {widthPreset && (
+          {strokeBrush && <StrokeBrushSection vm={strokeBrush} intents={intents} />}
+          {widthPreset && !strokeBrush?.brush && (
             <div className={styles.row}>
               <label htmlFor="insp-widthProfile">width profile</label>
               <select
@@ -1873,7 +1928,7 @@ export function Inspector() {
               </select>
             </div>
           )}
-          {!vector.style.widthProfile && (
+          {!vector.style.widthProfile && !vector.style.strokeBrush && (
             <div className={styles.row}>
               <label htmlFor="insp-strokeScale">scale</label>
               <select
