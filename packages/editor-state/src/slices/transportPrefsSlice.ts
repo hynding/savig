@@ -6,6 +6,7 @@ import { snapToFrame, newId, PENCIL_MODES, frameDrawingsInSpan, isLockedInTree, 
 import type { SceneObject } from '@savig/engine';
 import { SYMBOL_EDIT_TOOLS, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_STEPS, type SliceCreator } from '../store-internals';
 import { selectActiveObjects, selectEditDuration } from '../selectors';
+import { DEFAULT_WORKSPACE, movePanel, normalizeWorkspace, nudgePanel, resizeWorkspace, togglePanel } from '../workspace';
 
 /** Hidden itself or under a hidden group. */
 function isHiddenInTree(o: SceneObject, byId: Map<string, SceneObject>): boolean {
@@ -19,7 +20,7 @@ function isHiddenInTree(o: SceneObject, byId: Map<string, SceneObject>): boolean
 
 type TransportPrefsKeys =
   | 'seek' | 'setPlaying' | 'toggleAutoKey' | 'toggleSnap' | 'setSnapEnabled'
-  | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
+  | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setWorkspace' | 'togglePanel' | 'movePanel' | 'nudgePanel' | 'resizeWorkspace' | 'resetWorkspace' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
   | 'setZoom' | 'setPan' | 'setActiveTool' | 'setPolygonSides' | 'setStarPoints'
   | 'setStarInnerRatio' | 'setPrimitiveCornerRadius' | 'setBrushSize' | 'setBrushSmoothing'
   | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushSymmetry' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setInkColor' | 'setInkWidth' | 'setEraserSize' | 'setLassoMode'
@@ -57,6 +58,25 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
   },
   toggleHistoryPanel() {
     set({ historyPanelOpen: !get().historyPanelOpen });
+  },
+  setWorkspace(layout) {
+    const next = normalizeWorkspace(layout);
+    if (JSON.stringify(next) !== JSON.stringify(get().workspace)) set({ workspace: next });
+  },
+  togglePanel(id, visible) {
+    set({ workspace: togglePanel(get().workspace, id, visible) });
+  },
+  movePanel(id, column, index) {
+    set({ workspace: movePanel(get().workspace, id, column, index) });
+  },
+  nudgePanel(id, by) {
+    set({ workspace: nudgePanel(get().workspace, id, by) });
+  },
+  resizeWorkspace(key, px) {
+    set({ workspace: resizeWorkspace(get().workspace, key, px) });
+  },
+  resetWorkspace() {
+    set({ workspace: DEFAULT_WORKSPACE });
   },
   setTimelineZoom(zoom) {
     if (!Number.isFinite(zoom)) return;

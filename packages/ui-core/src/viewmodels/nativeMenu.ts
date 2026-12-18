@@ -33,6 +33,7 @@ const SECTIONS: Array<{ title: string; categories: CommandCategory[] }> = [
   { title: 'Animation', categories: ['Animation', 'Scenes'] },
   { title: 'Tools', categories: ['Tools'] },
   { title: 'Commands', categories: ['Commands'] },
+  { title: 'Window', categories: ['Window'] },
 ];
 
 const ACCELERATOR_KEYS: Record<string, string> = {

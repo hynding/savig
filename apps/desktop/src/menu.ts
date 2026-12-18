@@ -66,7 +66,9 @@ export function buildMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[
     ],
   };
 
-  const pageMenus = ctx.sections.map((section): MenuItemConstructorOptions => {
+  // The page's Window section (workspaces, roadmap 20) joins the system Window menu.
+  const windowSection = ctx.sections.find((section) => section.title === 'Window');
+  const pageMenus = ctx.sections.filter((section) => section !== windowSection).map((section): MenuItemConstructorOptions => {
     const items = fromPage(section);
     if (section.title === 'File') {
       // Open Recent sits after the page's Open item; Close / Quit close the menu.
@@ -81,7 +83,9 @@ export function buildMenuTemplate(ctx: MenuContext): MenuItemConstructorOptions[
   return [
     ...(ctx.isMac ? [{ label: ctx.appName, role: 'appMenu' as const }] : []),
     ...pageMenus,
-    { role: 'windowMenu' },
+    windowSection
+      ? { label: 'Window', submenu: [...fromPage(windowSection), { type: 'separator' }, { role: 'minimize' }, { role: 'zoom' }, ...(ctx.isMac ? [{ type: 'separator' as const }, { role: 'front' as const }] : [])] }
+      : { role: 'windowMenu' },
     {
       role: 'help',
       submenu: [

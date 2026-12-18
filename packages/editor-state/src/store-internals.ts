@@ -12,6 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
+import type { PanelId, SidePanelId, WorkspaceColumn, WorkspaceLayout } from './workspace';
 import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode, DecoKind, DecoGridOptions, DecoVineOptions, StrokeBrush } from '@savig/engine';
 import type {
   AnimatableProperty,
@@ -414,6 +415,9 @@ export interface EditorState {
   graphEditorOpen: boolean;
   /** History panel expanded (roadmap 13). A persistent view preference (survives newProject). */
   historyPanelOpen: boolean;
+  /** Workspace (roadmap 20): which panels show, where and how big. A per-user view preference
+   *  (survives newProject; the app keeps it in browser storage). */
+  workspace: WorkspaceLayout;
   theme: Theme;
   zoom: number;
   pan: { x: number; y: number };
@@ -1237,6 +1241,14 @@ export interface EditorState {
   toggleFrame(): void;
   toggleGraphEditor(): void;
   toggleHistoryPanel(): void;
+  /** Workspaces (roadmap 20): replace the layout (normalized), show / hide / move / nudge a
+   *  panel, resize a column or the Timeline, back to the default. */
+  setWorkspace(layout: unknown): void;
+  togglePanel(id: PanelId, visible?: boolean): void;
+  movePanel(id: SidePanelId, column: WorkspaceColumn, index?: number): void;
+  nudgePanel(id: SidePanelId, by: -1 | 1): void;
+  resizeWorkspace(key: 'leftWidth' | 'rightWidth' | 'timelineHeight', px: number): void;
+  resetWorkspace(): void;
   /** Set the timeline zoom (clamped to TIMELINE_ZOOM_MIN..MAX). */
   setTimelineZoom(zoom: number): void;
   /** Step the timeline zoom along TIMELINE_ZOOM_STEPS (1 = in, -1 = out). */

@@ -15,3 +15,4 @@ export { DEFAULT_FIND_STATE, type FindState, type FindPanelQuery } from './store
 export { engineFindQuery, selectFindResults } from './slices/findSlice';
 export type { StoredChord, SavedCommand } from './store-internals';
 export { SAVED_COMMAND_PREFIX, SAVED_COMMAND_MAX_STEPS } from './slices/userCommandsSlice';
+export * from './workspace';

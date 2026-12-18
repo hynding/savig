@@ -23,6 +23,7 @@ export interface OverlayApi {
   openCodeSnippets?: () => void;
   /** Deco Fill (roadmap 20). */
   openDecoFill?: () => void;
+  openWorkspace?: () => void;
   closeOverlay: () => void;
 }
 
@@ -51,6 +52,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     ...(overlay.openPasteProperties ? { openPasteProperties: overlay.openPasteProperties } : {}),
     ...(overlay.openCodeSnippets ? { openCodeSnippets: overlay.openCodeSnippets } : {}),
     ...(overlay.openDecoFill ? { openDecoFill: overlay.openDecoFill } : {}),
+    ...(overlay.openWorkspace ? { openWorkspace: overlay.openWorkspace } : {}),
     openTemplates: overlay.openTemplates,
     openExportVideo: overlay.openExportVideo,
     openGettingStarted: overlay.openGettingStarted,

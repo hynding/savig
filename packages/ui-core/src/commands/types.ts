@@ -44,6 +44,8 @@ export type CommandCategory =
   | 'Symbols'
   | 'Scenes'
   | 'View'
+  /** Workspaces: panels and layouts (roadmap 20). */
+  | 'Window'
   | 'File'
   /** The user's saved commands (roadmap 17). */
   | 'Commands';
@@ -95,6 +97,8 @@ export interface CommandHost {
   openCodeSnippets?(): void;
   /** Deco Fill (roadmap 20): grid, brick and vine fills. Hosts without dialogs leave it out. */
   openDecoFill?(): void;
+  /** Workspaces (roadmap 20): the panel / layout dialog. */
+  openWorkspace?(): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;
