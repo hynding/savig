@@ -89,6 +89,10 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   sprite sheets. On the desktop app, WebM (VP9) and QuickTime ProRes too, with a transparent
   (alpha) option for both.
 
+**Workspace**
+- Show, hide and move panels between the left and right columns (Window › Workspace…), and drag
+  the Stage's edges to resize the columns and the Timeline. The layout is kept per browser.
+
 ## Getting started
 
 Requires Node 20+ and pnpm (CI uses pnpm 9; pnpm 10 also works).

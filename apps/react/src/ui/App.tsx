@@ -29,6 +29,10 @@ import { AssetPanel } from './components/AssetPanel/AssetPanel';
 import { LayersPanel } from './components/LayersPanel/LayersPanel';
 import { SwatchesPanel } from './components/SwatchesPanel/SwatchesPanel';
 import { HistoryPanel } from './components/HistoryPanel/HistoryPanel';
+import { Splitter } from './components/Workspace/Splitter';
+import { WorkspaceDialog } from './components/Workspace/WorkspaceDialog';
+import { useWorkspacePersistence } from './hooks/useWorkspacePersistence';
+import { workspaceViewModel, type SidePanelId } from '@savig/editor-state';
 import { FindPanel } from './components/FindPanel/FindPanel';
 import { OutlinePanel } from './components/OutlinePanel/OutlinePanel';
 import { Stage } from './components/Stage/Stage';
@@ -54,7 +58,7 @@ import { cloudConfig } from './cloud/env';
 import { useCloudSession } from './cloud/useCloudSession';
 import { setCommandCapabilities } from '@savig/ui-core';
 
-type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | 'pasteProperties' | 'codeSnippets' | 'decoFill' | null;
+type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | 'pasteProperties' | 'codeSnippets' | 'decoFill' | 'workspace' | null;
 
 // Env-derived and static for the session's lifetime (module scope, not per-render) — registers
 // the capability the `file.saveToCloud` / `file.openFromCloud` / `account.signInOut` commands
@@ -63,6 +67,24 @@ setCommandCapabilities({ cloudConfigured: cloudConfig() !== null });
 
 const GS_DISMISSED_KEY = 'savig.gettingStarted.dismissed';
 
+/** One side panel of the workspace (roadmap 20). */
+function Panel({ id }: { id: SidePanelId }) {
+  switch (id) {
+    case 'library':
+      return <AssetPanel />;
+    case 'swatches':
+      return <SwatchesPanel />;
+    case 'layers':
+      return <LayersPanel />;
+    case 'outline':
+      return <OutlinePanel />;
+    case 'history':
+      return <HistoryPanel />;
+    case 'inspector':
+      return <Inspector />;
+  }
+}
+
 export function App() {
   const nodesRef = useRef<Map<string, SVGGraphicsElement>>(new Map());
   const getNodes = useMemo(() => () => nodesRef.current, []);
@@ -70,6 +92,9 @@ export function App() {
   const previewMode = useEditor((s) => s.previewMode);
   // The motion editor graph needs more height than track rows (spec 2026-11-15-motion-editor).
   const graphOpen = useEditor((s) => s.graphEditorOpen);
+  // Workspaces (roadmap 20): which panels show, in which column and order, and their sizes.
+  const workspace = useEditor((s) => s.workspace);
+  const ws = useMemo(() => workspaceViewModel(workspace), [workspace]);
   const [overlay, setOverlay] = useState<Overlay>(null);
   // Format the Export dialog opens on: 'Export GIF…' opens it on Animated GIF.
   const [exportFormat, setExportFormat] = useState<ExportFormat>('mp4');
@@ -100,6 +125,7 @@ export function App() {
         openPasteProperties: () => setOverlay('pasteProperties'),
         openCodeSnippets: () => setOverlay('codeSnippets'),
         openDecoFill: () => setOverlay('decoFill'),
+        openWorkspace: () => setOverlay('workspace'),
         openTemplates: () => setOverlay('templates'),
         openExportVideo: (opts) => {
           setExportFormat(opts?.format ?? 'mp4');
@@ -120,6 +146,7 @@ export function App() {
   usePresetLibrary();
   useFilterPresetLibrary();
   useBrushLibrary();
+  useWorkspacePersistence();
   useUserCommands();
   useCloudSession(); // mounts the live Supabase auth session -> store.cloudUser; no-op when unconfigured
   // Real glyph metrics for editor-chrome text bboxes (selection/marquee/snap/align): the
@@ -156,7 +183,10 @@ export function App() {
   }, []);
 
   return (
-    <div className={`${styles.app} ${graphOpen ? styles.graphOpen : ''}`}>
+    <div
+      className={`${styles.app} ${graphOpen ? styles.graphOpen : ''}`}
+      style={ws.isDefault ? undefined : { gridTemplateColumns: ws.columns, ...(ws.timelineRow ? { gridTemplateRows: `auto 1fr ${graphOpen && ws.timeline ? `max(${ws.timelineRow}, min(400px, 50vh))` : ws.timelineRow}` } : {}) }}
+    >
       <section className={styles.toolbar} aria-label="Toolbar">
         <FileToolbar onOpenCloud={() => setOverlay('cloud')} />
         <TransportControls />
@@ -167,13 +197,11 @@ export function App() {
         <button aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" onClick={() => setOverlay('shortcuts')}>?</button>
         <ThemeToggle />
       </section>
-      <section className={styles.assets} aria-label="Assets">
-        <AssetPanel />
-        <SwatchesPanel />
-        <LayersPanel />
-        <OutlinePanel />
-        <HistoryPanel />
-      </section>
+      {ws.left.length > 0 && (
+        <section className={styles.assets} aria-label={ws.left.includes('library') ? 'Assets' : 'Left panels'}>
+          {ws.left.map((id) => <Panel key={id} id={id} />)}
+        </section>
+      )}
       <section className={styles.stage} aria-label="Stage">
         <DocumentTabs />
         <EditBreadcrumb />
@@ -181,14 +209,21 @@ export function App() {
         <FindPanel />
         {showGettingStarted && <GettingStarted onDismiss={dismissGettingStarted} />}
         <ToastHost />
+        {ws.left.length > 0 && <Splitter edge="left" />}
+        {ws.right.length > 0 && <Splitter edge="right" />}
+        {ws.timeline && <Splitter edge="bottom" />}
       </section>
-      <section className={styles.inspector} aria-label="Inspector">
-        <Inspector />
-      </section>
-      <section className={styles.timeline} aria-label="Timeline">
-        <SceneStrip />
-        <Timeline />
-      </section>
+      {ws.right.length > 0 && (
+        <section className={styles.inspector} aria-label={ws.right.includes('inspector') ? 'Inspector' : 'Right panels'}>
+          {ws.right.map((id) => <Panel key={id} id={id} />)}
+        </section>
+      )}
+      {ws.timeline && (
+        <section className={styles.timeline} aria-label="Timeline">
+          <SceneStrip />
+          <Timeline />
+        </section>
+      )}
       {overlay === 'palette' && <CommandPalette host={host} onClose={() => setOverlay(null)} />}
       {overlay === 'shortcuts' && <ShortcutsSheet onClose={() => setOverlay(null)} />}
       {overlay === 'about' && <AboutDialog onClose={() => setOverlay(null)} />}
@@ -198,6 +233,7 @@ export function App() {
       {overlay === 'pasteProperties' && <PastePropertiesDialog onClose={() => setOverlay(null)} />}
       {overlay === 'codeSnippets' && <CodeSnippetsDialog onClose={() => setOverlay(null)} />}
       {overlay === 'decoFill' && <DecoFillDialog onClose={() => setOverlay(null)} />}
+      {overlay === 'workspace' && <WorkspaceDialog onClose={() => setOverlay(null)} />}
       {overlay?.startsWith('shape:') && <ShapeDialog kind={overlay.slice(6) as ShapeDialogKind} onClose={() => setOverlay(null)} />}
     </div>
   );

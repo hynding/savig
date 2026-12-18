@@ -22,7 +22,7 @@ describe('chordToAccelerator', () => {
 describe('nativeMenuVM', () => {
   it('lists every visible command exactly once, grouped into menus', () => {
     const menus = nativeMenuVM(s(), { isMac: true });
-    expect(menus.map((m) => m.title)).toEqual(['File', 'Edit', 'View', 'Modify', 'Animation', 'Tools']);
+    expect(menus.map((m) => m.title)).toEqual(['File', 'Edit', 'View', 'Modify', 'Animation', 'Tools', 'Window']);
     const ids = menus.flatMap((m) => m.items).filter((i) => i !== null).map((i) => i!.id);
     const visible = COMMANDS.filter((c) => !c.visible || c.visible()).map((c) => c.id);
     expect([...ids].sort()).toEqual([...visible].sort());

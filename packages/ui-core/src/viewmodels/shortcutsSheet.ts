@@ -33,6 +33,7 @@ const CATEGORY_ORDER: CommandCategory[] = [
   'Symbols',
   'Scenes',
   'View',
+  'Window',
   'File',
   'Commands',
 ];

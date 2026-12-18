@@ -1,6 +1,6 @@
 import type { EditorState } from '@savig/editor-state';
 import { BUILTIN_MOTION_PRESETS } from '@savig/engine';
-import { selectActiveAssetId } from '@savig/editor-state';
+import { selectActiveAssetId, DEFAULT_WORKSPACE, PANEL_IDS, PANEL_TITLES } from '@savig/editor-state';
 import type { Command, KeyEvent } from './types';
 import { chordMatches } from './chord';
 import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap, canConvertTweenToFrames, canModifyShape } from './predicates';
@@ -258,6 +258,16 @@ export const COMMANDS: Command[] = [
   { id: 'view.timelineZoomIn', title: 'Zoom timeline in', category: 'View', keywords: ['timeline', 'zoom', 'frames', 'wider'], run: (c) => c.state.stepTimelineZoom(1) },
   { id: 'view.timelineZoomOut', title: 'Zoom timeline out', category: 'View', keywords: ['timeline', 'zoom', 'frames', 'narrower'], run: (c) => c.state.stepTimelineZoom(-1) },
   { id: 'view.timelineZoomReset', title: 'Reset timeline zoom', category: 'View', keywords: ['timeline', 'zoom', '100%'], run: (c) => c.state.setTimelineZoom(1) },
+  // Workspaces (roadmap 20): show / hide each panel, the layout dialog, back to the default.
+  ...PANEL_IDS.map((id): Command => ({
+    id: `window.panel.${id}`,
+    title: `Show or hide ${PANEL_TITLES[id]}`,
+    category: 'Window',
+    keywords: ['workspace', 'window', 'dock', 'hide', 'show', PANEL_TITLES[id].toLowerCase()],
+    run: (c) => c.state.togglePanel(id),
+  })),
+  { id: 'window.workspace', title: 'Workspace…', category: 'Window', keywords: ['workspace', 'layout', 'panels', 'arrange panels', 'dock', 'move panel'], run: (c) => c.host.openWorkspace?.() },
+  { id: 'window.resetWorkspace', title: 'Reset workspace', category: 'Window', when: (s) => JSON.stringify(s.workspace) !== JSON.stringify(DEFAULT_WORKSPACE), unavailableHint: 'The workspace is already the default', keywords: ['workspace', 'layout', 'default', 'restore panels'], run: (c) => c.state.resetWorkspace() },
   { id: 'shape.decoFill', title: 'Deco Fill…', category: 'Shape', keywords: ['deco', 'pattern', 'grid', 'brick', 'tile', 'vine', 'leaves', 'flowers', 'fill', 'decorate'], run: (c) => c.host.openDecoFill?.() },
   { id: 'view.codeSnippets', title: 'Code Snippets…', category: 'View', keywords: ['snippets', 'actions', 'behaviors', 'script', 'interactivity', 'drag', 'timer', 'movie clip'], run: (c) => c.host.openCodeSnippets?.() },
   { id: 'view.outline', title: 'Toggle Outline panel', category: 'View', keywords: ['outline', 'explorer', 'movie explorer', 'tree', 'document', 'navigator'], run: (c) => c.state.toggleOutlinePanel() },

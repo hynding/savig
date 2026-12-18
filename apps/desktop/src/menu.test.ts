@@ -20,6 +20,16 @@ const ctx = (isMac: boolean, recentFiles: string[] = []) => ({
 const sub = (item: MenuItemConstructorOptions) => item.submenu as MenuItemConstructorOptions[];
 
 describe('buildMenuTemplate', () => {
+  it('merges the page Window section (workspaces) into the system Window menu', () => {
+    const c = { ...ctx(true), sections: [...sections, { title: 'Window', items: [{ id: 'window.workspace', label: 'Workspace…', enabled: true }] }] };
+    const t = buildMenuTemplate(c);
+    expect(t.map((m) => m.label ?? m.role)).toEqual(['Savig', 'File', 'Edit', 'Window', 'help']);
+    const items = sub(t[3]);
+    expect(items.map((i) => i.label ?? i.role ?? i.type)).toEqual(['Workspace…', 'separator', 'minimize', 'zoom', 'separator', 'front']);
+    (items[0].click as () => void)();
+    expect(c.runCommand).toHaveBeenCalledWith('window.workspace');
+  });
+
   it('wraps the page menus with the macOS app, Window and Help menus', () => {
     const t = buildMenuTemplate(ctx(true));
     expect(t.map((m) => m.label ?? m.role)).toEqual(['Savig', 'File', 'Edit', 'windowMenu', 'help']);

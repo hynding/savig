@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { autoBakeDrivers, autoBakeSprings, autoBakeTextBreaks, autoRebakeTweens } from './autoRebake';
+import { DEFAULT_WORKSPACE } from './workspace';
 import { currentHistoryLabel, currentHistoryStep, recordHistoryStep, labelActions, DEFAULT_HISTORY_LABEL } from './historyLabels';
 import {
   createProject,
@@ -266,6 +267,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   graphEditorOpen: false,
   // History panel collapsed by default (a persistent view preference).
   historyPanelOpen: false,
+  workspace: DEFAULT_WORKSPACE,
   // Find and Replace: the query survives newProject like other panel settings.
   find: DEFAULT_FIND_STATE,
   outline: { open: false, filter: '', hidden: [] },
