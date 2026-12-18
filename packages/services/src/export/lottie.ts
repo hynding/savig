@@ -366,6 +366,7 @@ function sampleLeaf(ctx: SampleContext, leaf: InstanceLeaf, warn: Warnings): Lea
   const trim = !dash && state.trim ? { s: state.trim.start * 100, e: state.trim.end * 100, o: state.trim.offset * 360 } : null;
   if (obj.filters?.some((f) => f.enabled !== false)) warn.add(`"${obj.name}" has filters, which Lottie players do not support; they are left out.`);
 
+  if (va.shapeType === 'path' && !obj.boolean && va.style.strokeBrush) warn.add(`"${obj.name}" has an art or pattern brush, which Lottie export draws as a plain stroke.`);
   if (va.shapeType === 'path' && !obj.boolean && hasWidthProfile(va.style)) {
     const widthRings = widthStrokeAllRings(rings[0], va.style, rings.slice(1));
     return {

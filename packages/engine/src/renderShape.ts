@@ -5,7 +5,8 @@ import { paintRef } from './gradient';
 import { trimToDashAttrs } from './trim';
 import { hasWidthProfile } from './geom/widthStroke';
 import { widthStrokeD } from './geom/strokeOutline';
-import type { PathData, ResolvedGeometry, TrimValues, VectorShapeType, VectorStyle } from './types';
+import { brushStrokeSvg, type BrushSource } from './geom/artBrush';
+import type { PathData, ResolvedGeometry, StrokeBrush, TrimValues, VectorShapeType, VectorStyle } from './types';
 
 // Resolved geometry -> SVG attributes. The SINGLE definition shared by
 // renderShapeToSvg (initial/static markup) and the per-frame runtime update,
@@ -84,6 +85,7 @@ export function renderShapeToSvg(
   compoundRings?: PathData[],
   forceEvenOdd?: boolean,
   trim?: TrimValues,
+  brush?: { brush: StrokeBrush; source: BrushSource },
 ): string {
   if (shapeType === 'path') {
     if (!path || path.nodes.length === 0) return '';
@@ -93,6 +95,13 @@ export function renderShapeToSvg(
       ...((forceEvenOdd || hasRings) ? { 'fill-rule': 'evenodd' } : {}),
       ...styleToSvgAttrs(style, idScope, gradientPaint, dashOffset, trim),
     };
+    if (brush && !forceEvenOdd) {
+      // Art / pattern brush (roadmap 20): the shape keeps its fill as the wrapper's first child;
+      // the stroke draws as the brush drawing bent along the path, in its own colours.
+      for (const k of ['stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'pathLength']) delete attrs[k];
+      attrs.stroke = 'none';
+      return `<path ${attrString(attrs)}/>${brushStrokeSvg(path, brush.brush, brush.source, hasRings ? compoundRings : undefined)}`;
+    }
     if (hasWidthProfile(style) && !forceEvenOdd) {
       // Variable-width stroke: the shape keeps its fill (and stays the wrapper's first child, so
       // the runtime's `d`/fill updates still land on it); the stroke draws as a second, filled

@@ -35,6 +35,9 @@ import {
   trimToDashAttrs,
   widthStrokeD,
   scaledStrokeWidth,
+  brushSource,
+  brushStrokeDs,
+  hasStrokeBrush,
 } from '@savig/engine';
 import type { ButtonState, Camera, ObjectOverride, FilterPrimitive, Gradient, InstanceLeaf, Project, SceneObject, TextAsset, TextUnitAttrs, Value } from '@savig/engine';
 
@@ -85,6 +88,9 @@ export interface FrameItem {
    *  colour lands on the outline instead of the shape's `stroke`). */
   widthD?: string;
   widthFill?: string;
+  /** Art / pattern brush (roadmap 20): each `[data-savig-brush]` piece's `d` when the path
+   *  changes this frame. The brush keeps its drawing's colours, so no stroke paint updates. */
+  brushD?: string[];
   /** Present only for a text object with a BOUND + resolvable `textPath` (Task 2): the bound
    *  path's current-frame world-space `d` (updates the `savig-textpath-<objectId>` def) and its
    *  pathLength-normalized startOffset (updates the `<textPath>` child's attribute). Absent when
@@ -216,7 +222,13 @@ export function computeFrameForScene(
         item.geometry = geometryToSvgAttrs(shapeType, state.geometry);
       }
       // Variable-width stroke: drawn as a filled outline next to the shape (never on a boolean).
-      const profiled = asset?.kind === 'vector' && asset.shapeType === 'path' && !obj.boolean && hasWidthProfile(asset.style);
+      // Art / pattern brush (roadmap 20): the stroke draws a library drawing bent along the path.
+      const brush =
+        asset?.kind === 'vector' && asset.shapeType === 'path' && !obj.boolean && hasStrokeBrush(asset.style)
+          ? brushSource(sceneProject.assets, asset.style.strokeBrush.assetId)
+          : null;
+      const profiled = !brush && asset?.kind === 'vector' && asset.shapeType === 'path' && !obj.boolean && hasWidthProfile(asset.style);
+      const noLine = profiled || !!brush;
       if (obj.boolean) {
         // Live boolean: recompute the clipped result at this frame's time (animates with
         // the operands). World-space rings rendered as a compound evenodd `d`.
@@ -234,6 +246,7 @@ export function computeFrameForScene(
         if (framePath) {
           item.pathD = pathToD(framePath);
           if (profiled && asset?.kind === 'vector') item.widthD = widthStrokeD(framePath, asset.style);
+          if (brush && asset?.kind === 'vector' && asset.style.strokeBrush) item.brushD = brushStrokeDs(framePath, asset.style.strokeBrush, brush);
         }
       }
       // A gradient paint (baked into the initial markup as url(#…)) wins over a
@@ -249,18 +262,18 @@ export function computeFrameForScene(
       if (state.fill !== undefined && !hasFillGradient) item.fill = state.fill;
       if (state.stroke !== undefined && !hasStrokeGradient) {
         if (profiled) item.widthFill = state.stroke;
-        else item.stroke = state.stroke;
+        else if (!brush) item.stroke = state.stroke;
       }
       if (state.fillGradient !== undefined && !hasBitmapFill) item.fillGradient = state.fillGradient;
       if (state.strokeGradient !== undefined) item.strokeGradient = state.strokeGradient;
-      if (state.strokeDashoffset !== undefined && !profiled) item.strokeDashoffset = fmt(state.strokeDashoffset);
-      if (asset?.kind === 'vector' && asset.style.strokeScale && !profiled && !obj.boolean) {
+      if (state.strokeDashoffset !== undefined && !noLine) item.strokeDashoffset = fmt(state.strokeDashoffset);
+      if (asset?.kind === 'vector' && asset.style.strokeScale && !noLine && !obj.boolean) {
         const w = scaledStrokeWidth(asset.style, item.transform);
         if (w !== undefined) item.strokeWidth = fmt(w);
       }
       const hasDashPattern =
         asset?.kind === 'vector' && !!asset.style.strokeDasharray && asset.style.strokeDasharray.length > 0;
-      if (state.trim && !hasDashPattern && !profiled) {
+      if (state.trim && !hasDashPattern && !noLine) {
         const attrs = trimToDashAttrs(state.trim);
         item.strokeDasharray = attrs['stroke-dasharray'];
         item.strokeDashoffset = attrs['stroke-dashoffset']; // trim phase supersedes any dashOffsetTrack value
@@ -408,6 +421,10 @@ export function applyFrameToNodes(nodes: Map<string, Element>, items: FrameItem[
         if (item.widthD !== undefined) outline.setAttribute('d', item.widthD);
         if (item.widthFill !== undefined) outline.setAttribute('fill', item.widthFill);
       }
+    }
+    if (item.brushD !== undefined) {
+      const pieces = node.querySelectorAll('[data-savig-brush] > path');
+      item.brushD.forEach((d, i) => pieces[i]?.setAttribute('d', d));
     }
     if (item.textUnits) {
       const spans = node.querySelectorAll('tspan[data-savig-unit]');

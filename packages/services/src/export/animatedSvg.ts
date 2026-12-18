@@ -238,6 +238,16 @@ export function renderAnimatedSvgDocument(project: Project, env?: DomEnv, binari
           }
         }
 
+        // Art / pattern brush (roadmap 20): each piece's `d` follows the path (fixed vertex
+        // counts, so it interpolates).
+        const brushPieces = wrapper.querySelectorAll('[data-savig-brush] > path');
+        brushPieces.forEach((piece, i) => {
+          const bVals = seriesFor(sampled.frames, objectId, (it) => it.brushD?.[i]);
+          if (bVals[0] !== undefined && !isConstant(bVals)) {
+            appendAnim(piece, 'animate', { attributeName: 'd', values: (bVals as string[]).join(';'), ...timing });
+          }
+        });
+
         // Variable-width stroke outline (spec 2026-11-18-variable-width): its `d` follows the
         // path (vertex counts vary with the outline, so a changing skeleton steps per frame) and
         // its fill carries an animated stroke colour.

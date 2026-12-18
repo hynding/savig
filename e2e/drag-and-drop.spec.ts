@@ -13,7 +13,7 @@ const obj = (id: string, x: number, y: number, extra: Record<string, unknown> = 
 
 function dragFile(): number[] {
   const project = {
-    meta: { name: 'Drag', width: 640, height: 360, fps: 30, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.18.0' },
+    meta: { name: 'Drag', width: 640, height: 360, fps: 30, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.19.0' },
     assets: [rect],
     objects: [
       obj('slot', 400, 150, { zOrder: 0 }),

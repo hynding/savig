@@ -47,6 +47,9 @@ import {
   symbolUsesFilters,
   symbolUsesMasks,
   hasWidthProfile,
+  hasStrokeBrush,
+  brushSource,
+  brushStrokeSvg,
 } from '@savig/engine';
 import type { Asset, FilterPrimitive, InstanceLeaf, Project, SceneObject, BoxAsset, SymbolAsset, WrapRef } from '@savig/engine';
 import { MissingAssetError } from '../errors';
@@ -661,7 +664,10 @@ function renderLeaf(
     const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType, pathBox);
     const transform = (groupPrefix ? groupPrefix + ' ' : '') + buildTransform(state, anchorX, anchorY);
     // Stroke scale mode (roadmap 19): the frame-0 width, as computeFrame writes it each frame.
-    const scaledWidth = asset.style.strokeScale && !obj.boolean && !hasWidthProfile(asset.style) ? scaledStrokeWidth(asset.style, transform) : undefined;
+    // Art / pattern brush (roadmap 20): a missing drawing falls back to the plain stroke.
+    const brushSrc = asset.shapeType === 'path' && !obj.boolean && hasStrokeBrush(asset.style) ? brushSource(project.assets, asset.style.strokeBrush.assetId) : null;
+    const brush = brushSrc && asset.style.strokeBrush ? { brush: asset.style.strokeBrush, source: brushSrc } : undefined;
+    const scaledWidth = asset.style.strokeScale && !obj.boolean && !hasWidthProfile(asset.style) && !brush ? scaledStrokeWidth(asset.style, transform) : undefined;
     let shape = renderShapeToSvg(
       asset.shapeType,
       state.geometry ?? {},
@@ -673,6 +679,7 @@ function renderLeaf(
       obj.boolean ? boolRings!.slice(1) : asset.shapeType === 'path' ? asset.compoundRings : undefined,
       !!obj.boolean, // forceEvenOdd: a boolean's path always carries evenodd (holes may appear mid-animation)
       state.trim,
+      brush,
     );
     // A boolean (or morphed) path whose initial shape is empty still needs a <path> child so
     // the runtime can animate `d` once the clip is non-empty (the runtime updates
@@ -680,7 +687,9 @@ function renderLeaf(
     if (!shape && asset.shapeType === 'path' && (obj.boolean || (obj.shapeTrack && obj.shapeTrack.length > 0))) {
       shape = obj.boolean
         ? '<path fill-rule="evenodd" d=""/>'
-        : hasWidthProfile(asset.style)
+        : brush
+          ? `<path d="" stroke="none"/>${brushStrokeSvg({ nodes: [], closed: false }, brush.brush, brush.source)}`
+          : hasWidthProfile(asset.style)
           ? `<path d="" stroke="none"/><path data-savig-width="" d="" fill="${escapeAttr(asset.style.stroke)}"/>`
           : '<path d=""/>';
     }

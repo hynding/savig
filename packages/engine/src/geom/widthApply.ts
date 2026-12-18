@@ -42,6 +42,20 @@ export function applyWidthProfile(
     return { objects, assets: assets.map((a) => (a.id === asset.id ? { ...asset, style } : a)) };
   }
   if (GEOMETRY_PROPERTIES.some((k) => obj.tracks[k]?.length)) return { refused: 'animated-shape' };
+  return convertToStyledPath(objects, assets, obj, asset, style, time);
+}
+
+/** Turn rect / ellipse `obj` into a path drawing with `style` (its outline at `time`, the pivot
+ *  pinned absolute so nothing moves, a shared asset copied). The caller has refused an animated
+ *  size. Shared by width profiles and art / pattern brushes. */
+export function convertToStyledPath(
+  objects: SceneObject[],
+  assets: Asset[],
+  obj: SceneObject,
+  asset: VectorAsset,
+  style: VectorStyle,
+  time: number,
+): { objects: SceneObject[]; assets: Asset[] } {
   const src = warpSource(obj, asset, time);
   const state = sampleObject(obj, time, asset.primitive);
   const { anchorX, anchorY } = resolveAnchor(obj, state, asset.shapeType);

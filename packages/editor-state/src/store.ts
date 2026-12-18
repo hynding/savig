@@ -43,7 +43,7 @@ import {
 import { defaultScale9, normalizeScale9, pencilStroke, type Scale9Grid } from '@savig/engine';
 import { canWiggle, isModifierTarget, isTextAnimator, TEXT_ANIMATOR_PRESETS, withModifier, computeProjectDuration, type TextAnimator } from '@savig/engine';
 import { applyMotionPreset, findMotionPreset, presetFromObject, mergePresets, readPresetPack, createPresetPack, interpolate, splitEasing, type Keyframe as ScalarKeyframe } from '@savig/engine';
-import { applyEraser, applyLassoCut, lassoArea, lassoTouchesBox, isExposedAt, isRenderHidden, applyPaintBucket, applyWarp, applyPerspective, applyTrace, applyWidthProfile, isBlendMode, isBoxAsset, withoutFrameKey, pathBounds, pathBoundsRings, identityCorrespondence, primitivePathFromSpec, symbolContains, isLockedInTree, symbolEffectiveDuration, normalizeTrim, normalizeRepeat, TRIM_TRACK_KEYS, REPEAT_DEFAULTS, cutPath, computeOutlineStrokeEffect, computeBlendSteps, materializeBlendStep } from '@savig/engine';
+import { applyEraser, applyLassoCut, lassoArea, lassoTouchesBox, isExposedAt, isRenderHidden, applyPaintBucket, applyWarp, applyPerspective, applyTrace, applyWidthProfile, applyStrokeBrush, isBlendMode, isBoxAsset, withoutFrameKey, pathBounds, pathBoundsRings, identityCorrespondence, primitivePathFromSpec, symbolContains, isLockedInTree, symbolEffectiveDuration, normalizeTrim, normalizeRepeat, TRIM_TRACK_KEYS, REPEAT_DEFAULTS, cutPath, computeOutlineStrokeEffect, computeBlendSteps, materializeBlendStep } from '@savig/engine';
 import type {
   History,
   AnimatableProperty,
@@ -1221,6 +1221,34 @@ export const store = createStore<EditorState>((set, get) => labelActions({
       return;
     }
     if (r.assets === project.assets && r.objects === selectActiveObjects(s)) return; // nothing to clear
+    get().commit({ ...withSceneObjects(project, scope, r.objects), assets: r.assets });
+  },
+  setStrokeBrush(brush) {
+    const s = get();
+    const id = s.selectedObjectId;
+    if (!id || s.selectedObjectIds.length !== 1) {
+      s.pushToast('info', 'Select one shape or path to give its stroke a brush.');
+      return;
+    }
+    const project = s.history.present;
+    const time = snapToFrame(s.time, project.meta.fps);
+    const scope = selectActiveScope(s);
+    const r = applyStrokeBrush(selectActiveObjects(s), project.assets, id, brush, time);
+    if ('refused' in r) {
+      const why: Record<typeof r.refused, string> = {
+        'not-a-drawing': 'Art and pattern brushes work on one shape or path.',
+        locked: 'That shape is locked.',
+        'live-boolean': "Live boolean results can't take a brush.",
+        'no-stroke': 'Give the shape a stroke first.',
+        'animated-shape': "Shapes with an animated size can't take a brush.",
+        'bad-brush': 'Choose a symbol and Art or Pattern.',
+        'no-drawing': 'That symbol has nothing to draw with.',
+        self: "A drawing can't be its own brush.",
+      };
+      s.pushToast('info', why[r.refused]);
+      return;
+    }
+    if (r.assets === project.assets && r.objects === selectActiveObjects(s)) return;
     get().commit({ ...withSceneObjects(project, scope, r.objects), assets: r.assets });
   },
   setPropertyModifier(property, patch) {

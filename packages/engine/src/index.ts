@@ -41,6 +41,8 @@ export * from './geom/eraser';
 export * from './geom/lasso';
 export * from './geom/strokeOutline';
 export * from './geom/widthStroke';
+export * from './geom/artBrush';
+export * from './geom/strokeBrushApply';
 export * from './geom/widthApply';
 export * from './morph/resample';
 export * from './morph/align';

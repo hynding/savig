@@ -48,6 +48,7 @@ import type { TracedRegion,
   TextSpanStyle,
   ButtonState,
   WidthPreset,
+  StrokeBrush,
   CameraAxis,
   CameraPose,
   AnimatableProperty,
@@ -736,6 +737,9 @@ export interface InspectorSingleVM {
   /** Variable-width stroke (spec 2026-11-18-variable-width): which preset the selected drawing's
    *  width profile matches ('custom' when edited with the Width tool), or null for non-drawings. */
   widthPreset: WidthPreset | 'custom' | null;
+  /** Art / pattern brush (roadmap 20) for a drawing: its brush (null = plain stroke) and the
+   *  library symbols it can draw with. Null for non-drawings. */
+  strokeBrush: { brush: StrokeBrush | null; choices: { id: string; name: string }[] } | null;
   /** This object's behaviors (M9) — absent `obj.behaviors` reads as `[]`. */
   behaviors: Behavior[];
   /** Every scene in the project — for a `gotoScene` action's `sceneId` select. */
@@ -1269,6 +1273,12 @@ export function inspectorViewModel(s: EditorState): InspectorVM {
     autoKey: s.autoKey,
     warp: vector ? { mode: s.warpMode, pins: obj?.pinWarp?.pins.length ?? 0 } : null,
     widthPreset: vector ? widthPresetOf(vector.style.widthProfile) : null,
+    strokeBrush: vector
+      ? {
+          brush: vector.style.strokeBrush ?? null,
+          choices: assets.filter((a) => a.kind === 'symbol' && !a.button).map((a) => ({ id: a.id, name: a.name })),
+        }
+      : null,
     behaviors: obj.behaviors ?? [],
     scenes: scenesVM,
     behaviorTargets,
@@ -1316,6 +1326,7 @@ export function inspectorIntents(store: InspectorStore) {
     traceBitmap: (objectId: string, regions: TracedRegion[]) => s().traceBitmap(objectId, regions),
     swapBitmap: (objectId: string, imageId: string) => s().swapBitmap(objectId, imageId),
     setBitmapSmoothing: (imageId: string, smoothing: boolean) => s().setBitmapSmoothing(imageId, smoothing),
+    setStrokeBrush: (brush: StrokeBrush | null) => s().setStrokeBrush(brush),
     setWidthPreset: (preset: WidthPreset) => s().setWidthProfile(WIDTH_PRESETS[preset].map((st) => ({ ...st }))),
     setAnchor: (anchorX: number, anchorY: number) => s().setAnchor(anchorX, anchorY),
     duplicateSelected: () => s().duplicateSelected(),

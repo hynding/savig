@@ -84,7 +84,7 @@ describe('desktop integration', () => {
     stop = startDesktopIntegration(bridge, () => Promise.resolve());
     await flush();
     expect(useEditor.getState().history.present.meta.name).toBe('Launched');
-    expect(useEditor.getState().documentFile).toMatchObject({ name: 'Launched.savig', path: '/d/Launched.savig', format: '13.18.0' });
+    expect(useEditor.getState().documentFile).toMatchObject({ name: 'Launched.savig', path: '/d/Launched.savig', format: '13.19.0' });
     expect(bridge.askToSaveChanges).not.toHaveBeenCalled();
   });
 

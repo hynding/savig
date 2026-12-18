@@ -18,6 +18,7 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   Brush (pressure taper; Symmetry mirror / rotate / kaleidoscope copies), Spray Brush, Text, Eyedropper,
   Paint Bucket, Eraser and Width (variable-width strokes) tools, and Deco fills (grid, brick
   or vine of a symbol through the artboard or a shape).
+- Art and pattern brushes: a stroke draws a library symbol stretched or repeated along its path.
 - Fills and strokes with solid colors or linear / radial gradients, dashes, trim paths,
   repeaters, outline stroke, boolean operations (union / subtract / intersect / exclude).
 - Break Apart (Ctrl/Cmd+B: groups ungroup, symbol instances become editable copies, text splits

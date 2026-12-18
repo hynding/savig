@@ -13,7 +13,7 @@ const obj = (id: string, x: number, y: number, extra: Record<string, unknown> = 
 
 function file(): number[] {
   const project = {
-    meta: { name: 'Looks', width: 640, height: 360, fps: 30, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.18.0' },
+    meta: { name: 'Looks', width: 640, height: 360, fps: 30, duration: 1, durationMode: 'manual', loop: false, version: 13, format: '13.19.0' },
     assets: [rect],
     objects: [obj('box', 80, 120), obj('spinner', 360, 120, { zOrder: 1 })],
     interactions: {

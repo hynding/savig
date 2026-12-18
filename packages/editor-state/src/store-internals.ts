@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode, DecoKind, DecoGridOptions, DecoVineOptions } from '@savig/engine';
+import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode, DecoKind, DecoGridOptions, DecoVineOptions, StrokeBrush } from '@savig/engine';
 import type {
   AnimatableProperty,
   BoneSpec,
@@ -1355,6 +1355,10 @@ export interface EditorState {
    *  profile (null or [] clears it). A rect / ellipse becomes a path first. Refusals toast. One
    *  undo step. */
   setWidthProfile(profile: WidthStop[] | null): void;
+  /** Art / pattern brush (roadmap 20): draw the selected drawing's stroke with a library symbol
+   *  bent along it (null clears). A rect / ellipse becomes a path first. Refusals toast. One undo
+   *  step. */
+  setStrokeBrush(brush: StrokeBrush | null): void;
   setPenDrafting(drafting: boolean): void;
   requestCancelPen(): void;
   correspondenceEditing: boolean;
