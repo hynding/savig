@@ -14,6 +14,7 @@ import {
   renderFramePng,
   renderGif,
   renderSpriteSheet,
+  renderTextureAtlas,
   renderAnimatedImage,
   renderVideo,
   renderFrameSequence,
@@ -81,6 +82,11 @@ Commands:
                                (ProRes); --transparent keeps alpha (webm / mov), --fps, --width.
   frames <file> -o dir|out.zip One image per frame (name_0001.png …) in a new folder or a
                                zip. --format png|svg, --fps n, --width px, --from n, --to n.
+  atlas <file> -o out.zip      Texture atlas of library symbols (zip: png + TexturePacker JSON,
+                               one animation per symbol, frames trimmed, repeats stored once).
+                               --symbols a,b (ids or names; default all), --fps n, --scale n,
+                               --padding px (default 2), --max-size px (default 4096), --pot,
+                               --no-trim, --no-dedupe.
   export <file> -o out --format <format>
                                html (zip with index.html + runtime), svg (SMIL), css-svg,
                                static-svg, lottie (.json), sprite-sheet (zip: png + atlas),
@@ -128,6 +134,13 @@ const OPTIONS = {
   every: { type: 'string' },
   length: { type: 'string' },
   mute: { type: 'boolean' },
+  symbols: { type: 'string' },
+  scale: { type: 'string' },
+  padding: { type: 'string' },
+  'max-size': { type: 'string' },
+  pot: { type: 'boolean' },
+  'no-trim': { type: 'boolean' },
+  'no-dedupe': { type: 'boolean' },
   visible: { type: 'boolean' },
   json: { type: 'boolean' },
   check: { type: 'boolean' },
@@ -392,6 +405,29 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
       const project = preview(load(file, true).project, opts);
       const png = renderFramePng(project, num(opts, 'time', 0)!, { width: num(opts, 'width', 960), region: region(opts), background: opts.background });
       write(out, png, io);
+      return 0;
+    }
+    case 'atlas': {
+      const out = needOutput(opts, 'atlas');
+      const { project } = load(file, true);
+      try {
+        const atlas = renderTextureAtlas(project, {
+          symbols: opts.symbols?.split(',').map((x) => x.trim()).filter(Boolean),
+          fps: num(opts, 'fps'),
+          scale: num(opts, 'scale'),
+          padding: num(opts, 'padding'),
+          maxSize: num(opts, 'max-size'),
+          powerOfTwo: !!opts.pot,
+          trim: !opts['no-trim'],
+          dedupe: !opts['no-dedupe'],
+        });
+        write(out, atlas.zip(), io);
+        const n = atlas.plan.clips.length;
+        io.out(`${n} symbol${n === 1 ? '' : 's'}, ${atlas.frameCount} frame${atlas.frameCount === 1 ? '' : 's'} (${atlas.uniqueCount} distinct) in a ${atlas.width}×${atlas.height}px atlas\n`);
+        for (const w of atlas.warnings) io.err(`warning: ${w}\n`);
+      } catch (e) {
+        throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
+      }
       return 0;
     }
     case 'sheet': {

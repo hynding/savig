@@ -54,6 +54,15 @@ describe('mcp export tools (roadmap 17)', () => {
     expect(image(w)!.mimeType).toBe('image/webp');
   });
 
+  it('render_texture_atlas saves the zip with path', () => {
+    const s = session();
+    expect(run(s, 'create_symbol', { objectIds: ['r'], name: 'Mover' }).isError).toBeFalsy();
+    const r = run(s, 'render_texture_atlas', { symbols: ['Mover'], path: join(dir, 'atlas.zip') });
+    expect(r.isError, textOf(r)).toBeFalsy();
+    expect(textOf(r)).toContain('saved to');
+    expect(Object.keys(unzipSync(new Uint8Array(readFileSync(join(dir, 'atlas.zip'))))).sort()).toEqual(['Demo.json', 'Demo.png']);
+  });
+
   it('render_frames writes a new folder or a zip, never over existing frames', () => {
     const s = session();
     const r = run(s, 'render_frames', { path: join(dir, 'frames'), width: 20 });

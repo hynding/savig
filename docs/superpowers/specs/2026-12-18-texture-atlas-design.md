@@ -33,7 +33,7 @@ default 4096), trim (default on), store identical frames once (default on), powe
   unique clip names, limits), `isolatedSymbolProject` (an artboard the size of the capture box
   holding one instance of the symbol whose origin sits at the box corner, so frame t of the
   project is frame t of the symbol), `buildTextureAtlas` (trim, dedupe by hash + byte compare,
-  shelf packing over several bin widths keeping the smallest area, PNG + JSON) and
+  shelf packing over several bin widths keeping the squarest result (then the smallest area), PNG + JSON) and
   `zipTextureAtlas`.
 - The capture box is the symbol's drawn box over all its frame times
   (`interaction` `symbolAnimationBox`, built on `sceneContentAABB`) plus a margin of 10 % (at
@@ -48,4 +48,8 @@ default 4096), trim (default on), store identical frames once (default on), powe
 ## Slices
 
 1. Editor: packer, dialog, `file.exportTextureAtlas` command (only available with symbols).
-2. Agents: `@savig/core/node` `renderTextureAtlas`, CLI `savig atlas`, MCP `render_texture_atlas`.
+2. Agents: `@savig/core/node` `renderTextureAtlas` (symbols by id or library name, frames from
+   resvg on a transparent background), CLI `savig atlas` (`--symbols`, `--fps`, `--scale`,
+   `--padding`, `--max-size`, `--pot`, `--no-trim`, `--no-dedupe`), MCP `render_texture_atlas`
+   (returns the PNG and the JSON; with `path`, saves the zip inside the MCP folder sandbox).
+   No `describe` / `validate` change: an atlas is an export, not part of the document.

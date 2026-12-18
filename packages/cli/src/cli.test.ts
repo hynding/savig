@@ -136,6 +136,29 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     expect(cli('frames', doc, '-o', join(dir, 'x'), '--format', 'jpeg').code).toBe(2);
   });
 
+  it('atlas packs library symbols into a zip, by name, and refuses unknown symbols', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'savig-cli-'));
+    const doc = join(dir, 'sym.json');
+    writeFileSync(doc, JSON.stringify({
+      meta: { name: 'Sprites', width: 200, height: 100, fps: 4 },
+      symbols: [
+        { id: 'spin', name: 'Spin', objects: [{ type: 'rect', id: 'r', x: 0, y: 0, width: 20, height: 10, animate: { rotation: [{ t: 0, value: 0 }, { t: 1, value: 90 }] } }] },
+        { id: 'dot', name: 'Dot', objects: [{ type: 'ellipse', id: 'e', x: 0, y: 0, width: 10, height: 10 }] },
+      ],
+      scenes: [{ name: 'One', duration: 1, objects: [{ type: 'instance', id: 'i', symbol: 'spin' }] }],
+    }));
+    const r = cli('atlas', doc, '-o', join(dir, 'a.zip'), '--scale', '2', '--pot');
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(/2 symbols, 5 frames \(\d+ distinct\) in a \d+×\d+px atlas/);
+    const files = unzipSync(new Uint8Array(readFileSync(join(dir, 'a.zip'))));
+    const atlas = JSON.parse(new TextDecoder().decode(files['Sprites.json']));
+    expect(Object.keys(atlas.animations)).toEqual(['Spin', 'Dot']);
+    expect(atlas.meta.size.w & (atlas.meta.size.w - 1)).toBe(0);
+    expect(cli('atlas', doc, '-o', join(dir, 'b.zip'), '--symbols', 'Dot').out).toMatch(/1 symbol, 1 frame \(/);
+    expect(cli('atlas', doc, '-o', join(dir, 'c.zip'), '--symbols', 'Nope').err).toMatch(/no library symbol with id or name "Nope"/);
+    expect(cli('atlas', doc).err).toMatch(/atlas needs -o <file>/);
+  });
+
   it('exports every format', () => {
     const { dir, doc } = setup();
     const outs: Record<string, string> = { html: 'b.zip', svg: 'a.svg', 'css-svg': 'c.svg', 'static-svg': 's.svg', lottie: 'l.json', 'sprite-sheet': 'sp.zip' };
