@@ -31,7 +31,25 @@ not part of the document or its undo history, and the app keeps it in browser st
 
 ## Saved and preset layouts (slice 2)
 
-See the slice-2 plan.
+- Built-in presets in `WORKSPACE_PRESETS` (editor-state `workspace.ts`): **Essentials** (the
+  default layout), **Animator** (Layers, Library and History on the left, a 360 px Timeline),
+  **Designer** (Library and Swatches left, Inspector and Layers right, a 140 px Timeline) and
+  **Minimal** (only the Stage, Inspector and Timeline). Each is stored already normalized.
+- Named layouts: `SavedWorkspace {name, layout}`. Names are trimmed, single-spaced, at most 60
+  characters and unique ignoring case (saving an existing name replaces it in place); at most 30
+  are kept. `normalizeSavedWorkspaces` cleans a stored list.
+- Store: `savedWorkspaces` plus `applyWorkspacePreset`, `saveWorkspaceAs`, `applySavedWorkspace`,
+  `deleteSavedWorkspace`, `setSavedWorkspaces`. The app keeps the list in localStorage under
+  `savig-workspaces` (the current layout stays under `savig-workspace`).
+- Workspace dialog: a **Layout** picker (presets, then saved layouts; "Custom" when the layout
+  matches none), a name field with **Save workspace**, and a delete button per saved layout.
+  `matchingWorkspace` decides which entry the current layout equals.
+- Commands: `window.preset.<id>` ("Animator workspace" and so on) in the Window category, so they
+  also appear in the desktop Window menu. Saved layouts are applied from the dialog.
+- Fix from slice 1: `normalizeWorkspace` kept dropping hidden side panels from `hidden`, so they
+  came back after a reload; `hidden` is now deduplicated on its own.
+- Workspaces are a per-user editor preference, not part of a document, so there is no format
+  change and no agent tool (agents build documents, not editor layouts).
 
 ## Agents
 

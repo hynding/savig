@@ -51,8 +51,8 @@ const SIDE: readonly SidePanelId[] = PANEL_IDS.filter((p): p is SidePanelId => p
 const clamp = (v: unknown, [lo, hi]: readonly [number, number], dflt: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : dflt;
 
-/** A well-formed layout from anything (stored JSON, a preset): unknown panels dropped, each panel
- *  in exactly one place, a side panel missing everywhere put back in its default column, sizes
+/** A well-formed layout from anything (stored JSON, a preset): unknown panels dropped, each side
+ *  panel in exactly one column (hidden or not), a side panel missing everywhere put back in its default column, sizes
  *  clamped. */
 export function normalizeWorkspace(raw: unknown): WorkspaceLayout {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -61,7 +61,8 @@ export function normalizeWorkspace(raw: unknown): WorkspaceLayout {
     (Array.isArray(v) ? v : []).filter((p): p is SidePanelId => SIDE.includes(p as SidePanelId) && !seen.has(p as PanelId) && !!seen.add(p as PanelId));
   const left = list(r.left);
   const right = list(r.right);
-  const hidden = (Array.isArray(r.hidden) ? r.hidden : []).filter((p): p is PanelId => (PANEL_IDS as readonly string[]).includes(p as string) && !seen.has(p as PanelId) && !!seen.add(p as PanelId));
+  // A hidden side panel keeps its column place, so `hidden` is deduped on its own.
+  const hidden = [...new Set(Array.isArray(r.hidden) ? r.hidden : [])].filter((p): p is PanelId => (PANEL_IDS as readonly string[]).includes(p as string));
   for (const p of SIDE) {
     if (seen.has(p)) continue;
     if (DEFAULT_WORKSPACE.right.includes(p)) right.push(p);
@@ -136,4 +137,95 @@ export function workspaceViewModel(layout: WorkspaceLayout): WorkspaceViewModel 
     timelineRow: !timeline ? '0px' : layout.timelineHeight !== DEFAULT_WORKSPACE.timelineHeight ? `${layout.timelineHeight}px` : null,
     isDefault: JSON.stringify(layout) === JSON.stringify(DEFAULT_WORKSPACE),
   };
+}
+
+// ---- Slice 2: preset and saved layouts ------------------------------------------------------
+
+export type WorkspacePresetId = 'essentials' | 'animator' | 'designer' | 'minimal';
+
+export interface WorkspacePreset {
+  id: WorkspacePresetId;
+  name: string;
+  description: string;
+  layout: WorkspaceLayout;
+}
+
+/** Built-in layouts. Essentials is the default layout. */
+export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
+  { id: 'essentials', name: 'Essentials', description: 'Every panel, the Inspector on the right', layout: DEFAULT_WORKSPACE },
+  {
+    id: 'animator',
+    name: 'Animator',
+    description: 'A tall Timeline with Layers and History beside the Stage',
+    layout: { left: ['layers', 'library', 'history'], right: ['inspector', 'swatches', 'outline'], hidden: ['swatches', 'outline'], leftWidth: 220, rightWidth: 260, timelineHeight: 360 },
+  },
+  {
+    id: 'designer',
+    name: 'Designer',
+    description: 'Library and Swatches on the left, Inspector and Layers on the right, a short Timeline',
+    layout: { left: ['library', 'swatches', 'outline', 'history'], right: ['inspector', 'layers'], hidden: ['outline', 'history'], leftWidth: 220, rightWidth: 280, timelineHeight: 140 },
+  },
+  {
+    id: 'minimal',
+    name: 'Minimal',
+    description: 'Only the Stage, the Inspector and the Timeline',
+    layout: { left: ['library', 'swatches', 'layers', 'outline', 'history'], right: ['inspector'], hidden: ['library', 'swatches', 'layers', 'outline', 'history'], leftWidth: 220, rightWidth: 260, timelineHeight: 160 },
+  },
+];
+
+export function workspacePreset(id: string): WorkspacePreset | undefined {
+  return WORKSPACE_PRESETS.find((p) => p.id === id);
+}
+
+/** A layout the user saved under a name. */
+export interface SavedWorkspace {
+  name: string;
+  layout: WorkspaceLayout;
+}
+
+export const MAX_SAVED_WORKSPACES = 30;
+const NAME_MAX = 60;
+
+const cleanName = (name: unknown): string => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '');
+const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+const sameLayout = (a: WorkspaceLayout, b: WorkspaceLayout) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A well-formed saved list from anything (stored JSON): named entries only, names unique (case
+ *  ignored, first wins), layouts normalized, at most MAX_SAVED_WORKSPACES. */
+export function normalizeSavedWorkspaces(raw: unknown): SavedWorkspace[] {
+  const out: SavedWorkspace[] = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const name = cleanName((item as { name?: unknown } | null)?.name);
+    if (!name || out.some((w) => sameName(w.name, name))) continue;
+    out.push({ name, layout: normalizeWorkspace((item as { layout?: unknown }).layout) });
+    if (out.length >= MAX_SAVED_WORKSPACES) break;
+  }
+  return out;
+}
+
+/** Save `layout` under `name`, replacing an entry of the same name (case ignored) in place.
+ *  A blank name changes nothing. */
+export function saveNamedWorkspace(list: readonly SavedWorkspace[], name: string, layout: WorkspaceLayout): SavedWorkspace[] {
+  const n = cleanName(name);
+  if (!n) return [...list];
+  const entry = { name: n, layout: normalizeWorkspace(layout) };
+  const i = list.findIndex((w) => sameName(w.name, n));
+  if (i >= 0) return list.map((w, j) => (j === i ? entry : w));
+  return [...list, entry].slice(-MAX_SAVED_WORKSPACES);
+}
+
+export function deleteNamedWorkspace(list: readonly SavedWorkspace[], name: string): SavedWorkspace[] {
+  return list.filter((w) => !sameName(w.name, name));
+}
+
+export function findNamedWorkspace(list: readonly SavedWorkspace[], name: string): SavedWorkspace | undefined {
+  return list.find((w) => sameName(w.name, name));
+}
+
+/** The preset or saved layout the current layout equals, if any (presets first). */
+export function matchingWorkspace(layout: WorkspaceLayout, saved: readonly SavedWorkspace[]): { kind: 'preset'; id: WorkspacePresetId; name: string } | { kind: 'saved'; name: string } | null {
+  const preset = WORKSPACE_PRESETS.find((p) => sameLayout(normalizeWorkspace(p.layout), layout));
+  if (preset) return { kind: 'preset', id: preset.id, name: preset.name };
+  const own = saved.find((w) => sameLayout(w.layout, layout));
+  return own ? { kind: 'saved', name: own.name } : null;
 }

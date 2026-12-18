@@ -268,6 +268,7 @@ export const store = createStore<EditorState>((set, get) => labelActions({
   // History panel collapsed by default (a persistent view preference).
   historyPanelOpen: false,
   workspace: DEFAULT_WORKSPACE,
+  savedWorkspaces: [],
   // Find and Replace: the query survives newProject like other panel settings.
   find: DEFAULT_FIND_STATE,
   outline: { open: false, filter: '', hidden: [] },

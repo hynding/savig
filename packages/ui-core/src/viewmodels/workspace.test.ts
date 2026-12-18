@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WORKSPACE, movePanel, togglePanel } from '@savig/editor-state';
-import { workspaceDialogViewModel } from './workspace';
+import { DEFAULT_WORKSPACE, movePanel, resizeWorkspace, saveNamedWorkspace, togglePanel } from '@savig/editor-state';
+import { parseWorkspaceLayoutValue, workspaceDialogViewModel } from './workspace';
 import { COMMANDS } from '../commands/registry';
 
 describe('workspace dialog view model', () => {
@@ -15,8 +15,20 @@ describe('workspace dialog view model', () => {
     expect(moved.rows.at(-1)!.visible).toBe(false);
   });
 
-  it('registers Window commands for every panel, the dialog and reset', () => {
+  it('registers Window commands for every panel, every preset, the dialog and reset', () => {
     const ids = COMMANDS.filter((c) => c.category === 'Window').map((c) => c.id);
-    expect(ids).toEqual(['window.panel.library', 'window.panel.swatches', 'window.panel.layers', 'window.panel.outline', 'window.panel.history', 'window.panel.inspector', 'window.panel.timeline', 'window.workspace', 'window.resetWorkspace']);
+    expect(ids).toEqual(['window.panel.library', 'window.panel.swatches', 'window.panel.layers', 'window.panel.outline', 'window.panel.history', 'window.panel.inspector', 'window.panel.timeline', 'window.preset.essentials', 'window.preset.animator', 'window.preset.designer', 'window.preset.minimal', 'window.workspace', 'window.resetWorkspace']);
+  });
+
+  it('lists presets then saved layouts and marks the current one', () => {
+    const wide = resizeWorkspace(DEFAULT_WORKSPACE, 'rightWidth', 400);
+    const saved = saveNamedWorkspace([], 'Wide', wide);
+    expect(workspaceDialogViewModel(DEFAULT_WORKSPACE, saved)).toMatchObject({ current: 'preset:essentials', saved: ['Wide'] });
+    const vm = workspaceDialogViewModel(wide, saved);
+    expect(vm.layouts.map((l) => l.value)).toEqual(['preset:essentials', 'preset:animator', 'preset:designer', 'preset:minimal', 'saved:Wide']);
+    expect(vm.current).toBe('saved:Wide');
+    expect(workspaceDialogViewModel(resizeWorkspace(wide, 'rightWidth', 300), saved).current).toBe('');
+    expect(parseWorkspaceLayoutValue('saved:a:b')).toEqual({ kind: 'saved', key: 'a:b' });
+    expect(parseWorkspaceLayoutValue('')).toBeNull();
   });
 });

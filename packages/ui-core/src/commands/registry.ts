@@ -1,6 +1,6 @@
 import type { EditorState } from '@savig/editor-state';
 import { BUILTIN_MOTION_PRESETS } from '@savig/engine';
-import { selectActiveAssetId, DEFAULT_WORKSPACE, PANEL_IDS, PANEL_TITLES } from '@savig/editor-state';
+import { selectActiveAssetId, DEFAULT_WORKSPACE, PANEL_IDS, PANEL_TITLES, WORKSPACE_PRESETS } from '@savig/editor-state';
 import type { Command, KeyEvent } from './types';
 import { chordMatches } from './chord';
 import { canAlign, canDistribute, canBool, canGroup, canUngroup, canCreateSymbol, canOutlineStroke, canShapeBuilder, canBlend, canCreateMask, canReleaseMask, canUnmask, selectedIsMask, canAddFilter, hasFrameLayerTarget, hasShapeTweenAtPlayhead, canAddShapeHint, hasShapeHintsAtPlayhead, canAttachToBone, canDetachFromBone, canBindSkin, canUnbindSkin, hasSelection, vectorSelected, canWarp, canTraceBitmap, canConvertTweenToFrames, canModifyShape } from './predicates';
@@ -265,6 +265,13 @@ export const COMMANDS: Command[] = [
     category: 'Window',
     keywords: ['workspace', 'window', 'dock', 'hide', 'show', PANEL_TITLES[id].toLowerCase()],
     run: (c) => c.state.togglePanel(id),
+  })),
+  ...WORKSPACE_PRESETS.map((p): Command => ({
+    id: `window.preset.${p.id}`,
+    title: `${p.name} workspace`,
+    category: 'Window',
+    keywords: ['workspace', 'layout', 'preset', p.id],
+    run: (c) => c.state.applyWorkspacePreset(p.id),
   })),
   { id: 'window.workspace', title: 'Workspace…', category: 'Window', keywords: ['workspace', 'layout', 'panels', 'arrange panels', 'dock', 'move panel'], run: (c) => c.host.openWorkspace?.() },
   { id: 'window.resetWorkspace', title: 'Reset workspace', category: 'Window', when: (s) => JSON.stringify(s.workspace) !== JSON.stringify(DEFAULT_WORKSPACE), unavailableHint: 'The workspace is already the default', keywords: ['workspace', 'layout', 'default', 'restore panels'], run: (c) => c.state.resetWorkspace() },

@@ -92,6 +92,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 **Workspace**
 - Show, hide and move panels between the left and right columns (Window › Workspace…), and drag
   the Stage's edges to resize the columns and the Timeline. The layout is kept per browser.
+- Preset layouts (Essentials, Animator, Designer, Minimal) and your own named layouts, saved and
+  applied from the Workspace dialog or the Window menu.
 
 ## Getting started
 

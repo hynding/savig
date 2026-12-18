@@ -6,7 +6,7 @@ import { snapToFrame, newId, PENCIL_MODES, frameDrawingsInSpan, isLockedInTree, 
 import type { SceneObject } from '@savig/engine';
 import { SYMBOL_EDIT_TOOLS, TIMELINE_ZOOM_MAX, TIMELINE_ZOOM_MIN, TIMELINE_ZOOM_STEPS, type SliceCreator } from '../store-internals';
 import { selectActiveObjects, selectEditDuration } from '../selectors';
-import { DEFAULT_WORKSPACE, movePanel, normalizeWorkspace, nudgePanel, resizeWorkspace, togglePanel } from '../workspace';
+import { DEFAULT_WORKSPACE, deleteNamedWorkspace, findNamedWorkspace, movePanel, normalizeSavedWorkspaces, normalizeWorkspace, nudgePanel, resizeWorkspace, saveNamedWorkspace, togglePanel, workspacePreset } from '../workspace';
 
 /** Hidden itself or under a hidden group. */
 function isHiddenInTree(o: SceneObject, byId: Map<string, SceneObject>): boolean {
@@ -20,7 +20,7 @@ function isHiddenInTree(o: SceneObject, byId: Map<string, SceneObject>): boolean
 
 type TransportPrefsKeys =
   | 'seek' | 'setPlaying' | 'toggleAutoKey' | 'toggleSnap' | 'setSnapEnabled'
-  | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setWorkspace' | 'togglePanel' | 'movePanel' | 'nudgePanel' | 'resizeWorkspace' | 'resetWorkspace' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
+  | 'toggleGrid' | 'setGridSize' | 'toggleFrame' | 'toggleGraphEditor' | 'toggleHistoryPanel' | 'setWorkspace' | 'togglePanel' | 'movePanel' | 'nudgePanel' | 'resizeWorkspace' | 'resetWorkspace' | 'applyWorkspacePreset' | 'saveWorkspaceAs' | 'applySavedWorkspace' | 'deleteSavedWorkspace' | 'setSavedWorkspaces' | 'setTimelineZoom' | 'stepTimelineZoom' | 'toggleOnionSkin' | 'setEditMultipleFrames' | 'setMultiFrameRange' | 'selectFramesInRange' | 'stepFrame' | 'setTheme'
   | 'setZoom' | 'setPan' | 'setActiveTool' | 'setPolygonSides' | 'setStarPoints'
   | 'setStarInnerRatio' | 'setPrimitiveCornerRadius' | 'setBrushSize' | 'setBrushSmoothing'
   | 'setBrushTaperIn' | 'setBrushTaperOut' | 'setBrushSymmetry' | 'setBrushUsePressure' | 'setPencilMode' | 'setPencilWidth' | 'setPencilColor' | 'setBucketColor' | 'setInkColor' | 'setInkWidth' | 'setEraserSize' | 'setLassoMode'
@@ -77,6 +77,26 @@ export const createTransportPrefsSlice: SliceCreator<TransportPrefsKeys> = (set,
   },
   resetWorkspace() {
     set({ workspace: DEFAULT_WORKSPACE });
+  },
+  applyWorkspacePreset(id) {
+    const preset = workspacePreset(id);
+    if (preset) get().setWorkspace(preset.layout);
+  },
+  saveWorkspaceAs(name) {
+    const next = saveNamedWorkspace(get().savedWorkspaces, name, get().workspace);
+    if (JSON.stringify(next) !== JSON.stringify(get().savedWorkspaces)) set({ savedWorkspaces: next });
+  },
+  applySavedWorkspace(name) {
+    const w = findNamedWorkspace(get().savedWorkspaces, name);
+    if (w) get().setWorkspace(w.layout);
+  },
+  deleteSavedWorkspace(name) {
+    const next = deleteNamedWorkspace(get().savedWorkspaces, name);
+    if (next.length !== get().savedWorkspaces.length) set({ savedWorkspaces: next });
+  },
+  setSavedWorkspaces(list) {
+    const next = normalizeSavedWorkspaces(list);
+    if (JSON.stringify(next) !== JSON.stringify(get().savedWorkspaces)) set({ savedWorkspaces: next });
   },
   setTimelineZoom(zoom) {
     if (!Number.isFinite(zoom)) return;
