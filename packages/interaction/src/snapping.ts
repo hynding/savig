@@ -441,3 +441,15 @@ export function guideSnapTargets(guides: readonly { axis: 'x' | 'y'; pos: number
     g.axis === 'x' ? { minX: g.pos, maxX: g.pos, minY: NaN, maxY: NaN } : { minX: NaN, maxX: NaN, minY: g.pos, maxY: g.pos },
   );
 }
+
+/** The drawn box of a symbol's own content over several times on its timeline (symbol units),
+ *  or null when it draws nothing measurable. Texture atlas export (roadmap 20) captures this. */
+export function symbolAnimationBox(
+  symbol: { objects: SceneObject[] },
+  assets: Asset[],
+  times: readonly number[],
+): { x: number; y: number; width: number; height: number } | null {
+  const boxes = (times.length ? times : [0]).map((t) => sceneContentAABB(symbol.objects, assets, t)).filter((b): b is AABB => !!b);
+  const all = groupBBox(boxes);
+  return all ? { x: all.minX, y: all.minY, width: all.maxX - all.minX, height: all.maxY - all.minY } : null;
+}

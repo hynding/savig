@@ -24,6 +24,8 @@ export interface OverlayApi {
   /** Deco Fill (roadmap 20). */
   openDecoFill?: () => void;
   openWorkspace?: () => void;
+  /** Texture atlas export (roadmap 20). */
+  openTextureAtlas?: () => void;
   closeOverlay: () => void;
 }
 
@@ -53,6 +55,7 @@ export function makeCommandHost(overlay: OverlayApi): CommandHost {
     ...(overlay.openCodeSnippets ? { openCodeSnippets: overlay.openCodeSnippets } : {}),
     ...(overlay.openDecoFill ? { openDecoFill: overlay.openDecoFill } : {}),
     ...(overlay.openWorkspace ? { openWorkspace: overlay.openWorkspace } : {}),
+    ...(overlay.openTextureAtlas ? { openTextureAtlas: overlay.openTextureAtlas } : {}),
     openTemplates: overlay.openTemplates,
     openExportVideo: overlay.openExportVideo,
     openGettingStarted: overlay.openGettingStarted,

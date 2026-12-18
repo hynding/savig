@@ -31,6 +31,7 @@ import { SwatchesPanel } from './components/SwatchesPanel/SwatchesPanel';
 import { HistoryPanel } from './components/HistoryPanel/HistoryPanel';
 import { Splitter } from './components/Workspace/Splitter';
 import { WorkspaceDialog } from './components/Workspace/WorkspaceDialog';
+import { TextureAtlasDialog } from './components/TextureAtlasDialog/TextureAtlasDialog';
 import { useWorkspacePersistence } from './hooks/useWorkspacePersistence';
 import { workspaceViewModel, type SidePanelId } from '@savig/editor-state';
 import { FindPanel } from './components/FindPanel/FindPanel';
@@ -58,7 +59,7 @@ import { cloudConfig } from './cloud/env';
 import { useCloudSession } from './cloud/useCloudSession';
 import { setCommandCapabilities } from '@savig/ui-core';
 
-type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | 'pasteProperties' | 'codeSnippets' | 'decoFill' | 'workspace' | null;
+type Overlay = 'palette' | 'shortcuts' | 'about' | 'templates' | 'exportVideo' | 'cloud' | 'shape:optimize' | 'shape:expand' | 'shape:soften' | 'pasteProperties' | 'codeSnippets' | 'decoFill' | 'workspace' | 'textureAtlas' | null;
 
 // Env-derived and static for the session's lifetime (module scope, not per-render) — registers
 // the capability the `file.saveToCloud` / `file.openFromCloud` / `account.signInOut` commands
@@ -126,6 +127,7 @@ export function App() {
         openCodeSnippets: () => setOverlay('codeSnippets'),
         openDecoFill: () => setOverlay('decoFill'),
         openWorkspace: () => setOverlay('workspace'),
+        openTextureAtlas: () => setOverlay('textureAtlas'),
         openTemplates: () => setOverlay('templates'),
         openExportVideo: (opts) => {
           setExportFormat(opts?.format ?? 'mp4');
@@ -233,6 +235,7 @@ export function App() {
       {overlay === 'pasteProperties' && <PastePropertiesDialog onClose={() => setOverlay(null)} />}
       {overlay === 'codeSnippets' && <CodeSnippetsDialog onClose={() => setOverlay(null)} />}
       {overlay === 'decoFill' && <DecoFillDialog onClose={() => setOverlay(null)} />}
+      {overlay === 'textureAtlas' && <TextureAtlasDialog onClose={() => setOverlay(null)} />}
       {overlay === 'workspace' && <WorkspaceDialog onClose={() => setOverlay(null)} />}
       {overlay?.startsWith('shape:') && <ShapeDialog kind={overlay.slice(6) as ShapeDialogKind} onClose={() => setOverlay(null)} />}
     </div>

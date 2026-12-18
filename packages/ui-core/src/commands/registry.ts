@@ -311,6 +311,7 @@ export const COMMANDS: Command[] = [
   { id: 'file.exportWebp', title: 'Export Animated WebP…', category: 'File', keywords: ['export', 'webp', 'animated', 'lossless', 'transparent', 'image'], run: (c) => c.host.openExportVideo({ format: 'webp' }) },
   { id: 'file.exportHtml', title: 'Export HTML (Publish Settings)…', category: 'File', keywords: ['export', 'html', 'publish', 'settings', 'web', 'page', 'bundle', 'autoplay', 'preloader', 'responsive'], run: (c) => c.host.openExportVideo({ format: 'html' }) },
   { id: 'file.exportFrames', title: 'Export Frame Sequence…', category: 'File', keywords: ['export', 'frames', 'sequence', 'png', 'jpeg', 'jpg', 'svg', 'images', 'folder', 'zip'], run: (c) => c.host.openExportVideo({ format: 'frames' }) },
+  { id: 'file.exportTextureAtlas', title: 'Export Texture Atlas…', category: 'File', when: (s) => s.history.present.assets.some((a) => a.kind === 'symbol'), unavailableHint: 'Convert something to a symbol first', keywords: ['export', 'texture', 'atlas', 'symbols', 'sprite', 'packed', 'trim', 'png', 'json', 'game', 'phaser', 'pixi', 'texturepacker'], run: (c) => c.host.openTextureAtlas?.() },
   { id: 'file.exportSpriteSheet', title: 'Export Sprite Sheet…', category: 'File', keywords: ['export', 'sprite', 'sheet', 'atlas', 'png', 'json', 'game', 'phaser', 'pixi'], run: (c) => c.host.openExportVideo({ format: 'sprites' }) },
 
   // --- Cloud (M10) — hidden entirely (palette + keymap) unless the host has a cloud backend
