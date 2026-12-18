@@ -221,7 +221,8 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo, readAnimateSource, animateName } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo, readAnimateSource, animateName, renderVideo } from '@savig/core/node';
+type VideoFormatName = 'mp4' | 'webm' | 'mov';
 import { toBase64 } from './base64';
 
 /** A find/find_replace tool's query fields. */
@@ -3602,6 +3603,32 @@ export const tools: ToolDef[] = [
       }
     },
   })),
+  {
+    name: 'render_video',
+    description:
+      'Save the animation as a video file at `path` with the system ffmpeg (SAVIG_FFMPEG_PATH or on PATH), using the editor\'s encoder settings. ' +
+      'format mp4 (H.264), webm (VP9) or mov (QuickTime ProRes). transparent: true keeps the alpha channel (webm VP9 alpha, mov ProRes 4444; ' +
+      'mp4 cannot). fps (default the project fps, max 60), width (default the artboard width, max 3840), background for opaque video ' +
+      '(default white). Silent: the sound mix needs the editor. At most 3600 frames.',
+    inputSchema: obj({ path: str, format: { type: 'string', enum: ['mp4', 'webm', 'mov'] }, transparent: bool, fps: num, width: num, background: str }, ['path', 'format']),
+    run(session, a) {
+      try {
+        const target = checkWrite(session.sandbox, a.path as string, 'render_video');
+        const r = renderVideo(session.project, {
+          format: a.format as VideoFormatName,
+          ...(a.transparent !== undefined ? { transparent: a.transparent as boolean } : {}),
+          ...(a.fps !== undefined ? { fps: a.fps as number } : {}),
+          ...(a.width !== undefined ? { width: a.width as number } : {}),
+          ...(a.background !== undefined ? { background: a.background as string } : {}),
+        });
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, r.bytes);
+        return { content: [text(`${String(a.format).toUpperCase()} (${r.codec}${a.transparent ? ', with alpha' : ''}): ${r.frameCount} frames at ${r.fps} fps, ${r.width}×${r.height}px, ${r.bytes.length} bytes, saved to ${a.path as string}`)] };
+      } catch (err) {
+        return { isError: true, content: [text(`render_video: ${(err as Error).message.replace(/^savig\/core: /, '')}`)] };
+      }
+    },
+  },
   {
     name: 'render_frames',
     description:

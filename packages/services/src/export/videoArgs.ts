@@ -2,7 +2,8 @@
  *  future backend/native path (M10, spec §11) drives the SAME invocations. All codec strings
  *  are spec-verbatim — change the spec first, then this file. */
 export const SEGMENT_SECONDS = 2;
-export type VideoFormat = 'mp4' | 'webm';
+/** 'mov' is QuickTime ProRes (roadmap 20): 4444 with alpha, or 422 HQ without. */
+export type VideoFormat = 'mp4' | 'webm' | 'mov';
 /** H.264 encoders the exporter knows how to drive. `libx264` is ffmpeg.wasm's (and any GPL
  *  ffmpeg's); the desktop app ships an LGPL ffmpeg without it and uses the OS encoder instead:
  *  VideoToolbox on macOS, Media Foundation on Windows, or Cisco's openh264 where present. */
@@ -21,6 +22,19 @@ export interface VideoArgsSpec {
   /** Output size, used to pick a bitrate for encoders without a quality (CRF) mode. */
   width?: number;
   height?: number;
+  /** Transparent video (roadmap 20): PNG frames in, VP9 with alpha (yuva420p) for WebM, ProRes
+   *  4444 with alpha for MOV. MP4 has no alpha and ignores it. Absent = opaque (parity). */
+  alpha?: boolean;
+}
+
+/** Whether a spec encodes an alpha channel (MP4 never does). */
+export function hasAlpha(spec: Pick<VideoArgsSpec, 'format' | 'alpha'>): boolean {
+  return spec.alpha === true && spec.format !== 'mp4';
+}
+
+/** The numbered frame file the encoder reads: PNG keeps alpha, JPEG otherwise (parity). */
+export function videoFrameFileName(spec: Pick<VideoArgsSpec, 'format' | 'alpha'>, i: number): string {
+  return `frame${String(i).padStart(5, '0')}.${hasAlpha(spec) ? 'png' : 'jpg'}`;
 }
 
 export function evenDim(n: number): number {
@@ -40,7 +54,7 @@ export function segmentName(format: VideoFormat, index: number): string {
   return `seg_${String(index).padStart(3, '0')}.${format}`;
 }
 
-const VIDEO_CODEC: Record<VideoFormat, string[]> = {
+const VIDEO_CODEC: Record<'mp4' | 'webm', string[]> = {
   mp4: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p'],
   // -row-mt/-tile-columns/-threads pin vp9 off its multithreaded code paths — Task 1's slice-1
   // smoke probe (ffmpegClient.ts) proved this single-threaded @ffmpeg/core@0.12.10 build needs
@@ -58,9 +72,24 @@ export function h264Kbps(width: number, height: number, fps: number): number {
   return Math.max(1000, Math.min(50000, Math.round((width * height * fps * 0.12) / 1000)));
 }
 
+/** ProRes through ffmpeg's own prores_ks: profile 4 = 4444 (alpha), 3 = 422 HQ. */
+const PRORES_ALPHA = ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le'];
+const PRORES_OPAQUE = ['-c:v', 'prores_ks', '-profile:v', '3', '-pix_fmt', 'yuv422p10le'];
+
+/** VP9 with an alpha plane: libvpx needs alt-ref frames off to keep alpha. */
+function vp9Alpha(args: readonly string[]): string[] {
+  const out = args.map((a) => (a === 'yuv420p' ? 'yuva420p' : a));
+  out.splice(out.indexOf('-pix_fmt'), 0, '-auto-alt-ref', '0');
+  return out;
+}
+
 /** Codec flags for the spec's format and encoder. */
 export function videoCodecArgs(spec: VideoArgsSpec): string[] {
-  if (spec.format === 'webm') return spec.native ? NATIVE_VP9 : VIDEO_CODEC.webm;
+  if (spec.format === 'mov') return spec.alpha ? PRORES_ALPHA : PRORES_OPAQUE;
+  if (spec.format === 'webm') {
+    const base = spec.native ? NATIVE_VP9 : VIDEO_CODEC.webm;
+    return spec.alpha ? vp9Alpha(base) : base;
+  }
   if (!spec.h264Encoder || spec.h264Encoder === 'libx264') return VIDEO_CODEC.mp4;
   const bitrate = `${h264Kbps(spec.width ?? 1280, spec.height ?? 720, spec.fps)}k`;
   switch (spec.h264Encoder) {
@@ -93,7 +122,7 @@ export function segmentEncodeArgs(spec: VideoArgsSpec, seg: { index: number; fra
   // Per-segment numbering restarts at 0 (frames are deleted after each segment), so there is
   // no global frame%05d ceiling and no -start_number bookkeeping (spec §6).
   return [
-    '-framerate', String(spec.fps), '-i', 'frame%05d.jpg', '-frames:v', String(seg.frames),
+    '-framerate', String(spec.fps), '-i', hasAlpha(spec) ? 'frame%05d.png' : 'frame%05d.jpg', '-frames:v', String(seg.frames),
     ...videoCodecArgs(spec),
     segmentName(spec.format, seg.index),
   ];
@@ -111,7 +140,9 @@ export function concatMuxArgs(spec: VideoArgsSpec): string[] {
   const audio = spec.hasAudio
     ? spec.format === 'mp4'
       ? ['-c:a', 'aac', '-b:a', '192k']
-      : ['-c:a', 'libopus', '-b:a', '128k']
+      : spec.format === 'mov'
+        ? ['-c:a', 'pcm_s16le'] // ProRes travels with uncompressed sound in editing apps
+        : ['-c:a', 'libopus', '-b:a', '128k']
     : [];
   const faststart = spec.format === 'mp4' ? ['-movflags', '+faststart'] : [];
   const shortest = spec.hasAudio ? ['-shortest'] : [];
@@ -139,7 +170,7 @@ export const WEBM_MAX_FRAMES = 1800;
  */
 export function singlePassArgs(spec: VideoArgsSpec): string[] {
   return [
-    '-framerate', String(spec.fps), '-i', 'frame%05d.jpg', '-frames:v', String(spec.frameCount),
+    '-framerate', String(spec.fps), '-i', hasAlpha(spec) ? 'frame%05d.png' : 'frame%05d.jpg', '-frames:v', String(spec.frameCount),
     ...videoCodecArgs(spec),
     spec.hasAudio ? `mid.${spec.format}` : `out.${spec.format}`,
   ];
@@ -158,5 +189,5 @@ export function singlePassMuxArgs(spec: VideoArgsSpec): string[] {
 }
 
 export function videoMime(format: VideoFormat): string {
-  return format === 'mp4' ? 'video/mp4' : 'video/webm';
+  return format === 'mp4' ? 'video/mp4' : format === 'mov' ? 'video/quicktime' : 'video/webm';
 }

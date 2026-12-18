@@ -21,11 +21,14 @@ const FLAGS: Record<string, RegExp | readonly string[]> = {
   '-framerate': /^\d{1,3}$/,
   '-frames:v': /^\d{1,7}$/,
   '-i': SAFE_NAME,
-  '-c:v': ['libx264', 'h264_videotoolbox', 'h264_mf', 'libopenh264', 'libvpx-vp9', 'copy'],
+  '-c:v': ['libx264', 'h264_videotoolbox', 'h264_mf', 'libopenh264', 'libvpx-vp9', 'prores_ks', 'copy'],
   '-c:a': ['aac', 'libopus', 'opus', 'copy', 'pcm_s16le'],
   '-preset': VALUE,
   '-crf': /^\d{1,2}$/,
-  '-pix_fmt': ['yuv420p', 'nv12'],
+  '-pix_fmt': ['yuv420p', 'nv12', 'yuva420p', 'yuva444p10le', 'yuv422p10le'],
+  // Transparent video (roadmap 20): ProRes profile 4 = 4444, 3 = 422 HQ; VP9 alpha needs alt-ref off.
+  '-profile:v': ['3', '4'],
+  '-auto-alt-ref': ['0'],
   '-b:v': /^\d{1,6}k?$/,
   '-b:a': /^\d{1,6}k?$/,
   '-deadline': ['good', 'realtime', 'best'],
@@ -47,7 +50,7 @@ const FLAGS: Record<string, RegExp | readonly string[]> = {
   '-ac': /^[12]$/,
   '-ar': /^\d{4,6}$/,
 };
-const OUTPUT_EXT = /\.(mp4|webm|jpg|wav)$/;
+const OUTPUT_EXT = /\.(mp4|webm|mov|jpg|png|wav)$/;
 
 /** Throws unless every token is a known flag with an allowed value or a safe output name. */
 export function validateFfmpegArgs(args: unknown): string[] {
@@ -94,7 +97,7 @@ function run(file: string, args: string[]): Promise<string> {
 
 /** What this ffmpeg can encode. Never throws: an unusable ffmpeg reports unavailable. */
 export async function probeFfmpeg(ffmpegPath: string | null): Promise<DesktopFfmpegInfo> {
-  const none: DesktopFfmpegInfo = { available: false, h264: null, vp9: false, aac: false, opus: false };
+  const none: DesktopFfmpegInfo = { available: false, h264: null, vp9: false, aac: false, opus: false, prores: false };
   if (!ffmpegPath) return none;
   try {
     const [encodersText, versionText] = await Promise.all([run(ffmpegPath, ['-hide_banner', '-encoders']), run(ffmpegPath, ['-hide_banner', '-version'])]);
@@ -106,6 +109,7 @@ export async function probeFfmpeg(ffmpegPath: string | null): Promise<DesktopFfm
       vp9: encoders.includes('libvpx-vp9'),
       aac: encoders.includes('aac'),
       opus: encoders.includes('libopus'),
+      prores: encoders.includes('prores_ks'),
       ...(version ? { version } : {}),
     };
   } catch {

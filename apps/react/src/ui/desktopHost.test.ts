@@ -110,7 +110,7 @@ describe('native ffmpeg', () => {
     expect(await createDesktopHost(bridge).nativeVideoEncoder!()).toBeNull();
     (bridge.ffmpeg.info as ReturnType<typeof vi.fn>).mockResolvedValue(info({}));
     const host = createDesktopHost(bridge);
-    expect(await host.nativeVideoEncoder!()).toEqual({ h264Label: 'H.264 (VideoToolbox)', webm: true });
+    expect(await host.nativeVideoEncoder!()).toEqual({ h264Label: 'H.264 (VideoToolbox)', webm: true, mov: false });
     const session = await host.createFfmpeg!();
     expect(session?.h264Encoder).toBe('h264_videotoolbox');
     expect(session?.native).toBe(true);

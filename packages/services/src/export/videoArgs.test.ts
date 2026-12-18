@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEGMENT_SECONDS, h264Kbps, parseFfmpegEncoders, pickH264Encoder, videoCodecArgs, WEBM_MAX_FRAMES, concatListText, concatMuxArgs, evenDim, segmentEncodeArgs, segmentName, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime } from './videoArgs';
+import { SEGMENT_SECONDS, h264Kbps, parseFfmpegEncoders, pickH264Encoder, videoCodecArgs, WEBM_MAX_FRAMES, concatListText, concatMuxArgs, evenDim, segmentEncodeArgs, segmentName, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime, videoFrameFileName } from './videoArgs';
 
 describe('evenDim', () => {
   it('floors to even with a floor of 2', () => {
@@ -156,5 +156,23 @@ describe('native H.264 encoders (desktop)', () => {
     expect(pickH264Encoder(names)).toBe('h264_mf');
     expect(pickH264Encoder([...names, 'libx264'])).toBe('libx264');
     expect(pickH264Encoder(['aac'])).toBeNull();
+  });
+
+  it('transparent video (roadmap 20): PNG in, VP9 alpha / ProRes 4444; MP4 ignores alpha', () => {
+    const webm = segmentEncodeArgs({ format: 'webm', fps: 30, frameCount: 30, hasAudio: false, native: true, alpha: true }, { index: 0, frames: 30 });
+    expect(webm.slice(0, 4)).toEqual(['-framerate', '30', '-i', 'frame%05d.png']);
+    expect(webm).toEqual(expect.arrayContaining(['-auto-alt-ref', '0', '-pix_fmt', 'yuva420p']));
+    expect(webm).not.toContain('yuv420p');
+    const wasm = singlePassArgs({ format: 'webm', fps: 30, frameCount: 30, hasAudio: false, alpha: true });
+    expect(wasm).toEqual(expect.arrayContaining(['frame%05d.png', 'yuva420p', '-threads', '1']));
+    const mov = segmentEncodeArgs({ format: 'mov', fps: 24, frameCount: 24, hasAudio: true, alpha: true }, { index: 0, frames: 24 });
+    expect(mov).toEqual(['-framerate', '24', '-i', 'frame%05d.png', '-frames:v', '24', '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', 'seg_000.mov']);
+    expect(segmentEncodeArgs({ format: 'mov', fps: 24, frameCount: 24, hasAudio: false }, { index: 0, frames: 24 })).toEqual(expect.arrayContaining(['frame%05d.jpg', '3', 'yuv422p10le']));
+    expect(concatMuxArgs({ format: 'mov', fps: 24, frameCount: 24, hasAudio: true })).toEqual(expect.arrayContaining(['-c:a', 'pcm_s16le', 'out.mov']));
+    const mp4 = segmentEncodeArgs({ format: 'mp4', fps: 30, frameCount: 30, hasAudio: false, alpha: true }, { index: 0, frames: 30 });
+    expect(mp4).toContain('frame%05d.jpg');
+    expect(videoFrameFileName({ format: 'webm', alpha: true }, 7)).toBe('frame00007.png');
+    expect(videoFrameFileName({ format: 'mp4', alpha: true }, 7)).toBe('frame00007.jpg');
+    expect(videoMime('mov')).toBe('video/quicktime');
   });
 });

@@ -64,7 +64,7 @@ describe('ExportVideoDialog', () => {
     const webmOption = screen.getByRole('option', { name: 'WebM (VP9)' }) as HTMLOptionElement;
     expect(webmOption.disabled).toBe(true);
     expect(screen.getByTestId('webm-disabled-note')).toHaveTextContent(
-      'WebM is temporarily unavailable: the bundled in-browser encoder (ffmpeg.wasm) crashes on real frame content. Export MP4 — WebM returns with the server-side encoder.',
+      'WebM is temporarily unavailable: the bundled in-browser encoder (ffmpeg.wasm) crashes on real frame content. Export MP4 — WebM returns with the server-side encoder. Transparent video (WebM or ProRes MOV) needs the desktop app.',
     );
   });
 
@@ -196,5 +196,30 @@ describe('ExportVideoDialog', () => {
     fireEvent.change(screen.getByLabelText('Width'), { target: { value: '9000' } });
     expect(screen.getByTestId('sprite-sheet-error')).toHaveTextContent(/limit/);
     expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled();
+  });
+
+  it('transparent video: ProRes MOV and WebM alpha on a native encoder', async () => {
+    exportVideoMock.mockResolvedValue({ bytes: new Uint8Array([1]), filename: 'x.mov', mime: 'video/quicktime' });
+    setPlatformHost({ ...webPlatformHost, nativeVideoEncoder: async () => ({ h264Label: 'H.264 (VideoToolbox)', webm: true, mov: true }) });
+    try {
+      render(<ExportVideoDialog onClose={() => {}} />);
+      await screen.findByTestId('video-encoder-note');
+      expect(screen.queryByLabelText('Transparent video')).toBeNull(); // MP4 has no alpha
+      expect(screen.getByRole('option', { name: 'QuickTime (ProRes)' })).not.toBeDisabled();
+      fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'mov' } });
+      expect(screen.getByTestId('video-encoder-note')).toHaveTextContent('ProRes 422 HQ');
+      fireEvent.click(screen.getByLabelText('Transparent video'));
+      expect(screen.getByTestId('video-encoder-note')).toHaveTextContent('ProRes 4444');
+      fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+      await waitFor(() => expect(exportVideoMock).toHaveBeenCalledTimes(1));
+      expect(exportVideoMock.mock.calls[0][2]).toMatchObject({ format: 'mov', transparent: true });
+    } finally {
+      setPlatformHost(webPlatformHost);
+    }
+  });
+
+  it('QuickTime is disabled without a native ProRes encoder', async () => {
+    render(<ExportVideoDialog onClose={() => {}} />);
+    expect(screen.getByRole('option', { name: 'QuickTime (ProRes)' })).toBeDisabled();
   });
 });
