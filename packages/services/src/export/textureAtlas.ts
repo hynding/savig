@@ -287,7 +287,7 @@ export function buildTextureAtlas(plan: TextureAtlasPlan, frames: readonly (read
     if (touchesEdge) warnings.push(`"${clip.name}" draws up to the edge of its capture box and may be cut off.`);
   });
 
-  // Try bin widths from the narrowest that fits up to maxSize; keep the smallest area that fits.
+  // Try bin widths from the narrowest that fits up to maxSize; keep the squarest result that fits.
   const p = plan.padding;
   const sizes = uniques.map((u) => ({ w: u.w, h: u.h }));
   const widest = Math.max(...sizes.map((s) => s.w)) + 2 * p;
@@ -306,7 +306,10 @@ export function buildTextureAtlas(plan: TextureAtlasPlan, frames: readonly (read
     const width = plan.powerOfTwo ? nextPow2(packed.width) : packed.width;
     const height = plan.powerOfTwo ? nextPow2(packed.height) : packed.height;
     if (width > plan.maxSize || height > plan.maxSize) continue;
-    if (!best || width * height < best.width * best.height || (width * height === best.width * best.height && Math.max(width, height) < Math.max(best.width, best.height))) {
+    // Squarest first (the longest side decides what a GPU must support), then the smallest area.
+    const side = Math.max(width, height);
+    const bestSide = best ? Math.max(best.width, best.height) : Infinity;
+    if (side < bestSide || (side === bestSide && width * height < best!.width * best!.height)) {
       best = { at: packed.at, width, height };
     }
   }

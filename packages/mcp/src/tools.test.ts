@@ -79,6 +79,21 @@ describe('mcp/tools', () => {
     expect(textOf(r)).toContain('no validation issues');
   });
 
+  it('render_texture_atlas packs symbols, saves the zip, and reports unknown symbols', () => {
+    const s = freshSession();
+    tool('add_rect').run(s, { x: 0, y: 0, width: 10, height: 10, id: 'r', fill: '#00f' });
+    tool('create_symbol').run(s, { objectIds: ['r'], name: 'Box' });
+    const r = tool('render_texture_atlas').run(s, { scale: 2 });
+    expect(r.isError, textOf(r)).toBeFalsy();
+    expect(imageOf(r)!.data).toMatch(/^iVBOR/);
+    expect(textOf(r)).toMatch(/Texture atlas: 1 symbol \(Box\), 1 frames/);
+    const json = r.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text).find((t) => t.startsWith('{'))!;
+    expect(Object.keys(JSON.parse(json).animations)).toEqual(['Box']);
+    const bad = tool('render_texture_atlas').run(s, { symbols: ['Nope'] });
+    expect(bad.isError).toBe(true);
+    expect(textOf(bad)).toMatch(/no library symbol with id or name "Nope"/);
+  });
+
   it('render_frame returns a PNG image', () => {
     const s = freshSession();
     tool('add_rect').run(s, { x: 0, y: 0, width: 10, height: 10, id: 'r', fill: '#00f' });

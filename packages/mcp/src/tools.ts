@@ -221,7 +221,7 @@ import {
 } from '@savig/core';
 import { checkShortDoc, checkProjectJson, formatSchemaIssues } from '@savig/core/schema';
 import { renderContactSheet, CONTACT_SHEET_MAX, type Region } from '@savig/core/node';
-import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo, readAnimateSource, animateName, renderVideo } from '@savig/core/node';
+import { renderFramePng, renderThumbnail, renderGif, renderSpriteSheet, renderTextureAtlas, renderAnimatedImage, renderFrameSequence, renderAnimatedSvgNode, renderCssSvgNode, traceImageObject, magicWandObject, migrateFile, installNodeTextMetrics, decodeVideo, readAnimateSource, animateName, renderVideo } from '@savig/core/node';
 type VideoFormatName = 'mp4' | 'webm' | 'mov';
 import { toBase64 } from './base64';
 
@@ -3572,6 +3572,44 @@ export const tools: ToolDef[] = [
         };
       } catch (err) {
         return { isError: true, content: [text(`render_sprite_sheet: ${(err as Error).message}`)] };
+      }
+    },
+  },
+  {
+    name: 'render_texture_atlas',
+    description:
+      "Pack library symbols into a texture atlas for game engines: every frame of each symbol's own timeline, trimmed to its drawn pixels, " +
+      'identical frames stored once, in one PNG plus a TexturePacker JSON-hash atlas (Phaser, PixiJS) with one animation per symbol and a pivot at the symbol origin. ' +
+      'symbols: ids or names (default every symbol). fps (default the project fps, max 60), scale px per unit (default 1), padding (default 2), ' +
+      'maxSize (default 4096, max 8192), powerOfTwo, trim (default true), dedupe (default true). ' +
+      'With path, the zip (<name>.png + <name>.json) is saved there. Returns the PNG and the atlas JSON.',
+    inputSchema: obj({ symbols: ids, fps: num, scale: num, padding: num, maxSize: num, powerOfTwo: bool, trim: bool, dedupe: bool, path: str }),
+    run(session, a) {
+      try {
+        const path = typeof a.path === 'string' && a.path ? a.path : undefined;
+        const target = path ? checkWrite(session.sandbox, path, 'render_texture_atlas') : undefined;
+        const atlas = renderTextureAtlas(session.project, {
+          symbols: Array.isArray(a.symbols) ? (a.symbols as unknown[]).filter((x): x is string => typeof x === 'string') : undefined,
+          fps: a.fps as number | undefined,
+          scale: a.scale as number | undefined,
+          padding: a.padding as number | undefined,
+          maxSize: a.maxSize as number | undefined,
+          powerOfTwo: a.powerOfTwo === true,
+          trim: a.trim !== false,
+          dedupe: a.dedupe !== false,
+        });
+        if (target) {
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, atlas.zip());
+        }
+        const n = atlas.plan.clips.length;
+        const summary =
+          `Texture atlas: ${n} symbol${n === 1 ? '' : 's'} (${atlas.plan.clips.map((c) => c.name).join(', ')}), ${atlas.frameCount} frames at ${atlas.plan.fps} fps ` +
+          `(${atlas.uniqueCount} distinct), ${atlas.width}×${atlas.height}px${path ? `, saved to ${path}` : ''}` +
+          atlas.warnings.map((w) => `\nWarning: ${w}`).join('');
+        return { content: [text(summary), pngImage(atlas.png), text(JSON.stringify(atlas.atlas, null, 2))] };
+      } catch (err) {
+        return { isError: true, content: [text(`render_texture_atlas: ${(err as Error).message.replace(/^savig\/core: /, '')}`)] };
       }
     },
   },
