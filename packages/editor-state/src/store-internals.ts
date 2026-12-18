@@ -12,7 +12,7 @@ import {
 } from '@savig/engine';
 import { isBone, isLockedInTree } from '@savig/engine';
 import type { ReplayStep } from './historyLabels';
-import type { PanelId, SidePanelId, WorkspaceColumn, WorkspaceLayout } from './workspace';
+import type { PanelId, SavedWorkspace, SidePanelId, WorkspaceColumn, WorkspaceLayout } from './workspace';
 import type { SwatchPaint, SwatchPatch, TracedRegion, BlendMode, ButtonState, KeyBlock, CameraAxis, CameraPose, Warp, WidthStop, VoicedViseme, Scale9Grid, PencilMode, FindKind, OutlineCategory, GradientStop, FilterPreset, HtmlPublishSettings, CubicBezierEasing, BrushPreset, BitmapFill, WandFill, WeightPaintMode, ShapeModifyOp, SoftenOptions, SymmetryMode, DecoKind, DecoGridOptions, DecoVineOptions, StrokeBrush } from '@savig/engine';
 import type {
   AnimatableProperty,
@@ -418,6 +418,8 @@ export interface EditorState {
   /** Workspace (roadmap 20): which panels show, where and how big. A per-user view preference
    *  (survives newProject; the app keeps it in browser storage). */
   workspace: WorkspaceLayout;
+  /** Layouts the user saved by name (roadmap 20, slice 2). Kept in browser storage too. */
+  savedWorkspaces: SavedWorkspace[];
   theme: Theme;
   zoom: number;
   pan: { x: number; y: number };
@@ -1249,6 +1251,14 @@ export interface EditorState {
   nudgePanel(id: SidePanelId, by: -1 | 1): void;
   resizeWorkspace(key: 'leftWidth' | 'rightWidth' | 'timelineHeight', px: number): void;
   resetWorkspace(): void;
+  /** Workspaces slice 2: apply a built-in layout (WORKSPACE_PRESETS id; unknown ids do nothing). */
+  applyWorkspacePreset(id: string): void;
+  /** Save the current layout under a name (same name, case ignored, is replaced). */
+  saveWorkspaceAs(name: string): void;
+  applySavedWorkspace(name: string): void;
+  deleteSavedWorkspace(name: string): void;
+  /** Replace the saved list (normalized), e.g. from browser storage. */
+  setSavedWorkspaces(list: unknown): void;
   /** Set the timeline zoom (clamped to TIMELINE_ZOOM_MIN..MAX). */
   setTimelineZoom(zoom: number): void;
   /** Step the timeline zoom along TIMELINE_ZOOM_STEPS (1 = in, -1 = out). */
