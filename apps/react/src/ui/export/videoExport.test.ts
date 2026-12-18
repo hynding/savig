@@ -232,4 +232,27 @@ describe('exportVideo', () => {
     for (let i = 1; i < fractions.length; i++) expect(fractions[i]).toBeGreaterThanOrEqual(fractions[i - 1]);
     expect(fractions.at(-1)).toBe(1);
   });
+
+  it('transparent MOV: PNG frames on a transparent background, ProRes 4444, QuickTime result (roadmap 20)', async () => {
+    const { calls, deps, ffmpeg } = fakeDeps();
+    const native = { ...ffmpeg, native: true, h264Encoder: 'h264_videotoolbox' as const };
+    const result = await exportVideo(projectWith3s(), {}, { format: 'mov', fps: 2, width: 100, transparent: true }, () => {}, new AbortController().signal, {
+      ...deps,
+      makeFfmpeg: async () => native,
+      nativeEncoder: async () => ({ h264Label: 'H.264 (VideoToolbox)', webm: true, mov: true }),
+    });
+    expect(result).toMatchObject({ filename: expect.stringMatching(/\.mov$/), mime: 'video/quicktime' });
+    expect(calls.writes.filter((n) => n.startsWith('frame')).every((n) => n.endsWith('.png'))).toBe(true);
+    expect((deps.rasterize as ReturnType<typeof vi.fn>).mock.calls.every((c) => c[3] === 'transparent')).toBe(true);
+    const seg = calls.execs.find((a) => a.includes('-frames:v'))!;
+    expect(seg).toEqual(expect.arrayContaining(['frame%05d.png', 'prores_ks', 'yuva444p10le']));
+    expect(calls.deletes.every((n) => n.endsWith('.png'))).toBe(true);
+  });
+
+  it('transparent is ignored for MP4: JPEG frames on white, as before', async () => {
+    const { calls, deps } = fakeDeps();
+    await exportVideo(projectWith3s(), {}, { ...opts, transparent: true }, () => {}, new AbortController().signal, deps);
+    expect(calls.writes.filter((n) => n.startsWith('frame')).every((n) => n.endsWith('.jpg'))).toBe(true);
+    expect((deps.rasterize as ReturnType<typeof vi.fn>).mock.calls[0][3]).toBe('white');
+  });
 });

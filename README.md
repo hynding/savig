@@ -86,7 +86,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
 - Lottie JSON (for lottie-web, iOS and Android players).
 - MP4 video (ffmpeg.wasm, in the browser), animated GIF, lossless animated PNG (APNG) and WebP,
   PNG / JPEG / SVG frame sequences (a zip, or a folder on the desktop),
-  sprite sheets.
+  sprite sheets. On the desktop app, WebM (VP9) and QuickTime ProRes too, with a transparent
+  (alpha) option for both.
 
 ## Getting started
 
@@ -135,7 +136,7 @@ with over 100 tools (shapes, keyframes, frame-by-frame, bones, masks, filters, s
 behaviors, lip sync, `render_frame`, `render_gif`, `render_apng`, `render_webp`, `render_frames`,
 `render_contact_sheet`, `export_svg`, `export_lottie`, `export_html` with `set_publish_settings`, library tools (`list_library`, `delete_unused_items`,
 `duplicate_symbol`, `new_symbol`, `set_bitmap`, `swap_bitmap`, `import_library_items`), `convert_to_frames`, saved eases (`save_ease`, `list_eases`,
-`delete_ease`; any `easing` also takes a preset name like `backOut`), painting (`brush_path` with the built-in brushes and symmetry, `set_bitmap_fill`, `magic_wand`), Asset Warp pins (`add_warp_pin`, `move_warp_pin`, `remove_warp_pin`), painted bone weights (`paint_weights`, `get_skin_weights`, `set_skin_weights`), video reference import (`import_video`, needs ffmpeg), sound sync and repeats on clips (`add_audio_clip` / `set_audio_clip` `sync`, `repeat`, `loop`), sounds inside symbols (`add_symbol_sound`), button sounds (`set_button_sound`) and `playSound` behaviors, stroke scale modes (`set_style` `strokeScale`), Modify › Shape (`smooth_shape`, `optimize_shape`, `expand_fill`, `soften_edges`) and the Ink Bottle (`apply_stroke`), Copy / Paste Motion (`paste_motion`), accessibility for published HTML (`set_accessibility`), captions (`add_captions`, `remove_captions`), Photoshop import (`import_psd`), interactive movie clips (`add_behavior` with clip control, drag and drop, timers, links and looks; `list_code_snippets` / `add_code_snippet`), layer parenting (`set_parent_layer`), Deco fills (`deco_fill`), art and pattern brushes (`set_stroke_brush`), and more). The render tools can show one scene or zoom in on a region. Most
+`delete_ease`; any `easing` also takes a preset name like `backOut`), painting (`brush_path` with the built-in brushes and symmetry, `set_bitmap_fill`, `magic_wand`), Asset Warp pins (`add_warp_pin`, `move_warp_pin`, `remove_warp_pin`), painted bone weights (`paint_weights`, `get_skin_weights`, `set_skin_weights`), video reference import (`import_video`, needs ffmpeg), sound sync and repeats on clips (`add_audio_clip` / `set_audio_clip` `sync`, `repeat`, `loop`), sounds inside symbols (`add_symbol_sound`), button sounds (`set_button_sound`) and `playSound` behaviors, stroke scale modes (`set_style` `strokeScale`), Modify › Shape (`smooth_shape`, `optimize_shape`, `expand_fill`, `soften_edges`) and the Ink Bottle (`apply_stroke`), Copy / Paste Motion (`paste_motion`), accessibility for published HTML (`set_accessibility`), captions (`add_captions`, `remove_captions`), Photoshop import (`import_psd`), interactive movie clips (`add_behavior` with clip control, drag and drop, timers, links and looks; `list_code_snippets` / `add_code_snippet`), layer parenting (`set_parent_layer`), Deco fills (`deco_fill`), art and pattern brushes (`set_stroke_brush`), video files with optional alpha (`render_video`, needs ffmpeg), and more). The render tools can show one scene or zoom in on a region. Most
 tools return a text description and a thumbnail so the agent can see its work. It opens and saves
 `.savig` files (`open_file`, `save_file`, `migrate_file`), imports Lottie animations (`import_lottie`) and Adobe Animate documents (`import_animate`), drives properties from data tables and audio (`add_data_table`, `bind_driver`), edits what is already there (`find_objects`,
 `update_object`, `set_style`, `duplicate_objects`, `delete_objects`, `arrange`), finds and replaces
@@ -204,6 +205,7 @@ pnpm savig import intro.lottie          # Lottie -> intro.savig (what can't carr
 pnpm savig import walk.fla              # Adobe Animate .fla (CS5+) or XFL folder -> walk.savig
 pnpm savig import poster.psd            # Photoshop .psd / .psb -> poster.savig
 pnpm savig import clip.mp4 --every 2   # video (needs ffmpeg) -> clip.savig, a reference layer + its sound
+pnpm savig video doc.savig -o out.mov --transparent   # ProRes 4444 with alpha (needs ffmpeg; .webm, .mp4 too)
 pnpm savig --version
 ```
 

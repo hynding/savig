@@ -67,6 +67,8 @@ export interface DesktopFfmpegInfo {
   vp9: boolean;
   aac: boolean;
   opus: boolean;
+  /** ProRes (prores_ks) for MOV export (roadmap 20). Absent from older apps = false. */
+  prores?: boolean;
   version?: string;
 }
 

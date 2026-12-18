@@ -130,6 +130,9 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     expect(readdirSync(join(dir, 'seq'))).toHaveLength(2);
     expect(cli('frames', doc, '-o', join(dir, 'seq'), '--fps', '2', '--width', '30', '--from', '1', '--to', '2').code).toBe(2);
     expect(cli('frames', doc, '-o', join(dir, 'seq.zip'), '--format', 'svg', '--fps', '1').code).toBe(0);
+    // Video (roadmap 20): the format comes from the name; alpha MP4 is refused.
+    expect(cli('video', doc, '-o', join(dir, 'v.avi')).code).toBe(2);
+    expect(cli('video', doc, '-o', join(dir, 'v.mp4'), '--transparent').err).toMatch(/MP4 has no transparency/);
     expect(cli('frames', doc, '-o', join(dir, 'x'), '--format', 'jpeg').code).toBe(2);
   });
 

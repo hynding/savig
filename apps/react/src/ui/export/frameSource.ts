@@ -42,7 +42,8 @@ export function createFrameSource(project: Project, opts: { captions?: boolean }
 }
 
 /** Browser-only half (canvas + <img>; exercised by the e2e — jsdom has neither). The blob URL
- *  is ALWAYS revoked (spec §8 hygiene). Background is filled first: JPEG has no alpha. */
+ *  is ALWAYS revoked (spec §8 hygiene). Background is filled first: JPEG has no alpha. A
+ *  'transparent' background skips the fill and returns a PNG instead (transparent video). */
 export function rasterizeSvgFrame(svg: string, width: number, height: number, background: string): Promise<Blob> {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   return new Promise<Blob>((resolve, reject) => {
@@ -54,10 +55,16 @@ export function rasterizeSvgFrame(svg: string, width: number, height: number, ba
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d')!;
-        ctx.fillStyle = background;
-        ctx.fillRect(0, 0, width, height);
+        // 'transparent' (roadmap 20, transparent video): no fill, PNG keeps the alpha channel.
+        const alpha = background === 'transparent';
+        if (!alpha) {
+          ctx.fillStyle = background;
+          ctx.fillRect(0, 0, width, height);
+        }
         ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('canvas.toBlob returned null'))), 'image/jpeg', 0.92);
+        const done = (b: Blob | null) => (b ? resolve(b) : reject(new Error('canvas.toBlob returned null')));
+        if (alpha) canvas.toBlob(done, 'image/png');
+        else canvas.toBlob(done, 'image/jpeg', 0.92);
       } catch (err) {
         reject(err as Error);
       }

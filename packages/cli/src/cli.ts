@@ -15,6 +15,7 @@ import {
   renderGif,
   renderSpriteSheet,
   renderAnimatedImage,
+  renderVideo,
   renderFrameSequence,
   migrateFile,
   installNodeTextMetrics,
@@ -76,6 +77,8 @@ Commands:
   apng <file> -o out.png       Lossless animated PNG, transparent unless --background.
   webp <file> -o out.webp      Lossless animated WebP, transparent unless --background.
                                Both: --fps n (max 60), --width px (default artboard), --once.
+  video <file> -o out.mp4      Video with the system ffmpeg: .mp4 (H.264), .webm (VP9) or .mov
+                               (ProRes); --transparent keeps alpha (webm / mov), --fps, --width.
   frames <file> -o dir|out.zip One image per frame (name_0001.png …) in a new folder or a
                                zip. --format png|svg, --fps n, --width px, --from n, --to n.
   export <file> -o out --format <format>
@@ -99,7 +102,7 @@ Commands:
 
 Export html uses the document's publish settings (scale, autoplay, preloader, …).
 
-Preview options (render, sheet, gif; --scene also for apng, webp, frames):
+Preview options (render, sheet, gif; --scene also for apng, webp, frames, video):
   --scene <id|index>           Only that scene, timed from its own start.
   --region x,y,w,h             Zoom in on part of the artboard (artboard units).
   --background <color>         Paint behind the frame (default white).
@@ -121,6 +124,7 @@ const OPTIONS = {
   from: { type: 'string' },
   to: { type: 'string' },
   once: { type: 'boolean' },
+  transparent: { type: 'boolean' },
   every: { type: 'string' },
   length: { type: 'string' },
   mute: { type: 'boolean' },
@@ -428,6 +432,20 @@ function runCommand(command: string, file: string, opts: Opts, io: CliIO): numbe
         const r = renderAnimatedImage(project, command, { fps: num(opts, 'fps'), width: num(opts, 'width'), loop: !opts.once, background: opts.background });
         write(out, r.bytes, io);
         io.out(`${r.frameCount} frames at ${r.fps} fps, ${r.width}×${r.height}px\n`);
+      } catch (e) {
+        throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
+      }
+      return 0;
+    }
+    case 'video': {
+      const out = needOutput(opts, 'video');
+      const format = (opts.format ?? out.split('.').pop()?.toLowerCase()) as 'mp4' | 'webm' | 'mov';
+      if (!['mp4', 'webm', 'mov'].includes(format)) throw new UsageError('video --format must be mp4, webm or mov (or name the file .mp4 / .webm / .mov)');
+      const project = preview(load(file, true).project, opts);
+      try {
+        const r = renderVideo(project, { format, fps: num(opts, 'fps'), width: num(opts, 'width'), transparent: !!opts.transparent, background: opts.background });
+        write(out, r.bytes, io);
+        io.out(`${r.frameCount} frames at ${r.fps} fps, ${r.width}×${r.height}px, ${r.codec}${opts.transparent ? ' with alpha' : ''}\n`);
       } catch (e) {
         throw new UsageError((e as Error).message.replace(/^savig\/core: /, ''));
       }

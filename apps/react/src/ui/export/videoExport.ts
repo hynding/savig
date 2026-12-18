@@ -7,7 +7,7 @@ import { computeProjectDuration } from '@savig/engine';
 import type { Project } from '@savig/engine';
 import {
   WEBM_MAX_FRAMES, concatListText, concatMuxArgs, encodeWav, evenDim, segmentEncodeArgs,
-  platformHost, segmentPlan, singlePassArgs, singlePassMuxArgs, videoMime, type NativeVideoEncoder, type VideoArgsSpec, type VideoFormat,
+  platformHost, segmentPlan, singlePassArgs, singlePassMuxArgs, videoFrameFileName, videoMime, type NativeVideoEncoder, type VideoArgsSpec, type VideoFormat,
 } from '@savig/services';
 import { createFfmpegClient, type FfmpegClient } from './ffmpegClient';
 import { createFrameSource, rasterizeSvgFrame, type FrameSource } from './frameSource';
@@ -19,6 +19,9 @@ export interface VideoExportOptions {
   width: number;
   /** Burn the default caption track into the picture (roadmap 19). */
   captions?: boolean;
+  /** Transparent video (roadmap 20): WebM VP9 / MOV ProRes 4444 keep the alpha channel (frames
+   *  go through PNG, not JPEG). Ignored for MP4. */
+  transparent?: boolean;
 }
 export type VideoPhase = 'frames' | 'audio' | 'encode' | 'finalize';
 export interface VideoExportResult {
@@ -119,7 +122,10 @@ export async function exportVideo(
       // A native ffmpeg may drive an OS H.264 encoder; absent keeps the wasm argv unchanged.
       ...(ffmpeg.h264Encoder ? { h264Encoder: ffmpeg.h264Encoder, width, height } : {}),
       ...(ffmpeg.native ? { native: true } : {}),
+      ...(opts.transparent && opts.format !== 'mp4' ? { alpha: true } : {}),
     };
+    const background = spec.alpha ? 'transparent' : BACKGROUND;
+    const frameName = (i: number) => videoFrameFileName(spec, i);
 
     // Audio first (one quick offline pass) so `hasAudio` is settled before the mux argv.
     report('audio', 0);
@@ -135,8 +141,8 @@ export async function exportVideo(
       for (let i = 0; i < frameCount; i++) {
         if (signal.aborted) throw new AbortedError();
         const svg = src.frameSvg(i / fps);
-        const blob = await d.rasterize(svg, width, height, BACKGROUND);
-        await ffmpeg.writeFile(`frame${String(i).padStart(5, '0')}.jpg`, await blobToBytes(blob));
+        const blob = await d.rasterize(svg, width, height, background);
+        await ffmpeg.writeFile(frameName(i), await blobToBytes(blob));
         report('frames', (i + 1) / frameCount);
       }
       if (signal.aborted) throw new AbortedError();
@@ -160,15 +166,15 @@ export async function exportVideo(
           if (signal.aborted) throw new AbortedError();
           const svg = src.frameSvg(globalFrame / fps);
           globalFrame++;
-          const blob = await d.rasterize(svg, width, height, BACKGROUND);
-          await ffmpeg.writeFile(`frame${String(i).padStart(5, '0')}.jpg`, await blobToBytes(blob));
+          const blob = await d.rasterize(svg, width, height, background);
+          await ffmpeg.writeFile(frameName(i), await blobToBytes(blob));
           framesDone++;
           report('frames', framesDone / frameCount);
         }
         if (signal.aborted) throw new AbortedError();
         await ffmpeg.exec(segmentEncodeArgs(spec, seg), (p) => report('encode', (seg.index + p) / plan.length));
         report('encode', (seg.index + 1) / plan.length);
-        for (let i = 0; i < seg.frames; i++) await ffmpeg.deleteFile(`frame${String(i).padStart(5, '0')}.jpg`);
+        for (let i = 0; i < seg.frames; i++) await ffmpeg.deleteFile(frameName(i));
       }
       report('finalize', 0);
       await ffmpeg.writeFile('list.txt', new TextEncoder().encode(concatListText(spec)));

@@ -21,7 +21,7 @@ const PHASE_LABEL: Record<VideoPhase, string> = {
   finalize: 'finalizing…',
 };
 
-export type ExportFormat = 'mp4' | 'webm' | 'gif' | 'sprites' | 'apng' | 'webp' | 'frames' | 'html';
+export type ExportFormat = 'mp4' | 'webm' | 'mov' | 'gif' | 'sprites' | 'apng' | 'webp' | 'frames' | 'html';
 
 /** Default sprite cell width: the artboard, scaled down to at most 256px. */
 const spriteDefaultWidth = (artboardWidth: number) => Math.min(artboardWidth, 256);
@@ -63,6 +63,8 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
   const [columns, setColumns] = useState(0);
   const [padding, setPadding] = useState(0);
   const [transparent, setTransparent] = useState(true);
+  // Transparent video (roadmap 20): WebM VP9 / MOV ProRes 4444 keep alpha; off = opaque as before.
+  const [videoAlpha, setVideoAlpha] = useState(false);
   const project = useEditor((s) => s.history.present);
   const [fps, setFps] = useState(meta.fps);
   // Sprite cells default small (game sprites); video/GIF default to the artboard width.
@@ -190,7 +192,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
           )
         : await exportVideo(
         snapshot, binaries,
-        { format, fps: Math.max(1, Math.min(60, rawFps)), width: Math.max(16, Math.min(3840, rawWidth)), captions: hasCaptions && burnCaptions },
+        { format, fps: Math.max(1, Math.min(60, rawFps)), width: Math.max(16, Math.min(3840, rawWidth)), captions: hasCaptions && burnCaptions, ...(videoAlpha && format !== 'mp4' ? { transparent: true } : {}) },
         (phase, fraction) => setRunning({ phase, fraction }),
         abort.signal,
       );
@@ -236,6 +238,7 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
           }}>
             <option value="mp4">MP4 (H.264)</option>
             <option value="webm" disabled={!nativeEncoder?.webm}>WebM (VP9)</option>
+            <option value="mov" disabled={!nativeEncoder?.mov}>QuickTime (ProRes)</option>
             <option value="gif">Animated GIF</option>
             <option value="apng">Animated PNG (APNG, lossless)</option>
             <option value="webp">Animated WebP (lossless)</option>
@@ -321,7 +324,8 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         {!isGif && !isSprites && !isAnimImage && !isFrames && !isHtml && !nativeEncoder?.webm && (
           <p className={styles.warning} data-testid="webm-disabled-note">
             WebM is temporarily unavailable: the bundled in-browser encoder (ffmpeg.wasm) crashes on real frame
-            content. Export MP4 — WebM returns with the server-side encoder.
+            content. Export MP4 — WebM returns with the server-side encoder. Transparent video (WebM or ProRes
+            MOV) needs the desktop app.
           </p>
         )}
         {!isHtml && <label>
@@ -396,7 +400,13 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
             Transparent background
           </label>
         )}
-        {hasCaptions && (format === 'mp4' || format === 'webm') && (
+        {(format === 'webm' || format === 'mov') && (
+          <label>
+            <input aria-label="Transparent video" type="checkbox" checked={videoAlpha} disabled={!!running} onChange={(e) => setVideoAlpha(e.target.checked)} />
+            Transparent video ({format === 'mov' ? 'ProRes 4444' : 'VP9 alpha'})
+          </label>
+        )}
+        {hasCaptions && (format === 'mp4' || format === 'webm' || format === 'mov') && (
           <label>
             <input aria-label="Burn in captions" type="checkbox" checked={burnCaptions} disabled={!!running} onChange={(e) => setBurnCaptions(e.target.checked)} />
             Burn in captions
@@ -431,8 +441,8 @@ export function ExportVideoDialog({ onClose, initialFormat = 'mp4' }: { onClose:
         {!running && isGif && Number.isFinite(width) && width > GIF_MAX_WIDTH && (
           <p className={styles.warning}>GIF width is capped at {GIF_MAX_WIDTH}px.</p>
         )}
-        {nativeEncoder && (format === 'mp4' || format === 'webm') && (
-          <p data-testid="video-encoder-note">Native encoder: {format === 'mp4' ? nativeEncoder.h264Label : 'VP9 (libvpx)'}</p>
+        {nativeEncoder && (format === 'mp4' || format === 'webm' || format === 'mov') && (
+          <p data-testid="video-encoder-note">Native encoder: {format === 'mp4' ? nativeEncoder.h264Label : format === 'mov' ? (videoAlpha ? 'ProRes 4444' : 'ProRes 422 HQ') : 'VP9 (libvpx)'}</p>
         )}
         {!running && !isGif && !isSprites && !isAnimImage && !isFrames && !isHtml && !nativeEncoder && duration > 60 && (
           <p className={styles.warning}>Long project (&gt;60s): single-threaded encoding may take several minutes.</p>

@@ -63,6 +63,8 @@ export interface NativeVideoEncoder {
   h264Label: string;
   /** Whether it can write WebM (VP9 + Opus). */
   webm: boolean;
+  /** Whether it can write QuickTime ProRes (roadmap 20). Absent = no. */
+  mov?: boolean;
 }
 
 export interface PlatformHost {

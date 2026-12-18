@@ -80,7 +80,7 @@ export function createDesktopHost(bridge: SavigDesktopBridge): PlatformHost {
     async nativeVideoEncoder() {
       const i = await ffmpegInfo();
       if (!i.available || !i.h264 || !i.aac) return null;
-      return { h264Label: `H.264 (${ENCODER_LABEL[i.h264]})`, webm: i.vp9 && i.opus };
+      return { h264Label: `H.264 (${ENCODER_LABEL[i.h264]})`, webm: i.vp9 && i.opus, mov: i.prores === true };
     },
   };
 }

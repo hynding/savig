@@ -6,6 +6,11 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { createProject } from '@savig/engine';
 import { runTool, type Session, type ToolResult } from './tools';
 import { sandboxFromArgs } from './sandbox';
+import { findFfmpeg } from '@savig/core/node';
+import { execFileSync } from 'node:child_process';
+
+const ffmpeg = findFfmpeg();
+const hasProres = !!ffmpeg && execFileSync(ffmpeg, ['-hide_banner', '-encoders'], { encoding: 'utf8' }).includes(' prores_ks ');
 
 const textOf = (r: ToolResult) => r.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text).join('\n');
 const image = (r: ToolResult) => r.content.find((c) => c.type === 'image') as { data: string; mimeType: string } | undefined;
@@ -25,6 +30,18 @@ beforeEach(() => {
 });
 
 describe('mcp export tools (roadmap 17)', () => {
+  it('render_video refuses alpha MP4 (roadmap 20)', () => {
+    const r = run(session(), 'render_video', { path: join(dir, 'v.mp4'), format: 'mp4', transparent: true });
+    expect(r.isError).toBe(true);
+    expect(textOf(r)).toContain('MP4 has no transparency');
+  });
+
+  it.skipIf(!hasProres)('render_video writes a transparent ProRes MOV (roadmap 20)', () => {
+    const r = run(session(), 'render_video', { path: join(dir, 'v.mov'), format: 'mov', transparent: true, width: 40 });
+    expect(textOf(r)).toMatch(/MOV \(prores_ks, with alpha\): 4 frames at 4 fps, 40×20px/);
+    expect(readFileSync(join(dir, 'v.mov')).subarray(4, 8).toString()).toMatch(/ftyp|wide|mdat/);
+  });
+
   it('render_apng / render_webp return the image and save it with path', () => {
     const s = session();
     const a = run(s, 'render_apng', { fps: 4 });
