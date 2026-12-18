@@ -459,6 +459,14 @@ function validateAudio(project: Project, issues: ValidationIssue[]): void {
     if (a.kind === 'vector' && a.style.strokeScale !== undefined && !STROKE_SCALE_MODES.includes(a.style.strokeScale)) {
       issues.push({ severity: 'warn', code: 'stroke-scale', message: `shape asset "${a.id}" has an unknown strokeScale "${String(a.style.strokeScale)}" (use none, horizontal, vertical or hairline); it scales normally`, objectId: a.id });
     }
+    if (a.kind === 'vector' && a.style.strokeBrush) {
+      const src = assets.get(a.style.strokeBrush.assetId);
+      if (!src || (src.kind !== 'symbol' && src.kind !== 'vector') || src.id === a.id) {
+        issues.push({ severity: 'warn', code: 'stroke-brush-missing', message: `shape asset "${a.id}" has a brush "${a.style.strokeBrush.assetId}", which is ${src ? 'not a usable symbol' : 'not in the library'}; it draws the plain stroke`, objectId: a.id });
+      } else if (a.shapeType !== 'path') {
+        issues.push({ severity: 'warn', code: 'stroke-brush-missing', message: `shape asset "${a.id}" is a ${a.shapeType}; only paths draw a brush (set_stroke_brush converts it)`, objectId: a.id });
+      }
+    }
     if (a.kind !== 'symbol') continue;
     for (const [state, id] of Object.entries(a.buttonSounds ?? {})) {
       if (assets.get(id ?? '')?.kind !== 'audio') {

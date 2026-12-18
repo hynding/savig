@@ -31,6 +31,8 @@ describe('art / pattern brush geometry', () => {
     expect([src.minX, src.maxX, src.minY, src.maxY]).toEqual([0, 40, 0, 10]);
     expect(brushSource(assets, 'nope')).toBeNull();
     expect(brushSource(assets, 'leaf')).toBe(src); // cached per asset list
+    // A plain drawing works as a brush too.
+    expect(brushSource(assets, 'bar')).toMatchObject({ minX: 0, maxX: 40, minY: 0, maxY: 10 });
   });
 
   it('art stretches one copy over the whole path, centred on it', () => {

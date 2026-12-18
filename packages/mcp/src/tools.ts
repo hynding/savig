@@ -34,6 +34,8 @@ import {
   brushSymmetric,
   decoFill,
   type DecoFillInput,
+  setStrokeBrush,
+  type StrokeBrushInput,
   type BrushSymmetryInput,
   setPublishSettings,
   listLibrary,
@@ -2787,6 +2789,28 @@ export const tools: ToolDef[] = [
         project: setWidthProfile(p, a.id as string, profile, { time: a.time as number | undefined }),
       })).project;
       return edited(session, `Width profile on "${a.id}": ${a.preset ?? `${(a.profile as unknown[]).length} stations`}.`);
+    },
+  },
+  {
+    name: 'set_stroke_brush',
+    description:
+      'Art / pattern brush on drawing `id`: its stroke draws library symbol `symbol` bent along the path instead of a line, in the ' +
+      'symbol\'s own colours. `mode` "art" (default) stretches one copy over the whole path; "pattern" repeats copies end to end, ' +
+      '`spacing` px apart (each stretched a little so whole copies fit). The symbol\'s left-to-right runs along the path, its middle ' +
+      'on the path; `scale` (default 1) sizes it, `flip` mirrors it across the path. `symbol: null` goes back to the plain stroke. ' +
+      'A rect or ellipse becomes a path. Morphing paths carry the brush; dashes, trim and width profiles do not apply. Every preview ' +
+      'and export draws it except Lottie, which keeps the plain stroke and warns.',
+    inputSchema: obj({ id: str, symbol: { type: ['string', 'null'] }, mode: { type: 'string', enum: ['art', 'pattern'] }, scale: num, spacing: num, flip: bool, time: num }, ['id', 'symbol']),
+    run(session, a) {
+      const brush: StrokeBrushInput | null = a.symbol === null ? null : {
+        symbol: a.symbol as string,
+        ...(a.mode !== undefined ? { mode: a.mode as StrokeBrushInput['mode'] } : {}),
+        ...(a.scale !== undefined ? { scale: a.scale as number } : {}),
+        ...(a.spacing !== undefined ? { spacing: a.spacing as number } : {}),
+        ...(a.flip !== undefined ? { flip: a.flip as boolean } : {}),
+      };
+      session.project = scoped(session, (p) => ({ project: setStrokeBrush(p, a.id as string, brush, { time: a.time as number | undefined }) })).project;
+      return edited(session, brush ? `Stroke of "${a.id}" draws "${brush.symbol}" (${brush.mode ?? 'art'}).` : `Stroke of "${a.id}" is plain again.`);
     },
   },
   {

@@ -49,4 +49,11 @@ One undo step.
 
 ## Agents (slice 2)
 
-See the slice-2 plan.
+- Core `setStrokeBrush(project, id, { symbol, mode?, scale?, spacing?, flip? } | null, { time? })`
+  (fails loud: no object, no symbol, bad mode, scale ≤ 0, negative spacing, its own drawing).
+- `describe` prints `brush <mode> "<id>" (<name> | missing) scale= spacing= flipped`.
+- `validate` warns `stroke-brush-missing` for a brush whose symbol is gone or unusable, or that
+  sits on a rect / ellipse.
+- DSL: `style.strokeBrush` compiles and decompiles as-is.
+- MCP `set_stroke_brush` (id, symbol | null, mode, scale, spacing, flip, time).
+- A plain library drawing (not only a symbol) works as a brush too.
