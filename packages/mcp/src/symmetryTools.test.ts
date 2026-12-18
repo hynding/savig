@@ -29,3 +29,19 @@ describe('mcp deco_fill (roadmap 20)', () => {
     expect(() => runTool(s, 'deco_fill', { kind: 'zigzag' })).toThrow(/kind must be one of/);
   });
 });
+
+describe('mcp set_stroke_brush (roadmap 20)', () => {
+  it('puts a symbol brush on a stroke and takes it off', () => {
+    const s: Session = { project: createProject({ width: 200, height: 200 }) };
+    runTool(s, 'deco_fill', { kind: 'grid', grid: { spacingX: 100, spacingY: 100 } });
+    const tile = s.project.assets.find((a) => a.name === 'Deco tile' && a.kind === 'symbol')!;
+    runTool(s, 'brush_path', { points: [{ x: 10, y: 100 }, { x: 100, y: 60 }, { x: 190, y: 100 }], id: 'vine' });
+    const r = runTool(s, 'set_stroke_brush', { id: 'vine', symbol: tile.id, mode: 'pattern', spacing: 2 });
+    expect(textOf(r)).toMatch(/Stroke of "vine" draws ".+" \(pattern\)/);
+    const style = () => (s.project.assets.find((a) => a.id === s.project.objects.find((o) => o.id === 'vine')!.assetId) as unknown as { style: Record<string, unknown> }).style;
+    expect(style().strokeBrush).toMatchObject({ mode: 'pattern', spacing: 2 });
+    expect(textOf(runTool(s, 'set_stroke_brush', { id: 'vine', symbol: null }))).toMatch(/plain again/);
+    expect(style()).not.toHaveProperty('strokeBrush');
+    expect(() => runTool(s, 'set_stroke_brush', { id: 'vine', symbol: 'nope' })).toThrow(/no symbol "nope"/);
+  });
+});

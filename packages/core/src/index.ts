@@ -72,6 +72,7 @@ export type { LipSyncInput, LipSyncResult } from './lipSync';
 export { setSkew, type SkewInput } from './skew';
 export { setRotation3D, bakePerspective, type Rotation3DInput } from './rotation3d';
 export { setWidthProfile } from './width';
+export { setStrokeBrush, type StrokeBrushInput } from './strokeBrush';
 export { cutRegion } from './lasso';
 export { warpShape, type WarpInput } from './warp';
 export { setCameraModifier, setModifier, type ModifierInput } from './modifiers';

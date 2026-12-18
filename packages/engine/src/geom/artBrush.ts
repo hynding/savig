@@ -84,7 +84,7 @@ function buildSource(assets: readonly Asset[], assetId: string): BrushSource | n
   if (!asset) return null;
   let objects: SceneObject[];
   if (asset.kind === 'symbol') objects = (asset as SymbolAsset).objects;
-  else if (asset.kind === 'vector') objects = [{ id: '__brush', name: '', assetId, zOrder: 0, base: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 }, tracks: {} } as SceneObject];
+  else if (asset.kind === 'vector') objects = [{ id: '__brush', name: '', assetId, zOrder: 0, anchorMode: 'absolute', anchorX: 0, anchorY: 0, base: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1 }, tracks: {} } as SceneObject];
   else return null;
   const project = { objects, assets } as unknown as Project;
   const raw: BrushPiece[] = [];

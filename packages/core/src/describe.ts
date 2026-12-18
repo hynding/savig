@@ -177,6 +177,11 @@ function describeObject(project: Project, o: SceneObject): string {
     parts.push(`width ${preset ?? profile.map((s) => `${round(s.t)}:${round(s.w)}`).join(' ')}`);
   }
   if (asset?.kind === 'vector' && asset.style.strokeScale) parts.push(`stroke-scale ${asset.style.strokeScale}`);
+  if (asset?.kind === 'vector' && asset.style.strokeBrush) {
+    const b = asset.style.strokeBrush;
+    const name = project.assets.find((x) => x.id === b.assetId)?.name;
+    parts.push(`brush ${b.mode} "${b.assetId}"${name ? ` (${name})` : ' (missing)'}${b.scale !== undefined ? ` scale=${round(b.scale)}` : ''}${b.spacing !== undefined ? ` spacing=${round(b.spacing)}` : ''}${b.flip ? ' flipped' : ''}`);
+  }
   if (o.symbolTime || o.symbolTimeTrack?.length) parts.push('time-remapped');
   if (o.trim) {
     const tracks = (['start', 'end', 'offset'] as const)
