@@ -99,6 +99,8 @@ export interface CommandHost {
   openDecoFill?(): void;
   /** Workspaces (roadmap 20): the panel / layout dialog. */
   openWorkspace?(): void;
+  /** Texture atlas export (roadmap 20): symbols' frames packed for game engines. */
+  openTextureAtlas?(): void;
   openTemplates(): void;
   openGettingStarted(): void;
   closeOverlay(): void;

@@ -88,6 +88,8 @@ account or server is needed. Cloud save is optional (see [Cloud projects](#cloud
   PNG / JPEG / SVG frame sequences (a zip, or a folder on the desktop),
   sprite sheets. On the desktop app, WebM (VP9) and QuickTime ProRes too, with a transparent
   (alpha) option for both.
+- Texture atlases for game engines: the frames of chosen library symbols, trimmed, with identical
+  frames stored once, packed into one PNG plus a TexturePacker JSON with one animation per symbol.
 
 **Workspace**
 - Show, hide and move panels between the left and right columns (Window › Workspace…), and drag
