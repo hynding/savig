@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { pressFirstShortcut } from './util/keys';
 
 /** Pencil tool (roadmap 16): freehand strokes cleaned up in Straighten / Smooth / Ink mode. */
 test('pencil straightens a loop into an oval and keeps drawing', async ({ page }) => {
   await page.goto('/');
-  await page.keyboard.press('d');
   const pencil = page.getByRole('button', { name: 'Pencil', exact: true });
-  await expect(pencil).toHaveAttribute('aria-pressed', 'true');
+  await pressFirstShortcut(page, 'd', () => expect(pencil).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 }));
   const options = page.getByRole('group', { name: 'Pencil options' });
   await options.getByLabel('Mode').selectOption('straighten');
   await options.getByLabel('Width').fill('4');

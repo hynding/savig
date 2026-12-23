@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pressFirstShortcut } from './util/keys';
 
 /** Deco fills (roadmap 20): Shape > Deco Fill… fills the artboard with a grid of tiles as one group
  *  (one undo step); a vine grows through the selected rectangle only. */
@@ -7,8 +8,8 @@ test('deco grid fills the artboard and a vine fills a selection', async ({ page 
   const stage = page.locator('section[aria-label="Stage"]');
   const layers = page.locator('[aria-label="Layers"]');
   const openDeco = async () => {
-    await page.keyboard.press('Control+k');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await pressFirstShortcut(page, 'Control+k', () => expect(palette).toBeVisible({ timeout: 1000 }));
     await palette.getByLabel('Command search').fill('deco fill');
     await palette.getByLabel('Command search').press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Deco Fill' });
