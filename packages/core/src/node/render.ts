@@ -52,8 +52,27 @@ export interface RasterOpts {
  *  is stripped and every animated node is set to its value at `time`. */
 export function renderFrameSvg(project: Project, time: number, opts?: { viewBox?: string }): string {
   const markup = project.scenes ? renderProjectDocument(project, opts) : renderSvgDocument(project, opts);
-  const dom = new JSDOM(`<!DOCTYPE html><body>${markup}</body>`);
-  const svg = dom.window.document.querySelector('svg');
+  const body = frameBody();
+  body.innerHTML = markup;
+  try {
+    return bakeFrame(body, project, time);
+  } finally {
+    body.innerHTML = '';
+  }
+}
+
+let frameDom: JSDOM | undefined;
+
+/** One jsdom page reused for every frame. A new JSDOM per frame was never released once its
+ *  selectors had run (even after window.close()), about 40 MB a frame for a long multi-scene
+ *  document, so a GIF or video of one ran Node out of memory. */
+function frameBody(): HTMLElement {
+  frameDom ??= new JSDOM('<!DOCTYPE html><body></body>');
+  return frameDom.window.document.body;
+}
+
+function bakeFrame(body: HTMLElement, project: Project, time: number): string {
+  const svg = body.querySelector('svg');
   if (!svg) throw new Error('savig/core: renderSvgDocument produced no <svg> root');
   // Drop the embedded runtime — we bake one static frame instead of animating.
   svg.querySelectorAll('script').forEach((s) => s.remove());

@@ -34,6 +34,15 @@ describe('core/render renderFrameSvg', () => {
     // at the end of the fade the object's opacity is ~0
     expect(at1).toMatch(/opacity="0(\.0+)?"/);
   });
+
+  it('starts each frame from a clean page (the jsdom page is reused across frames)', () => {
+    const a = renderFrameSvg(withFade(), 0);
+    const other = addEllipse(createProject({ width: 120, height: 80 }), { x: 40, y: 30, width: 40, height: 20, id: 'e', style: { fill: '#ff0000' } }).project;
+    const b = renderFrameSvg(other, 0);
+    expect(b).not.toContain('data-savig-object="r"');
+    expect(b).toContain('data-savig-object="e"');
+    expect(renderFrameSvg(withFade(), 0)).toBe(a);
+  });
 });
 
 describe('core/render renderFramePng', () => {
