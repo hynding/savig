@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pressFirstShortcut } from './util/keys';
 import { unzipSync } from 'fflate';
 
 /** Captions (roadmap 19, spec 2026-12-16-captions): File › Import Captions loads an SRT, the Stage
@@ -6,8 +7,8 @@ import { unzipSync } from 'fflate';
 const SRT = '1\n00:00:00,000 --> 00:00:30,000\nHello from the captions\n';
 
 async function runCommand(page: Page, title: string) {
-  await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await pressFirstShortcut(page, 'Control+k', () => expect(palette).toBeVisible({ timeout: 1000 }));
   await palette.getByLabel('Command search').fill(title);
   await palette.getByLabel('Command search').press('Enter');
 }
