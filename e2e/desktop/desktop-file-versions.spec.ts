@@ -34,7 +34,7 @@ test('the first save over an upgraded file keeps a .v12 copy, once', async () =>
     expect(Buffer.compare(readFileSync(backup), Buffer.from(original))).toBe(0);
     await expect(page.getByRole('status')).toContainText('Kept a copy of the format 12.0.0 file as Film.v12.savig.');
     const saved = JSON.parse(strFromU8(unzipSync(new Uint8Array(readFileSync(file)))['project.json'])) as { meta: Record<string, unknown> };
-    expect(saved.meta).toMatchObject({ version: 13, format: '13.19.0', savedWith: '1.0.0' });
+    expect(saved.meta).toMatchObject({ version: 13, format: '13.19.0', savedWith: '1.1.0' });
 
     // A second save writes in place and leaves the backup alone.
     writeFileSync(backup, 'marker');
@@ -56,7 +56,7 @@ test('Help > About Savig shows the app and file format versions', async () => {
       help.submenu!.items.find((i) => i.label === 'About Savig')!.click(undefined, BrowserWindow.getAllWindows()[0], undefined as never);
     });
     const about = page.getByRole('dialog', { name: 'About Savig' });
-    await expect(about).toContainText('Savig 1.0.0');
+    await expect(about).toContainText('Savig 1.1.0');
     await expect(about).toContainText('File format 13.19.0');
   } finally {
     await closeDesktop(app);

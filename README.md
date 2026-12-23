@@ -128,7 +128,8 @@ pnpm dev          # editor at http://localhost:5173
 Set the version with `pnpm version:set 1.2.0`, merge it, then push the matching tag
 `desktop-v1.2.0`. That runs `.github/workflows/desktop-release.yml`, which builds an unsigned
 macOS universal `.dmg` and a Windows `.exe` installer and attaches them to a GitHub Release. A tag
-that doesn't match the app version fails the build. The builds are not code signed yet, so macOS
+that doesn't match the app version fails the build. When `docs/releases/<version>.md` exists, it
+opens the release notes. The builds are not code signed yet, so macOS
 asks once (System Settings > Privacy & Security > Open Anyway) and Windows SmartScreen asks once
 (More info > Run anyway).
 
@@ -220,7 +221,7 @@ pnpm savig --version
 
 ## Versions and file formats
 
-The app has a semver version (`SAVIG_VERSION`, now 1.0.0, shown in Help > About Savig) and so
+The app has a semver version (`SAVIG_VERSION`, now 1.1.0, shown in Help > About Savig) and so
 does the `.savig` file format (`FORMAT_VERSION`, now 13.0.0). Every save records both in the file
 (`meta.format`, `meta.savedWith`). Opening an older file upgrades it through ordered migrations
 and says so; on desktop the first save over it keeps the old file as `name.v12.savig`. A file from
