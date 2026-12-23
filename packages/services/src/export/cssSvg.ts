@@ -9,10 +9,10 @@ import type { Gradient, Project } from '@savig/engine';
 import type { AssetBinaries } from './buildBundle';
 import { renderProjectDocument } from './renderDocument';
 import {
-  appendDipOverlay, embedProjectMetadata, frameLayerVisibility, isConstant, parseRenderedDocument,
+  appendDipOverlay, embedProjectMetadata, frameItem, frameLayerVisibility, isConstant, parseRenderedDocument,
   rootCameraSeries, sampleProject, sceneSeries, seriesFor, SVG_NS, type DomEnv, type Sampled,
 } from './sampling';
-import { decompose, parseTransform, unwrapDegrees } from './smilTransform';
+import { decomposeSeries, unwrapDegrees } from './smilTransform';
 
 /** Keyframe offset nudge for an instant switch inside a linear track (a pair of keyframes this
  *  far apart, in percent — below one frame at any sane fps × duration). */
@@ -83,7 +83,7 @@ class Sheet {
 /** A transform-attribute series as matching CSS transform lists (unwrapped rotation, so the
  *  interpolation turns the short/right way exactly like the SMIL export). */
 function cssTransforms(transforms: string[]): string[] {
-  const dec = transforms.map((t) => decompose(parseTransform(t)));
+  const dec = decomposeSeries(transforms);
   const rotation = unwrapDegrees(dec.map((d) => d.rotation));
   const skewX = unwrapDegrees(dec.map((d) => d.skewX));
   return dec.map(
@@ -158,7 +158,7 @@ export function renderCssSvgDocument(project: Project, env?: DomEnv, binaries?: 
     if (shape) {
       const geomKeys = new Set<string>();
       for (const frame of sampled.frames) {
-        const item = frame.find((it) => it.objectId === objectId);
+        const item = frameItem(frame, objectId);
         if (item?.geometry) for (const k of Object.keys(item.geometry)) geomKeys.add(k);
       }
       for (const key of geomKeys) {
@@ -231,7 +231,7 @@ export function renderCssSvgDocument(project: Project, env?: DomEnv, binaries?: 
     // Gradient stop colour/opacity (stop offsets and gradient geometry aren't CSS: they hold).
     for (const paint of ['fill', 'stroke'] as const) {
       const grads = sampled.frames.map((frame) => {
-        const item = frame.find((it) => it.objectId === objectId);
+        const item = frameItem(frame, objectId);
         return item ? (paint === 'fill' ? item.fillGradient : item.strokeGradient) : undefined;
       });
       let prev: Gradient | undefined;

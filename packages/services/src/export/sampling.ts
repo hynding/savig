@@ -50,6 +50,33 @@ export function sampleProject(project: Project): Sampled | null {
   return { times, frames, duration, loop: project.meta.loop, discreteKeyTimes };
 }
 
+const frameIndexes = new WeakMap<FrameItem[], Map<string, FrameItem>>();
+
+/** The first item for `objectId` in a sampled frame, through an id index built once per frame:
+ *  exporters ask every object of every frame, and a linear search made that quadratic (minutes
+ *  for a long multi-scene document). */
+export function frameItem(frame: FrameItem[], objectId: string): FrameItem | undefined {
+  let index = frameIndexes.get(frame);
+  if (!index) {
+    index = new Map();
+    for (const it of frame) if (!index.has(it.objectId)) index.set(it.objectId, it);
+    frameIndexes.set(frame, index);
+  }
+  return index.get(objectId);
+}
+
+const objectItemCache = new WeakMap<FrameItem[][], Map<string, (FrameItem | undefined)[]>>();
+
+/** `objectId`'s item in each sampled frame (undefined where a frame lacks it), built once per
+ *  object: every series of the object reads the same list. */
+export function objectItems(frames: FrameItem[][], objectId: string): (FrameItem | undefined)[] {
+  let byId = objectItemCache.get(frames);
+  if (!byId) objectItemCache.set(frames, (byId = new Map()));
+  let items = byId.get(objectId);
+  if (!items) byId.set(objectId, (items = frames.map((frame) => frameItem(frame, objectId))));
+  return items;
+}
+
 /** Per-object per-frame series. Multi-scene computeFrame omits inactive scenes' objects, so
  *  gaps hold the last seen value (leading gaps take the first seen) — the scene group is
  *  hidden during a gap, so held values are invisible but keep list lengths uniform. */
@@ -58,10 +85,7 @@ export function seriesFor(
   objectId: string,
   pick: (it: FrameItem) => string | undefined,
 ): (string | undefined)[] {
-  const raw = frames.map((frame) => {
-    const item = frame.find((it) => it.objectId === objectId);
-    return item ? pick(item) : undefined;
-  });
+  const raw = objectItems(frames, objectId).map((item) => (item ? pick(item) : undefined));
   let first: string | undefined;
   for (const v of raw) if (v !== undefined) { first = v; break; }
   let prev = first;
