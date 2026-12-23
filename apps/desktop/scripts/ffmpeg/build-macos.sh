@@ -70,7 +70,8 @@ chmod +x "$OUT/ffmpeg"
 "$OUT/ffmpeg" -hide_banner -buildconf | grep -Eq -- '--enable-(gpl|nonfree)' && { echo 'GPL/nonfree build refused' >&2; exit 1; }
 "$OUT/ffmpeg" -hide_banner -encoders | grep -q h264_videotoolbox
 "$OUT/ffmpeg" -hide_banner -encoders | grep -q libvpx-vp9
-if otool -L "$OUT/ffmpeg" | tail -n +2 | grep -Ev '^\s*(/usr/lib/|/System/Library/)'; then
+# otool prints a "<path> (architecture <arch>):" header per slice of the universal binary: skip those.
+if otool -L "$OUT/ffmpeg" | grep -Ev ':$' | grep -Ev '^\s*(/usr/lib/|/System/Library/)'; then
   echo 'ffmpeg links a non-system library' >&2
   exit 1
 fi
