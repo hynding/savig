@@ -9,10 +9,10 @@ import type { FrameItem } from '@savig/runtime/frame';
 import type { AssetBinaries } from './buildBundle';
 import { renderProjectDocument } from './renderDocument';
 import {
-  appendDipOverlay, embedProjectMetadata, frameLayerVisibility, isConstant, parseRenderedDocument,
+  appendDipOverlay, embedProjectMetadata, frameItem, frameLayerVisibility, isConstant, parseRenderedDocument,
   rootCameraSeries, sampleProject, sceneSeries, seriesFor, SVG_NS, type DomEnv, type Sampled,
 } from './sampling';
-import { decompose, parseTransform, unwrapDegrees } from './smilTransform';
+import { decomposeSeries, unwrapDegrees } from './smilTransform';
 
 export type { DomEnv } from './sampling';
 
@@ -48,7 +48,7 @@ function appendAnim(
  *  the Task-1 decomposition order. Components that stay at identity are omitted EXCEPT
  *  translate, which anchors the replace semantics whenever the set is emitted at all. */
 function appendTransformAnims(target: Element, transforms: string[], timing: Record<string, string>): void {
-  const dec = transforms.map((t) => decompose(parseTransform(t)));
+  const dec = decomposeSeries(transforms);
   const rotation = unwrapDegrees(dec.map((d) => d.rotation));
   const skewX = unwrapDegrees(dec.map((d) => d.skewX));
   const join = (vals: string[]) => vals.join(';');
@@ -136,7 +136,7 @@ function appendFilterAnims(def: Element, frames: FrameItem[][], objectId: string
   };
   walk(def);
   const perFrame = frames.map((frame) => {
-    const item = frame.find((it) => it.objectId === objectId);
+    const item = frameItem(frame, objectId);
     return item?.filterPrims ? flat(item.filterPrims) : undefined;
   });
   elems.forEach((el, j) => {
@@ -208,7 +208,7 @@ export function renderAnimatedSvgDocument(project: Project, env?: DomEnv, binari
       if (shape) {
         const geomKeys = new Set<string>();
         for (const frame of sampled.frames) {
-          const item = frame.find((it) => it.objectId === objectId);
+          const item = frameItem(frame, objectId);
           if (item?.geometry) for (const k of Object.keys(item.geometry)) geomKeys.add(k);
         }
         for (const key of geomKeys) {
@@ -317,7 +317,7 @@ export function renderAnimatedSvgDocument(project: Project, env?: DomEnv, binari
       // stops — known approximation, mirrored on both paints).
       for (const paint of ['fill', 'stroke'] as const) {
         const grads = sampled.frames.map((frame) => {
-          const item = frame.find((it) => it.objectId === objectId);
+          const item = frameItem(frame, objectId);
           return item ? (paint === 'fill' ? item.fillGradient : item.strokeGradient) : undefined;
         });
         if (!grads.some((g) => g !== undefined)) continue;

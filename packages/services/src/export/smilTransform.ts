@@ -74,6 +74,17 @@ export function decompose(m: Mat): Decomposed {
   return { tx: e, ty: f, rotation, skewX, scaleX: sx, scaleY: sy };
 }
 
+/** decompose(parseTransform(t)) for a sampled series. Held poses repeat the same string for many
+ *  samples, so each distinct string is parsed once (the results are shared, so don't mutate them). */
+export function decomposeSeries(transforms: string[]): Decomposed[] {
+  const seen = new Map<string, Decomposed>();
+  return transforms.map((t) => {
+    let d = seen.get(t);
+    if (!d) seen.set(t, (d = decompose(parseTransform(t))));
+    return d;
+  });
+}
+
 /** Make an angle series continuous: SMIL interpolates values literally, so a sampled rotation
  *  crossing ±180 (atan2 wraps) must be unwrapped or the tween spins the wrong way. */
 export function unwrapDegrees(values: number[]): number[] {

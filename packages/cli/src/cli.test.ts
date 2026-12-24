@@ -173,8 +173,8 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
   });
 
   it('prints the versions for version and --version', () => {
-    expect(cli('version').out).toBe('Savig 1.0.0 (file format 13.19.0)\n');
-    expect(cli('--version').out).toBe('Savig 1.0.0 (file format 13.19.0)\n');
+    expect(cli('version').out).toBe('Savig 1.1.0 (file format 13.19.0)\n');
+    expect(cli('--version').out).toBe('Savig 1.1.0 (file format 13.19.0)\n');
   });
 
   it('migrate upgrades an old .savig in place once, keeping the old file; --check reports', () => {
@@ -195,7 +195,7 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     expect(run.out).toContain('Upgraded');
     expect(run.out).toContain(`Kept the old file as ${join(dir, 'Old.v12.savig')}`);
     expect(readFileSync(join(dir, 'Old.v12.savig'))).toEqual(Buffer.from(original));
-    expect(loadSavig(new Uint8Array(readFileSync(old))).versionReport).toMatchObject({ fileFormat: '13.19.0', savedWith: '1.0.0', status: 'current' });
+    expect(loadSavig(new Uint8Array(readFileSync(old))).versionReport).toMatchObject({ fileFormat: '13.19.0', savedWith: '1.1.0', status: 'current' });
 
     expect(cli('migrate', old, '--check').code).toBe(0);
     const again = cli('migrate', old, '--json');
@@ -209,7 +209,7 @@ describe('savig CLI (roadmap 15 slice 5)', () => {
     const pj = join(dir, 'p.json');
     writeFileSync(pj, JSON.stringify({ meta: { ...meta, version: 11 }, assets: [], objects: [], audioClips: [] }));
     expect(cli('migrate', pj, '-o', join(dir, 'out', 'p.json')).code).toBe(0);
-    expect(JSON.parse(readFileSync(join(dir, 'out', 'p.json'), 'utf8')).meta).toMatchObject({ version: 13, format: '13.19.0', savedWith: '1.0.0' });
+    expect(JSON.parse(readFileSync(join(dir, 'out', 'p.json'), 'utf8')).meta).toMatchObject({ version: 13, format: '13.19.0', savedWith: '1.1.0' });
     expect(existsSync(join(dir, 'p.v11.json'))).toBe(false); // -o never backs up
 
     const newer = join(dir, 'n.json');

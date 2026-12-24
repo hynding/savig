@@ -31,6 +31,7 @@ build_arch() {
     arm64) vpx_target=arm64-darwin20-gcc; ff_arch=aarch64 ;;
     x86_64) vpx_target=x86_64-darwin20-gcc; ff_arch=x86_64 ;;
   esac
+  # macOS bash 3.2 treats an empty "${cross[@]}" as unbound under set -u, so expand it guarded.
   [ "$arch" = "$HOST_ARCH" ] || cross=(--enable-cross-compile)
   local flags="-arch $arch -mmacosx-version-min=$MIN_MACOS"
 
@@ -50,7 +51,7 @@ build_arch() {
   mkdir -p "$WORK/build/$arch/ffmpeg"
   (cd "$WORK/build/$arch/ffmpeg" &&
     PKG_CONFIG_PATH="$prefix/lib/pkgconfig" "$WORK/src/ffmpeg/configure" \
-      --prefix="$prefix" --arch="$ff_arch" --target-os=darwin "${cross[@]}" \
+      --prefix="$prefix" --arch="$ff_arch" --target-os=darwin ${cross[@]+"${cross[@]}"} \
       --cc="clang -arch $arch" --extra-cflags="$flags" --extra-ldflags="$flags" \
       --pkg-config-flags=--static --enable-static --disable-shared \
       --disable-autodetect --enable-videotoolbox --enable-libvpx --enable-libopus \
@@ -69,7 +70,8 @@ chmod +x "$OUT/ffmpeg"
 "$OUT/ffmpeg" -hide_banner -buildconf | grep -Eq -- '--enable-(gpl|nonfree)' && { echo 'GPL/nonfree build refused' >&2; exit 1; }
 "$OUT/ffmpeg" -hide_banner -encoders | grep -q h264_videotoolbox
 "$OUT/ffmpeg" -hide_banner -encoders | grep -q libvpx-vp9
-if otool -L "$OUT/ffmpeg" | tail -n +2 | grep -Ev '^\s*(/usr/lib/|/System/Library/)'; then
+# otool prints a "<path> (architecture <arch>):" header per slice of the universal binary: skip those.
+if otool -L "$OUT/ffmpeg" | grep -Ev ':$' | grep -Ev '^\s*(/usr/lib/|/System/Library/)'; then
   echo 'ffmpeg links a non-system library' >&2
   exit 1
 fi

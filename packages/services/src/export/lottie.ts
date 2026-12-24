@@ -417,21 +417,45 @@ export function numericChannel(values: number[][], eps = 1e-3): LottieProperty {
   if (v.every((x) => x.every((n, i) => Math.abs(n - v[0][i]) <= eps))) return { a: 0, k: out(v[0]) };
   const kept = [0];
   let start = 0;
-  for (let j = 2; j < v.length; j++) {
-    // Can the segment start..j cover every frame strictly between?
-    let ok = true;
-    for (let i = start + 1; i < j && ok; i++) {
+  // Can the segment start..j cover every frame strictly between? Checking every frame again for
+  // each j made long held or linear runs quadratic (a minute for a long document), so each
+  // dimension keeps the range of slopes from v[start] that stay within eps of every frame so far.
+  // A slope clearly inside or outside that range decides at once; only one within rounding
+  // distance of an edge runs the exact frame-by-frame check, so the keys are the same as before.
+  const lo: number[] = Array(dims).fill(-Infinity);
+  const hi: number[] = Array(dims).fill(Infinity);
+  const margin = 1e-9;
+  const exact = (j: number): boolean => {
+    for (let i = start + 1; i < j; i++) {
       const t = (i - start) / (j - start);
-      for (let d = 0; d < dims; d++) {
-        if (Math.abs(v[start][d] + (v[j][d] - v[start][d]) * t - v[i][d]) > eps) {
-          ok = false;
-          break;
-        }
-      }
+      for (let d = 0; d < dims; d++) if (Math.abs(v[start][d] + (v[j][d] - v[start][d]) * t - v[i][d]) > eps) return false;
     }
+    return true;
+  };
+  const restart = (s: number) => {
+    start = s;
+    lo.fill(-Infinity);
+    hi.fill(Infinity);
+  };
+  for (let j = 2; j < v.length; j++) {
+    // Narrow the slope ranges by frame j - 1, the newest frame strictly inside start..j.
+    const i = j - 1;
+    for (let d = 0; d < dims; d++) {
+      const di = i - start;
+      lo[d] = Math.max(lo[d], (v[i][d] - v[start][d] - eps) / di);
+      hi[d] = Math.min(hi[d], (v[i][d] - v[start][d] + eps) / di);
+    }
+    let sure = true;
+    let fails = false;
+    for (let d = 0; d < dims; d++) {
+      const m = (v[j][d] - v[start][d]) / (j - start);
+      if (m < lo[d] - margin || m > hi[d] + margin) fails = true;
+      else if (m <= lo[d] + margin || m >= hi[d] - margin) sure = false;
+    }
+    const ok = fails ? false : sure ? true : exact(j);
     if (!ok) {
       kept.push(j - 1);
-      start = j - 1;
+      restart(j - 1);
     }
   }
   kept.push(v.length - 1);
@@ -448,11 +472,11 @@ function shapePath(p: PathData): LottieShapePath {
 /** A path channel: held per frame (Lottie only interpolates paths of equal vertex count, and a
  *  hold reproduces every frame exactly), identical consecutive frames merged. */
 function pathChannel(paths: LottieShapePath[]): LottieProperty {
-  const same = (a: LottieShapePath, b: LottieShapePath) => JSON.stringify(a) === JSON.stringify(b);
-  if (paths.every((p) => same(p, paths[0]))) return { a: 0, k: paths[0] };
+  const keys = paths.map((p) => JSON.stringify(p)); // once per frame, not once per comparison
+  if (keys.every((key) => key === keys[0])) return { a: 0, k: paths[0] };
   const k: LottieKeyframe[] = [];
   paths.forEach((p, f) => {
-    if (f === 0 || !same(p, paths[f - 1])) k.push({ t: f, s: [p], h: 1 });
+    if (f === 0 || keys[f] !== keys[f - 1]) k.push({ t: f, s: [p], h: 1 });
   });
   return { a: 1, k };
 }

@@ -94,6 +94,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only the release notes (docs/releases/<version>.md), when the version has them.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/releases
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -114,6 +118,11 @@ jobs:
 
           The app does not update itself yet. Download a newer release to update; your recent files and settings carry over.
           EOF
+          version="${GITHUB_REF_NAME#desktop-v}"
+          if [ -f "docs/releases/$version.md" ]; then
+            { cat "docs/releases/$version.md"; printf '\n### Installing\n\n'; cat notes.md; } > full.md
+            mv full.md notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Savig desktop ${GITHUB_REF_NAME#desktop-v}" \
             --notes-file notes.md

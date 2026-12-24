@@ -4,12 +4,12 @@
  * to remove it (and undo that).
  */
 import { test, expect } from '@playwright/test';
+import { pressFirstShortcut } from './util/keys';
 
 test('drag a guide out of a ruler, snap to it, move it and remove it', async ({ page }) => {
   await page.goto('/');
-  await page.keyboard.press('Control+Alt+Shift+r');
+  await pressFirstShortcut(page, 'Control+Alt+Shift+r', () => expect(page.getByTestId('ruler-top')).toBeVisible({ timeout: 1000 }));
   const leftRuler = page.getByTestId('ruler-left');
-  await expect(page.getByTestId('ruler-top')).toBeVisible();
   await expect(leftRuler).toBeVisible();
 
   const svg = page.locator('section[aria-label="Stage"] svg').first();

@@ -1,5 +1,6 @@
 /** Loop playback range and timeline frame thumbnails (roadmap 19). */
 import { expect, test, type Page } from '@playwright/test';
+import { pressFirstShortcut } from './util/keys';
 
 async function drawRect(page: Page, x: number) {
   const svg = page.locator('section[aria-label="Stage"] svg').first();
@@ -54,8 +55,8 @@ test('Play loops inside the range, and its ends drag on the ruler', async ({ pag
 
 test('frame thumbnails show each frame-by-frame drawing in its cell', async ({ page }) => {
   await page.goto('/');
-  await page.keyboard.press('Control+k');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await pressFirstShortcut(page, 'Control+k', () => expect(palette).toBeVisible({ timeout: 1000 }));
   await palette.getByLabel('Command search').fill('new frame-by-frame layer');
   await palette.getByLabel('Command search').press('Enter');
   await expect(palette).toBeHidden();

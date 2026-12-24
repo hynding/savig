@@ -1,9 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pressFirstShortcut } from './util/keys';
 
 /** Modify › Shape (roadmap 19): Expand Fill, Optimize Curves, Smooth and Straighten. */
 async function drawLoop(page: Page) {
-  await page.keyboard.press('d');
   const options = page.getByRole('group', { name: 'Pencil options' });
+  await pressFirstShortcut(page, 'd', () => expect(options).toBeVisible({ timeout: 1000 }));
   await options.getByLabel('Mode').selectOption('ink');
   const svg = page.locator('section[aria-label="Stage"] svg').first();
   const box = (await svg.boundingBox())!;

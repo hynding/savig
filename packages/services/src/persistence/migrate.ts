@@ -191,10 +191,47 @@ export function migrateProjectWithReport(doc: unknown): { project: Project; repo
     steps,
   };
   // Single seam for both .savig loads and SVG round-trip loads (loadProjectOrSvg also routes
-  // through here) — clamp/strip malformed mixer state, then malformed interactivity state, on
-  // the final migrated doc, then malformed mask fields.
-  return { project: sanitizeStrokeBrush(sanitizeFollow(sanitizeCaptions(sanitizeA11y(sanitizeStrokeScale(sanitizePinWarp(sanitizeBitmapFills(sanitizeEases(sanitizePublish(sanitizeRichText(sanitizeCameraDepth(sanitizeDrivers(sanitizeNotes(sanitizeScale9(sanitizeSwatches(sanitizeLibraryFolders(sanitizeGuides(sanitizeWidthProfile(sanitizeSkew(sanitizeTextAnimators(sanitizeModifiers(sanitizeMotionPresets(sanitizeBlend(sanitizeImages(sanitizeSkins(sanitizeBones(sanitizeTweens(sanitizeFilters(sanitizeMasks(sanitizeInteractionsModel(sanitizeAudioModel(project))))))))))))))))))))))))))))))), report };
+  // through here): every sanitizer runs on the final migrated doc, in LOAD_SANITIZERS order.
+  return { project: LOAD_SANITIZERS.reduce((doc, sanitize) => sanitize(doc), project), report };
 }
+
+/** Load-time sanitizers, applied in this order to every migrated document so malformed or hostile
+ *  files load safely. Add a feature's sanitizer at the end. Keep this a list: written as one
+ *  nested call (31 deep by roadmap 20) it made Rollup's tree-shaking exponential, and the
+ *  production build took 40 minutes. */
+const LOAD_SANITIZERS: readonly ((doc: Project) => Project)[] = [
+  sanitizeAudioModel,
+  sanitizeInteractionsModel,
+  sanitizeMasks,
+  sanitizeFilters,
+  sanitizeTweens,
+  sanitizeBones,
+  sanitizeSkins,
+  sanitizeImages,
+  sanitizeBlend,
+  sanitizeMotionPresets,
+  sanitizeModifiers,
+  sanitizeTextAnimators,
+  sanitizeSkew,
+  sanitizeWidthProfile,
+  sanitizeGuides,
+  sanitizeLibraryFolders,
+  sanitizeSwatches,
+  sanitizeScale9,
+  sanitizeNotes,
+  sanitizeDrivers,
+  sanitizeCameraDepth,
+  sanitizeRichText,
+  sanitizePublish,
+  sanitizeEases,
+  sanitizeBitmapFills,
+  sanitizePinWarp,
+  sanitizeStrokeScale,
+  sanitizeA11y,
+  sanitizeCaptions,
+  sanitizeFollow,
+  sanitizeStrokeBrush,
+];
 
 export function migrateProject(doc: unknown): Project {
   return migrateProjectWithReport(doc).project;
